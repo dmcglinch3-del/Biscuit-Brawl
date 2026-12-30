@@ -10,7 +10,7 @@ import {FIGHT,canFight,challenge,human,fights} from './fights.js';
 // (fights.js reads the level), call you out when you skate close, and at 3 or more they
 // hunt you down for a hit. Winning a fight against the one you hold a grudge with settles
 // it. Plain data: sim.rivals[holder][target] = level, from 0 to RIVAL.max.
-export const RIVAL={max:4,goal:1,trickGoal:.5,hit:.6,bigHit:1,bigHitPower:9,launch:1,knockout:1.2,
+export const RIVAL={max:4,goal:1,trickGoal:.5,hit:.6,bigHit:1,bigHitPower:9,launch:.5,knockout:1.2,
   rival:2,hunt:3,decay:1/60,callOut:.12,callOutReach:FIGHT.reach,think:1,cooldown:18,huntReach:11};
 export function rivals(sim){return sim.rivals||(sim.rivals={})}
 export function rivalryLevel(sim,holder,target){

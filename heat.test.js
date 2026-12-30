@@ -5,7 +5,7 @@ import {HEAT,addHeat,updateHeat,freshFeed,onFire,heatState} from './heat.js';
 import {feed,speedFactor} from './hits.js';
 import {shoot} from './puck.js';
 import {updateSkating} from './skating.js';
-import {kit,fireKit,fireLevel} from './kit.js';
+import {kit,fireKit,fireLevel,uniforms} from './kit.js';
 import {callPenalty} from './penalties.js';
 import {captureState,restoreState} from './prediction.js';
 
@@ -102,4 +102,17 @@ test('in a live match the meter fills from real play and stays finite',()=>{
   const sim=liveMatch();
   for(let i=0;i<Math.round(60/DT);i++)sim.step(DT,{});
   for(const s of sim.skaters){assert.ok(Number.isFinite(s.heat||0));assert.ok((s.heat||0)>=0&&(s.heat||0)<=1)}
+});
+test('on fire, each team keeps its own color, only brighter, not gray',()=>{
+  const rgb=c=>[1,3,5].map(i=>parseInt(c.slice(i,i+2),16));
+  const spread=c=>Math.max(...rgb(c))-Math.min(...rgb(c)),bright=c=>rgb(c).reduce((a,b)=>a+b);
+  for(const team of [0,1])for(const fire of [.1,3,7]){
+    const base=uniforms[team],hot=fireKit(base,{fire});
+    for(const part of ['jersey','helmet']){
+      const a=rgb(base[part]),b=rgb(hot[part]);
+      assert.equal(b.indexOf(Math.max(...b)),a.indexOf(Math.max(...a)),'team '+team+' '+part+' keeps its main color: '+hot[part]);
+      assert.ok(bright(hot[part])>bright(base[part]),'team '+team+' '+part+' is brighter: '+hot[part]);
+      assert.ok(spread(hot[part])>=spread(base[part])*.7,'team '+team+' '+part+' is not grayed: '+hot[part]);
+    }
+  }
 });

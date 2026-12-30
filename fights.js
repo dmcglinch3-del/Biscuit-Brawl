@@ -9,7 +9,7 @@ import {callPenalty,PENALTY} from './penalties.js';
 // winner goes straight back to play and the loser sits 30 seconds. Play goes on around
 // the fight. A dodge slows the fight down for both fighters; the rest of the rink keeps
 // normal speed. Everything is plain data on sim.fights and on each fighter's s.fight.
-export const FIGHT={bigHit:8,grudge:7,reach:11,answer:3.2,gap:1.24,cap:24,regen:.24,slowRate:.35,slowTime:.9};
+export const FIGHT={bigHit:8,grudge:7,reach:11,answer:3.2,gap:1.24,cap:24,regen:.24,slowRate:.35,slowTime:.9,fireGrace:3};
 export const MOVES={
   jab:{impact:.16,dur:.34,dmg:.075,extra:0,cost:.05},
   haymaker:{impact:.42,dur:.72,dmg:.13,extra:.17,cost:.12}
@@ -23,6 +23,9 @@ const byId=(sim,id)=>sim.skaters.find(s=>s.id===id);
 const dist=(a,b)=>Math.hypot(a.pos[0]-b.pos[0],a.pos[2]-b.pos[2]);
 const live=sim=>sim.mode!=='match'||sim.match?.phase==='play';
 export const human=(sim,s)=>s===sim.player&&!sim.spectating;
+// A skater who just caught fire (heat.js sets s.litAt) gets a few seconds before a computer
+// skater may challenge them, so a rival can't put the fire out the moment it starts.
+export const fireGrace=(sim,s)=>!!s&&s.fire>0&&s.litAt!=null&&sim.time-s.litAt<FIGHT.fireGrace;
 export function canFight(s){
   return !!s&&s.kind!=='goalie'&&!s.ragdoll&&!s.boxed&&!s.fight&&!s.outside;
 }
@@ -53,6 +56,7 @@ export function rival(sim,s){
 export function challenge(sim,from,to){
   const f=fights(sim);
   if(f.challenge||!canFight(from)||!canFight(to)||!live(sim))return false;
+  if(!human(sim,from)&&fireGrace(sim,to))return false;
   f.grudges=f.grudges.filter(g=>!pair(g,from.id,to.id));
   f.challenge={from:from.id,to:to.id,timer:FIGHT.answer,decide:FIGHT.answer-(.7+sim.random()*.6)};
   from.challenging=to.challenging=true;
@@ -307,6 +311,8 @@ export function updateFights(sim,dt,input={},isLive=live(sim)){
     if(g.rolled)continue;
     const h=byId(sim,g.hitter),v=byId(sim,g.victim);
     if(!canFight(h)||!canFight(v)||dist(h,v)>FIGHT.reach)continue;
+    // The roll waits out a fresh fire instead of being spent on it.
+    if(fireGrace(sim,h)||fireGrace(sim,v))continue;
     g.wait-=dt;if(g.wait>0)continue;
     g.rolled=true;
     // Phase 4 rivalries (rivalries.js): a grudge makes dropping the gloves likelier.

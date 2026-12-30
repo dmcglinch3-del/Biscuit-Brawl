@@ -41,7 +41,7 @@ export function coolDown(s,keep=0){
   s.heat=clamp((s.heat||0)*keep,0,1);s.fire=0;
 }
 export function ignite(sim,s){
-  s.fire=HEAT.fire;s.heat=1;
+  s.fire=HEAT.fire;s.heat=1;s.litAt=sim.time;
   chaos(sim).hype=Math.max(chaos(sim).hype,3);
   feed(sim,'on-fire',{who:s.id});
   sim.emit((s.id==='you'?'#9 YOU':s.id)+(s.id==='you'?' are':' is')+' ON FIRE!');

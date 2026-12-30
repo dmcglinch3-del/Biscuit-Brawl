@@ -64,6 +64,16 @@ test('a glancing hit slides along the boards instead of stopping dead',()=>{
   assert.ok(Math.abs(z.speed)>5,'still moving: '+z.speed);
   assert.ok(!z.chaosLog.includes('boards'),'a scrape is no slam');
 });
+test('nose first into the boards, steering with the throttle on turns it away',()=>{
+  const sim=intermission();sim.step(DT,{interact:true});
+  const z=sim.zamboni;Object.assign(z,{pos:[0,0,-8],yaw:Math.PI,speed:0});
+  run(sim,1.5,{drive:[0,1]});
+  assert.ok(Math.abs(z.speed)<1,'pinned against the boards: '+z.speed);
+  const yaw=z.yaw,at=[...z.pos];
+  run(sim,2.5,{drive:[1,1]});
+  assert.ok(Math.abs(z.yaw-yaw)>.8,'turned away: '+(z.yaw-yaw));
+  assert.ok(Math.hypot(z.pos[0]-at[0],z.pos[2]-at[2])>3,'and drove off: '+z.pos);
+});
 test('the drive ends by itself when time runs out',()=>{
   const sim=intermission();sim.step(DT,{interact:true});
   run(sim,ZAMBONI.limit+.1,{drive:[0,0]});

@@ -164,6 +164,8 @@ dialog p { color: var(--muted); font-size: 13px; margin: 6px 0 14px; }
 .match-banner button{pointer-events:auto}
 .match-banner.draw-banner{top:auto;bottom:16%;min-width:clamp(235px,26vw,360px);padding:10px 17px;gap:2px}
 .match-banner.draw-banner strong{font-size:clamp(23px,3vw,38px)}
+.match-banner.drive-banner{top:11%;min-width:clamp(235px,26vw,360px);padding:8px 17px;gap:2px}
+.match-banner.drive-banner strong{font-size:clamp(20px,2.6vw,32px)}
 .match-banner.draw-now{background:#087755;border-color:#9bffbd;transform:translateX(-50%) skew(-5deg) scale(1.1)}
 .match-banner.draw-now small{color:white}
 .match-banner.draw-early{background:#ad291f}
@@ -1406,7 +1408,9 @@ function render(dt){
   const banner=!!match&&match.phase!=='play'&&(!fanView||match.phase==='final'||(fan.tv&&match.phase==='goal'));
   $('match-banner').classList.toggle('hidden',!banner);
   const drivingNow=driving(sim);
-  $('match-banner').classList.toggle('draw-banner',drawing||drivingNow);
+  // Driving, the chase camera puts the Zamboni at the bottom middle, so the banner goes up top.
+  $('match-banner').classList.toggle('draw-banner',drawing);
+  $('match-banner').classList.toggle('drive-banner',drivingNow);
   // In the box or a fight, a teammate takes the draw: no key to press, no early or late.
   const yours=drawing&&takesDraw(sim);
   $('match-banner').classList.toggle('draw-now',yours&&match.draw.live&&match.draw.reaction===null);
@@ -1456,7 +1460,7 @@ function render(dt){
   $('stride').textContent=p.boxed?(p.boxed.phase==='seated'?'IN THE BOX  '+clockText(boxTime(p)):'TO THE BOX'):p.fight?'FIGHTING':p.stickBroken?'NO STICK  /  GO TO BENCH':p.outside?'CLIMBING BACK':dazed(p)?'DAZED':injuryLoad(p)>0?'SHAKEN UP':
     p.fire>0?'ON FIRE':p.exhausted?'RECOVERING':p.sprint?'SPRINTING':Math.hypot(p.vel[0],p.vel[2])>1?'GLIDING':'READY';
   const saved=sim.goalies.find(g=>g.saveAge<1.08&&g.saveKind);
-  $('save-pop').classList.toggle('hidden',!saved||drawing||match?.phase==='goal');
+  $('save-pop').classList.toggle('hidden',!saved||drawing||match?.phase==='goal'||match?.phase==='intermission');
   if(saved){
     $('save-name').textContent=saved.saveKind+' save!';
     $('save-info').textContent=(saved.team?'EMBER':'HARBOR')+'  /  '+(saved.leveled?'LEVEL UP  ':'LV ')+saved.level+'  /  '+saved.stops+(saved.stops===1?' SAVE':' SAVES');
@@ -3259,11 +3263,31 @@ const hex=c=>[1,3,5].map(i=>parseInt(c.slice(i,i+2),16));
 const toHex=v=>'#'+v.map(x=>Math.round(Math.max(0,Math.min(255,x))).toString(16).padStart(2,'0')).join('');
 function mix(a,b,t){const x=hex(a),y=hex(b);return toHex(x.map((v,i)=>v+(y[i]-v)*t))}
 const fireLevel=s=>s?.fire>0?Math.round((.5+.5*Math.sin(s.fire*9))*7):-1;
+// Glowing keeps the team's own color and brightens it: mixing blue toward orange made a
+// muddy gray, so the jersey and helmet get lighter at the same hue, and the fire colors go
+// on the trim and stripes.
+function hsl(c){
+  const [r,g,b]=hex(c).map(v=>v/255),mx=Math.max(r,g,b),mn=Math.min(r,g,b),l=(mx+mn)/2,d=mx-mn;
+  if(!d)return [0,0,l];
+  const s=d/(1-Math.abs(2*l-1));
+  const h=mx===r?((g-b)/d+6)%6:mx===g?(b-r)/d+2:(r-g)/d+4;
+  return [h*60,s,l];
+}
+function fromHsl([h,s,l]){
+  const c=(1-Math.abs(2*l-1))*s,x=c*(1-Math.abs((h/60)%2-1)),m=l-c/2;
+  const [r,g,b]=h<60?[c,x,0]:h<120?[x,c,0]:h<180?[0,c,x]:h<240?[0,x,c]:h<300?[x,0,c]:[c,0,x];
+  return toHex([r,g,b].map(v=>(v+m)*255));
+}
+// Warm colors (within 90 degrees of flame orange) turn a little toward it; cool ones keep their hue.
+function glow(c,amount){
+  const [h,s,l]=hsl(c),d=((30-h+540)%360)-180,turn=Math.abs(d)<90?d:0;
+  return fromHsl([(h+Math.sign(turn)*Math.min(Math.abs(turn),amount*80)+360)%360,Math.min(1,s*1.08),Math.min(.72,l+amount)]);
+}
 function fireKit(base,s){
   if(!(s?.fire>0))return base;
   const pulse=fireLevel(s)/7;
-  return {...base,jersey:mix(base.jersey,'#ff8a1a',.32+.22*pulse),helmet:mix(base.helmet,'#ffb020',.45+.3*pulse),
-    trim:mix(base.trim,'#fff06a',.6),stripe:mix(base.stripe,'#ffd84a',.5),dark:mix(base.dark,'#ff5a14',.25*pulse)};
+  return {...base,jersey:glow(base.jersey,.07+.07*pulse),helmet:glow(base.helmet,.1+.1*pulse),
+    trim:mix(base.trim,'#fff06a',.6),stripe:mix(base.stripe,'#ffd84a',.5),dark:glow(base.dark,.06+.06*pulse)};
 }
 const shape=(t,p)=>Math.sign(t)*Math.pow(Math.abs(t),p);
 const local=(origin,[r,u,f])=>(x,y,z)=>[
@@ -3408,7 +3432,7 @@ function armGear(b,s,shoulder,elbow,hand,axes){
   b.tube(add(hand,mul(sub(elbow,hand),.30)),add(hand,mul(sub(elbow,hand),.37)),.133,.131,k.stripe);
 }
 
-return {kit,mix,fireKit,sweater,portrait,armGear,uniforms,fireLevel};
+return {kit,mix,glow,fireKit,sweater,portrait,armGear,uniforms,fireLevel};
 },
 "puck.js":function(requireModule){
 const {add,sub,mul,dot,norm,forward,right,clamp,angleDelta} = requireModule("geometry.js");
@@ -4434,8 +4458,10 @@ function drive(sim,z,dt,input){
   const want=throttle>0?ZAMBONI.max*throttle:throttle<0?-ZAMBONI.reverse*-throttle:0;
   const rate=throttle&&Math.sign(want)!==Math.sign(z.speed)&&Math.abs(z.speed)>.3?ZAMBONI.brake:throttle?ZAMBONI.accel:ZAMBONI.drag;
   z.speed+=clamp(want-z.speed,-rate*dt,rate*dt);
-  // Steering bites with speed, and reverses when backing up, like a real cart.
-  const grip=clamp(Math.abs(z.speed)/4,0,1)*Math.sign(z.speed||1);
+  // Steering bites with speed, and reverses when backing up, like a real cart. Holding the
+  // throttle gives the wheels some bite even when the machine isn't moving, so a nose
+  // pushed into the boards can turn away instead of being stuck until you back up.
+  const grip=Math.max(clamp(Math.abs(z.speed)/4,0,1),.5*Math.abs(throttle))*Math.sign(z.speed||throttle||1);
   z.turnRate+=(-clamp(steer,-1,1)*ZAMBONI.turn*grip-z.turnRate)*(1-Math.exp(-dt*7));
   z.yaw+=z.turnRate*dt;
   z.pos=add(z.pos,mul(forward(z.yaw),z.speed*dt));
@@ -4575,7 +4601,7 @@ const {FIGHT,canFight,challenge,human,fights} = requireModule("fights.js");
 // (fights.js reads the level), call you out when you skate close, and at 3 or more they
 // hunt you down for a hit. Winning a fight against the one you hold a grudge with settles
 // it. Plain data: sim.rivals[holder][target] = level, from 0 to RIVAL.max.
-const RIVAL={max:4,goal:1,trickGoal:.5,hit:.6,bigHit:1,bigHitPower:9,launch:1,knockout:1.2,
+const RIVAL={max:4,goal:1,trickGoal:.5,hit:.6,bigHit:1,bigHitPower:9,launch:.5,knockout:1.2,
   rival:2,hunt:3,decay:1/60,callOut:.12,callOutReach:FIGHT.reach,think:1,cooldown:18,huntReach:11};
 function rivals(sim){return sim.rivals||(sim.rivals={})}
 function rivalryLevel(sim,holder,target){
@@ -4716,7 +4742,7 @@ function coolDown(s,keep=0){
   s.heat=clamp((s.heat||0)*keep,0,1);s.fire=0;
 }
 function ignite(sim,s){
-  s.fire=HEAT.fire;s.heat=1;
+  s.fire=HEAT.fire;s.heat=1;s.litAt=sim.time;
   chaos(sim).hype=Math.max(chaos(sim).hype,3);
   feed(sim,'on-fire',{who:s.id});
   sim.emit((s.id==='you'?'#9 YOU':s.id)+(s.id==='you'?' are':' is')+' ON FIRE!');
@@ -4801,7 +4827,7 @@ const {callPenalty,PENALTY} = requireModule("penalties.js");
 // winner goes straight back to play and the loser sits 30 seconds. Play goes on around
 // the fight. A dodge slows the fight down for both fighters; the rest of the rink keeps
 // normal speed. Everything is plain data on sim.fights and on each fighter's s.fight.
-const FIGHT={bigHit:8,grudge:7,reach:11,answer:3.2,gap:1.24,cap:24,regen:.24,slowRate:.35,slowTime:.9};
+const FIGHT={bigHit:8,grudge:7,reach:11,answer:3.2,gap:1.24,cap:24,regen:.24,slowRate:.35,slowTime:.9,fireGrace:3};
 const MOVES={
   jab:{impact:.16,dur:.34,dmg:.075,extra:0,cost:.05},
   haymaker:{impact:.42,dur:.72,dmg:.13,extra:.17,cost:.12}
@@ -4815,6 +4841,9 @@ const byId=(sim,id)=>sim.skaters.find(s=>s.id===id);
 const dist=(a,b)=>Math.hypot(a.pos[0]-b.pos[0],a.pos[2]-b.pos[2]);
 const live=sim=>sim.mode!=='match'||sim.match?.phase==='play';
 const human=(sim,s)=>s===sim.player&&!sim.spectating;
+// A skater who just caught fire (heat.js sets s.litAt) gets a few seconds before a computer
+// skater may challenge them, so a rival can't put the fire out the moment it starts.
+const fireGrace=(sim,s)=>!!s&&s.fire>0&&s.litAt!=null&&sim.time-s.litAt<FIGHT.fireGrace;
 function canFight(s){
   return !!s&&s.kind!=='goalie'&&!s.ragdoll&&!s.boxed&&!s.fight&&!s.outside;
 }
@@ -4845,6 +4874,7 @@ function rival(sim,s){
 function challenge(sim,from,to){
   const f=fights(sim);
   if(f.challenge||!canFight(from)||!canFight(to)||!live(sim))return false;
+  if(!human(sim,from)&&fireGrace(sim,to))return false;
   f.grudges=f.grudges.filter(g=>!pair(g,from.id,to.id));
   f.challenge={from:from.id,to:to.id,timer:FIGHT.answer,decide:FIGHT.answer-(.7+sim.random()*.6)};
   from.challenging=to.challenging=true;
@@ -5099,6 +5129,8 @@ function updateFights(sim,dt,input={},isLive=live(sim)){
     if(g.rolled)continue;
     const h=byId(sim,g.hitter),v=byId(sim,g.victim);
     if(!canFight(h)||!canFight(v)||dist(h,v)>FIGHT.reach)continue;
+    // The roll waits out a fresh fire instead of being spent on it.
+    if(fireGrace(sim,h)||fireGrace(sim,v))continue;
     g.wait-=dt;if(g.wait>0)continue;
     g.rolled=true;
     // Phase 4 rivalries (rivalries.js): a grudge makes dropping the gloves likelier.
@@ -5120,7 +5152,7 @@ function fightPrompt(sim){
   return null;
 }
 
-return {initFights,fights,canFight,noteBigHit,rival,challenge,answer,startFight,boutFor,clearFights,knockout,act,updateFights,fightPrompt,FIGHT,MOVES,DODGE,GRAB,human,grudge,AI};
+return {initFights,fights,canFight,noteBigHit,rival,challenge,answer,startFight,boutFor,clearFights,knockout,act,updateFights,fightPrompt,FIGHT,MOVES,DODGE,GRAB,human,fireGrace,grudge,AI};
 },
 "simulation.js":function(requireModule){
 const {add,mul,forward,right} = requireModule("geometry.js");
@@ -6428,6 +6460,8 @@ const {buildPond} = requireModule("pondscene.js");
 // snowy yard: the house and its deck at one end, a fence, pine trees, floodlights and string lights.
 const rnd=i=>{const x=Math.sin(i*91.71+7.37)*43758.5453;return x-Math.floor(x)};
 const BOARD_TOP=1.05;
+// The team name on the fence behind each bench: its bottom row clears the boards.
+const BENCH_NAME_Y=1.28,BENCH_NAME_SCALE=.085;
 const SNOW='#eef3f8',SNOW_SHADE='#d9e3ee',WOOD='#a8744a',DARK_WOOD='#6f4b31',PINE='#2b5a45',PINE_DARK='#21473a';
 
 function pine(b,x,z,h,seed){
@@ -6554,11 +6588,13 @@ function benches(b){
     for(const x of [bench.x0+.6,cx,bench.x1-.6])b.box([x,.2,z*(hz+1.35)],[.4,.4,.4],'#8d949b');
     b.box([cx,.45,z*(hz+1.35)],[w-.2,.1,.5],WOOD);
     b.box([cx,.51,z*(hz+1.35)],[w-1.6,.03,.54],team);
-    // A low pallet fence behind the bench with the team's name painted on.
-    b.box([cx,.55,z*(hz+2.15)],[w+.2,1.1,.1],'#b99266');
-    for(let x=bench.x0;x<=bench.x1+.01;x+=1)b.box([x,.55,z*(hz+2.22)],[.12,1.1,.06],DARK_WOOD);
-    b.box([cx,.95,z*(hz+2.09)],[w-.6,.24,.03],team);
-    sign(b,bench.team?'EMBER':'HARBOR',[cx,.6,z*(hz+2.08)],[-z,0,0],[0,1,0],.1,'#fff6da');
+    // A pallet fence behind the bench with the team's name painted on. The name sits above
+    // the boards (BOARD_TOP): lower down, the boards hid the bottom of the letters and from
+    // the ice only their tops showed, which read like garbled or upside-down text.
+    b.box([cx,.85,z*(hz+2.15)],[w+.2,1.7,.1],'#b99266');
+    for(let x=bench.x0;x<=bench.x1+.01;x+=1)b.box([x,.85,z*(hz+2.22)],[.12,1.7,.06],DARK_WOOD);
+    b.box([cx,1.6,z*(hz+2.09)],[w-.6,.18,.03],team);
+    sign(b,bench.team?'EMBER':'HARBOR',[cx,BENCH_NAME_Y,z*(hz+2.08)],[-z,0,0],[0,1,0],BENCH_NAME_SCALE,'#fff6da');
     cooler(b,bench.x1-.7,z*(hz+.8),bench.team?'#c4363a':'#2a5f99');
     for(let k=0;k<4;k++)b.tube([bench.x0+.9+k*.35,.5,z*(hz+1.2)],[bench.x0+.9+k*.35,.76,z*(hz+1.2)],.04,.04,k%2?'#f2f2ea':team,6);
   }
@@ -6710,7 +6746,7 @@ function buildScene(id){
   return buildBackyard();
 }
 
-return {buildBackyard,buildScene,BOARD_TOP};
+return {buildBackyard,buildScene,BOARD_TOP,BENCH_NAME_Y,BENCH_NAME_SCALE};
 },
 "pondscene.js":function(requireModule){
 const {Batch,norm,cross} = requireModule("geometry.js");

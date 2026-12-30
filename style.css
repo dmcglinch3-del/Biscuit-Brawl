@@ -156,6 +156,8 @@ dialog p { color: var(--muted); font-size: 13px; margin: 6px 0 14px; }
 .match-banner button{pointer-events:auto}
 .match-banner.draw-banner{top:auto;bottom:16%;min-width:clamp(235px,26vw,360px);padding:10px 17px;gap:2px}
 .match-banner.draw-banner strong{font-size:clamp(23px,3vw,38px)}
+.match-banner.drive-banner{top:11%;min-width:clamp(235px,26vw,360px);padding:8px 17px;gap:2px}
+.match-banner.drive-banner strong{font-size:clamp(20px,2.6vw,32px)}
 .match-banner.draw-now{background:#087755;border-color:#9bffbd;transform:translateX(-50%) skew(-5deg) scale(1.1)}
 .match-banner.draw-now small{color:white}
 .match-banner.draw-early{background:#ad291f}

@@ -4,7 +4,8 @@ import {Simulation,DT} from './simulation.js';
 import {RINK} from './rink.js';
 import {feed} from './hits.js';
 import {RIVAL,rivalryLevel,embarrass,updateRivalries,topRival,huntTarget} from './rivalries.js';
-import {FIGHT,fights,noteBigHit,updateFights,grudge} from './fights.js';
+import {FIGHT,fights,noteBigHit,updateFights,grudge,challenge} from './fights.js';
+import {addHeat} from './heat.js';
 import {updateMatchBots} from './match.js';
 import {captureState,restoreState} from './prediction.js';
 
@@ -109,4 +110,28 @@ test('rivalries survive a snapshot and reset with a new match',()=>{
   const copy=new Simulation();restoreState(copy,captureState(sim));
   assert.equal(rivalryLevel(copy,'SHAW','you'),2.5);
   sim.startMatch();assert.equal(rivalryLevel(sim,'SHAW','you'),0);
+});
+test('one big hit into the snowbank is a grudge, not yet a rival; a second one is',()=>{
+  const sim=liveMatch(),p=sim.player,park=bot(sim,'PARK');
+  const snowbank=()=>{feed(sim,'injury',{who:'PARK',by:'you',power:12});feed(sim,'snowbank',{who:'PARK'});updateRivalries(sim,DT)};
+  snowbank();
+  assert.ok(rivalryLevel(sim,park,p)>0&&rivalryLevel(sim,park,p)<RIVAL.rival,'one hit: '+rivalryLevel(sim,park,p));
+  assert.ok(!sim.feed.some(e=>e.type==='rivalry'),'no rival yet');
+  snowbank();
+  assert.ok(rivalryLevel(sim,park,p)>=RIVAL.rival,'two hits: '+rivalryLevel(sim,park,p));
+});
+test('a skater who just caught fire gets a few seconds before anyone challenges them',()=>{
+  const sim=liveMatch(),p=sim.player,shaw=bot(sim,'SHAW');
+  embarrass(sim,shaw,p,RIVAL.max);
+  p.pos=[-14,0,2];shaw.pos=[-11,0,2];
+  addHeat(sim,p,1);assert.ok(p.fire>0);
+  assert.equal(challenge(sim,shaw,p),false,'no challenge the moment you light up');
+  // Call-outs and a big-hit grudge both wait out the grace period.
+  const g=noteBigHit(sim,shaw,p,FIGHT.bigHit+1);g.wait=0;
+  const hold=()=>{p.pos=[-14,0,2];shaw.pos=[-11,0,2];shaw.vel=p.vel=[0,0,0]};
+  for(let i=0;i<Math.round((FIGHT.fireGrace-.2)/DT);i++){hold();updateRivalries(sim,DT);updateFights(sim,DT,{},true);sim.time+=DT}
+  assert.equal(fights(sim).challenge,null,'nobody challenged during the grace period');
+  assert.equal(g.rolled,false,'the grudge roll waited instead of being spent');
+  // You can still start one yourself.
+  assert.equal(challenge(sim,p,shaw),true);
 });
