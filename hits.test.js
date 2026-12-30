@@ -89,6 +89,8 @@ test('glass in a match stops play, then the next faceoff brings everyone back',(
   assert.equal(m.stop.reason,'glass');
   const clock=m.clock;
   assert.ok(run(sim,2.5,()=>m.phase==='stoppage'));
+  assert.equal(opp.ragdoll,null,'the skater has landed when the whistle goes');
+  assert.ok(opp.outside,'and is standing in the crowd');
   assert.ok(clock-m.clock<2.1,'the clock stops at the whistle');
   for(let i=0;i<400&&m.phase==='stoppage';i++)advanceMatch(sim,.02);
   assert.equal(m.phase,'faceoff');assert.equal(sim.chaos.glass.length,0);
@@ -234,4 +236,70 @@ test('the stands floor steps up row by row and is flat ice in the walkway',()=>{
   let last=0;
   for(let row=0;row<4;row++){const h=standFloor(STAND_FRONT+row*1.5+.75);assert.ok(h>last);last=h}
   assert.equal(standFloor(40),standFloor(STAND_FRONT+4.6));
+});
+
+// ---------- fixes from the automated review of PR 3 ----------
+
+test('an earlier whistle waits for a skater sent through the glass to land',()=>{
+  const sim=new Simulation();sim.startMatch();advanceMatch(sim,2);
+  const m=sim.match;const {opp}=lineUp(sim,{x:14});
+  resolveContacts(sim,DT);
+  assert.ok(opp.ragdoll?.escape);
+  // As if a net had come off a moment earlier: its whistle is almost due.
+  m.stop.delay=.1;
+  let flying=0;
+  assert.ok(run(sim,4,()=>{if(m.phase==='play'&&opp.ragdoll)flying+=DT;return m.phase==='stoppage'}));
+  assert.ok(flying>.3,'play went on while the skater was in the air');
+  assert.equal(opp.ragdoll,null);
+});
+test('two goalie crashes before one whistle both go on the penalty sheet',()=>{
+  const sim=new Simulation();sim.startMatch();advanceMatch(sim,2);
+  const m=sim.match,p=sim.player,ember=sim.bots.find(b=>b.team===1);
+  const away=sim.goalies.find(g=>g.team===1),home=sim.goalies.find(g=>g.team===0);
+  sim.bots=[ember];sim.pucks[0].owner=null;sim.pucks[0].pos=[0,.1,8];
+  ember.pos=[0,0,-8];ember.stun=3;
+  p.pos=[away.pos[0]-2,0,0];p.vel=[11,0,0];p.yaw=Math.PI/2;
+  assert.ok(run(sim,1,()=>netOff(sim,1)));
+  assert.equal(m.phase,'play');assert.ok(m.stop);
+  // Before that whistle, an Ember skater runs the other goalie.
+  ember.pos=[home.pos[0]+.9,0,0];ember.vel=[-11,0,0];ember.yaw=-Math.PI/2;
+  assert.ok(run(sim,2.5,()=>m.phase==='stoppage'));
+  assert.ok(netOff(sim,-1));
+  assert.deepEqual(m.penalties.map(q=>q.player).sort(),[ember.id,'you'].sort());
+});
+test('a goalie crash during a glass stoppage delay still draws its penalty',()=>{
+  const sim=new Simulation();sim.startMatch();advanceMatch(sim,2);
+  const m=sim.match,p=sim.player,g=sim.goalies.find(k=>k.team===1);
+  sim.bots=[];sim.pucks[0].owner=null;sim.pucks[0].pos=[0,.1,8];
+  m.stop={reason:'glass',delay:1.8};
+  p.pos=[g.pos[0]-2,0,0];p.vel=[11,0,0];p.yaw=Math.PI/2;
+  assert.ok(run(sim,2.5,()=>m.phase==='stoppage'));
+  assert.equal(m.stop.reason,'glass');
+  assert.equal(m.penalties.length,1);assert.equal(m.penalties[0].player,'you');
+});
+test('crashing the goalie on a shootout attempt ends it with no goal',()=>{
+  const sim=new Simulation();sim.startMatch();
+  const m=sim.match;
+  m.phase='shootout';m.shootout={attempts:[0,0],goals:[0,0],team:0,active:false};m.timer=0;
+  advanceMatch(sim,DT);
+  assert.equal(m.phase,'attempt');
+  const p=sim.player,g=sim.goalies.find(k=>k.team===1);
+  p.pos=[g.pos[0]-2,0,0];p.vel=[11,0,0];p.yaw=Math.PI/2;
+  assert.ok(run(sim,1,()=>m.phase!=='attempt'));
+  assert.deepEqual(m.shootout.attempts,[1,0]);assert.deepEqual(m.shootout.goals,[0,0]);
+  assert.ok(m.timer>0&&m.phase==='shootout','on to the next shooter');
+});
+test('restoring a snapshot drops queued glass effects and survives a snapshot with no arena state',()=>{
+  const sim=new Simulation();const before=captureState(sim);
+  lineUp(sim,{x:-16});resolveContacts(sim,DT);
+  assert.equal(sim.shatters.length,1);
+  restoreState(sim,before);
+  assert.equal(sim.shatters.length,0,'the rolled-back hit shows no shards');
+  assert.equal(sim.chaos.glass.length,0);
+  const old=captureState(sim);delete old.chaos;
+  sim.feed.push({type:'stick',who:'you',t:0});old.feed=sim.feed;
+  restoreState(sim,old);
+  assert.deepEqual(sim.chaos.glass,[]);assert.equal(sim.chaos.nets.length,2);
+  assert.equal(sim.feed.length,1,'the restored feed is kept');
+  sim.step(DT,{});
 });

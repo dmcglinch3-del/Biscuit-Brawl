@@ -162,8 +162,23 @@ test('buttons, stick and camera drag report through their callbacks',()=>{
   // A controller tucks the buttons away; touching the ice brings them back.
   winListeners.gamepadconnected[0]();
   assert.equal(t.visible,false);assert.ok(root.classList.contains('hidden'));
+  assert.ok(doc.body.classList.contains('touch-off'),'the keyboard and speed HUD come back for the controller');
   canvas.dispatch('pointerdown',{pointerId:7,pointerType:'touch',clientX:1,clientY:1});
+  assert.equal(t.visible,true);assert.ok(!doc.body.classList.contains('touch-off'));
+  // A touch anywhere on the page (the top bar, a menu) brings them back too.
+  winListeners.gamepadconnected[0]();
+  assert.equal(t.visible,false);
+  for(const fn of winListeners.touchstart)fn();
   assert.equal(t.visible,true);
+});
+test('?touch=0 keeps the controls hidden even after a touch',()=>{
+  const {win,doc,canvas,winListeners}=fakeDom();
+  win.location.search='?touch=0';
+  const t=createTouchControls(win,doc,canvas,{});
+  assert.equal(t.visible,false);
+  for(const fn of winListeners.touchstart)fn();
+  canvas.dispatch('pointerdown',{pointerId:1,pointerType:'touch',clientX:1,clientY:1});
+  assert.equal(t.visible,false);assert.ok(!doc.body.classList.contains('touch-ui'));
 });
 test('desktop pages keep the controls hidden until a real touch',()=>{
   const {win,doc,canvas,winListeners}=fakeDom();
@@ -234,6 +249,26 @@ test('the standalone game plays a faceoff and skates with touch only',()=>{
   assert.equal(id('stride').textContent,'SPRINTING');
   assert.ok(Number(id('speed').textContent)>20,'skating at '+id('speed').textContent+' mph');
   zone.dispatch('pointerup',{pointerId:2,pointerType:'touch'});
+  const canvas=id('game'),fill=()=>parseFloat(id('charge-fill').style.width)||0;
+  // A mouse button held on the ice stays held when a finger lifts somewhere else.
+  canvas.dispatch('pointerdown',{pointerId:3,pointerType:'mouse',button:0});
+  for(let i=0;i<4;i++)frame(now+=50);
+  for(const fn of winListeners.pointerup||[])fn({pointerType:'touch',button:0});
+  const early=fill();
+  for(let i=0;i<4;i++)frame(now+=50);
+  assert.ok(fill()>early&&early>0,'the slapshot keeps charging: '+early+' then '+fill());
+  for(const fn of winListeners.pointerup||[])fn({pointerType:'mouse',button:0});
+  frame(now+=50);
+  // The CHECK button and the X key both held: letting go of one keeps the charge going.
+  btn('check').dispatch('pointerdown',{pointerId:4,pointerType:'touch'});
+  const key=type=>{for(const fn of winListeners[type]||[])fn({code:'KeyX',key:'x',repeat:false,preventDefault:noop})};
+  key('keydown');
+  for(let i=0;i<4;i++)frame(now+=50);
+  btn('check').dispatch('pointerup',{pointerId:4,pointerType:'touch'});
+  const mid=fill();
+  for(let i=0;i<4;i++)frame(now+=50);
+  assert.ok(fill()>mid,'the X key still holds the check: '+mid+' then '+fill());
+  key('keyup');
 });
 function touchLayoutFor(root){
   const shoot=root.children.find(c=>c.dataset.action==='shoot');

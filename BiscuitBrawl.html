@@ -235,7 +235,7 @@ body.touch-ui{--tb:60px;-webkit-user-select:none;user-select:none;-webkit-touch-
 @media(max-height:520px){body.touch-ui{--tb:48px}}
 body.touch-ui #game{height:100dvh}
 body.touch-ui .touch-only{display:flex}
-body.touch-ui .quickkeys,body.touch-ui .poke-btn,body.touch-ui #look-btn,body.touch-ui #controls-btn,body.touch-ui .tips,body.touch-ui .speed-block{display:none!important}
+body.touch-ui:not(.touch-off) .quickkeys,body.touch-ui:not(.touch-off) .poke-btn,body.touch-ui:not(.touch-off) #look-btn,body.touch-ui:not(.touch-off) #controls-btn,body.touch-ui:not(.touch-off) .tips,body.touch-ui:not(.touch-off) .speed-block{display:none!important}
 body.touch-ui .topbar{height:calc(var(--tb) + env(safe-area-inset-top));padding:env(safe-area-inset-top) max(10px,env(safe-area-inset-right)) 0 max(10px,env(safe-area-inset-left));gap:8px;overflow-x:auto;scrollbar-width:none}
 body.touch-ui .topbar nav{gap:4px}
 body.touch-ui .topbar nav button{padding:6px 8px;font-size:11px;white-space:nowrap}
@@ -695,14 +695,16 @@ try{
   for(const k in padDefaults)if(Number.isInteger(saved.pad?.[k])&&saved.pad[k]>=0&&saved.pad[k]<28)pads[k]=saved.pad[k];
 }catch{}
 const saveBinds=()=>{try{localStorage.setItem('rinkside-bindings',JSON.stringify({keys:binds,pad:pads}))}catch{}};
-const held=new Set(),edges=new Set(),padHeld=new Set(),padEdges=new Set();
+// Keyboard/mouse, controller and touch buttons each keep their own held state, so letting
+// go of one never releases an action another is still holding.
+const held=new Set(),edges=new Set(),padHeld=new Set(),padEdges=new Set(),touchHeld=new Set();
 let paused=false,menuOpen=false,rebinding=null,tab='keys',pitch=0,camYaw=sim.player.yaw,last=0,acc=0,near=null,toastTimer=0,checkHeld=0;
 const cameraState={yaw:sim.player.yaw,lookYaw:sim.player.yaw};
 let aimSide=0,padTurn=0,showPhysics=false;
 let padMove=[0,0],padLook=0,padSeen=false,checkReleased=false,checkPower=0,previousShoot=false,padValues=[];
 const pretty=k=>k.replace('Key','').replace('Digit','').replace('Mouse0','LMB').replace('Mouse2','RMB').replace('ShiftLeft','L Shift').replace('ShiftRight','R Shift').replace('Space','Space').replace('Arrow','');
 function toast(s){$('toast').textContent=s;$('toast').classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').classList.remove('show'),1800)}
-function clearInput(){touch?.reset();held.clear();edges.clear();padHeld.clear();padEdges.clear();checkHeld=0;checkReleased=false;previousShoot=false;sim.shootDown=false;sim.chargeTime=0;sim.player.quickRelease=null}
+function clearInput(){touch?.reset();held.clear();touchHeld.clear();edges.clear();padHeld.clear();padEdges.clear();checkHeld=0;checkReleased=false;previousShoot=false;sim.shootDown=false;sim.chargeTime=0;sim.player.quickRelease=null}
 function down(code){
   if(rebinding&&tab==='keys'){
     binds[rebinding]=code;saveBinds();rebinding=null;renderControls();return;
@@ -710,9 +712,13 @@ function down(code){
   if(!held.has(code))edges.add(code);held.add(code);
 }
 function up(code){held.delete(code)}
-// Phone and tablet controls: buttons press the bound key for their action, the stick adds to the analog move.
+// Phone and tablet controls: buttons hold their action (as if its key were down), the stick adds to the analog move.
 const touch=createTouchControls(window,document,canvas,{
-  onButton:(action,isDown)=>isDown?down(binds[action]):up(binds[action]),
+  onButton:(action,isDown)=>{
+    if(!isDown){touchHeld.delete(action);return}
+    if(!active(action))edges.add(binds[action]);
+    touchHeld.add(action);
+  },
   onLook:(dx,dy)=>{
     if(menuOpen||paused||shopOpen||fanView||sim.match?.phase==='faceoff')return;
     cameraState.lookYaw-=dx*.0062;pitch=clamp(pitch-dy*.0038,-.16,.42);
@@ -793,7 +799,7 @@ function pollPad(dt){
   if(!paused&&!menuOpen){pitch=clamp(pitch+padLook*dt*.65,-.16,.42);cameraState.lookYaw-=padTurn*dt*2.5}
   if(!padSeen){padSeen=true;toast('Controller connected')}
 }
-const active=k=>held.has(binds[k])||(k!=='forward'&&k!=='backward'&&k!=='left'&&k!=='right'&&padHeld.has(pads[k]));
+const active=k=>held.has(binds[k])||touchHeld.has(k)||(k!=='forward'&&k!=='backward'&&k!=='left'&&k!=='right'&&padHeld.has(pads[k]));
 const pressed=k=>edges.has(binds[k])||padEdges.has(pads[k]);
 function renderControls(){
   const list=$('control-list');list.replaceChildren();
@@ -1997,8 +2003,12 @@ function crashGoalie(sim,g,s,closing,n){
   const penalty=attacker&&!s.ragdoll&&(s.check>0||closing>8.4);
   feed(sim,'goalie',{who:s.id,goalie:g.id,penalty});
   sim.emit(penalty?'Goaltender interference':'Goalie down!');
-  if(sim.mode==='match'&&sim.match?.phase==='play'&&!sim.match.stop){
-    sim.match.stop={reason:'net',delay:.9,penalty:penalty?{team:s.team,player:s.id,call:'Goaltender interference'}:null};
+  if(sim.mode==='match'&&sim.match?.phase==='play'){
+    // One whistle covers everything before it, but every call still goes on the sheet.
+    const m=sim.match,call=penalty?{team:s.team,player:s.id,call:'Goaltender interference'}:null;
+    if(!m.stop)m.stop={reason:'net',delay:.9,penalty:call};
+    else if(call&&!m.stop.penalty)m.stop.penalty=call;
+    if(call)(m.stop.penalties||(m.stop.penalties=[])).push(call);
   }
 }
 function checkGoalies(sim){
@@ -3332,7 +3342,8 @@ return {lengthXZ,limitVector,sweepCapsule,sweepMovingCapsule,movePuckOnRink};
 const {add,sub,mul,norm,clamp,angleDelta} = requireModule("geometry.js");
 const {RINK} = requireModule("rink.js");
 const {resetKeeper} = requireModule("goalies.js");
-const {clearHitState,repairArena,chaos,speedFactor,benchTarget} = requireModule("hits.js");
+const {clearHitState,repairArena,chaos,speedFactor,benchTarget,netOff} = requireModule("hits.js");
+const {clearTrick} = requireModule("tricks.js");
 const flat=v=>[v[0],0,v[2]];
 const dist=(a,b)=>Math.hypot(a[0]-b[0],a[2]-b[2]);
 const positions=[
@@ -3349,7 +3360,7 @@ function resetFaceoff(sim){
     s.stamina=1;s.exhausted=false;s.sprint=false;
     s.checkCooldown=s.recovery=s.steer=s.turnRate=s.strideWeight=s.aiHold=s.edge=s.deke=s.dekeReturn=0;
     s.side=s.stickSide=1;s.quickRelease=null;s.drive=0;s.skid=false;
-    clearHitState(s);
+    clearHitState(s);clearTrick(s);
   }
   const m=sim.match;
   // Stoppages give time to replace glass, re-peg the nets and hand out new sticks.
@@ -3372,9 +3383,12 @@ function advanceMatch(sim,dt,input={}){
   const m=sim.match;if(!m)return false;
   if(m.phase==='play'){
     // A broken pane or a dislodged net blows the whistle once the body has landed.
-    if(m.stop&&(m.stop.delay-=dt)<=0){
+    // Play stops the simulation, so a skater still flying over the boards or onto
+    // the bench would freeze in mid-air: hold the whistle until they come down.
+    if(m.stop&&(m.stop.delay-=dt)<=0&&!sim.skaters.some(s=>s.ragdoll?.escape)){
       m.phase='stoppage';m.timer=m.stop.reason==='glass'?3.8:3;
-      if(m.stop.penalty)(m.penalties||(m.penalties=[])).push({...m.stop.penalty,period:m.period,clock:Math.round(m.clock)});
+      const calls=m.stop.penalties||(m.stop.penalty?[m.stop.penalty]:[]);
+      for(const call of calls)(m.penalties||(m.penalties=[])).push({...call,period:m.period,clock:Math.round(m.clock)});
       return false;
     }
     m.clock=Math.max(0,m.clock-dt);
@@ -3478,7 +3492,10 @@ function updateMatchBots(sim,dt){
         sim.shoot(sh,p,aim,31,1.1/flight+4.9*flight);
       }
     }
-    if(m.timer<=0||(!p.owner&&p.life>1.5))finishShootoutAttempt(sim,false);
+    // Crashing the goalie knocks the net off, and an open net can't count a goal:
+    // the attempt is over, no goal, instead of running out the clock at an empty net.
+    const attacked=so.team===0?1:-1;
+    if(m.timer<=0||(!p.owner&&p.life>1.5)||netOff(sim,attacked))finishShootoutAttempt(sim,false);
     return;
   }
   if(m.phase!=='play')return;
@@ -3964,6 +3981,7 @@ return {activateStation,updateBots};
 },
 "prediction.js":function(requireModule){
 const {clamp} = requireModule("geometry.js");
+const {initChaos} = requireModule("hits.js");
 const FIELDS=['time','spectating','mode','match','player','bots','goalies','pucks','rng','viewYaw','score','shots',
   'targetHits','targetFlash','savesFaced','stationTimer','shootDown','chargeTime','shotCharge',
   'lastEvent','eventTime','chaos','feed','feedCount'];
@@ -3979,7 +3997,11 @@ function restoreState(sim,state){
     !Array.isArray(state.goalies)||!Array.isArray(state.pucks))throw Error('Invalid simulation snapshot');
   const next=copy(state);
   for(const key of FIELDS){if(key in next)sim[key]=next[key];else delete sim[key]}
-  sim.goalie=sim.goalies[0];sim.impacts=[];sim.fanEvents=[];
+  // Snapshots from before Phase 1 have no arena state; start from an intact arena
+  // so the renderer never reads a missing sim.chaos.
+  if(!sim.chaos){const feed=sim.feed;initChaos(sim);if(feed)sim.feed=feed}
+  // Effects still queued from the predicted steps belong to a timeline we just discarded.
+  sim.goalie=sim.goalies[0];sim.impacts=[];sim.fanEvents=[];sim.shatters=[];
 }
 // Buffer fixed-tick inputs until a server acknowledges them. Transport is intentionally separate.
 class PredictionBuffer{
@@ -4000,7 +4022,7 @@ class PredictionBuffer{
     restoreState(sim,state);
     sim.replaying=true;
     try{for(const c of this.pending)sim.step(this.step,c.input)}
-    finally{sim.replaying=false;sim.impacts=[];sim.fanEvents=[]}
+    finally{sim.replaying=false;sim.impacts=[];sim.fanEvents=[];sim.shatters=[]}
     return this.pending.length;
   }
 }
@@ -4750,11 +4772,18 @@ const TOUCH_BUTTONS=[
   {action:'interact',label:'USE',size:'small',fan:true},
 ];
 
+// ?touch=1 / ?touch=0 in the address: true or false, or null when the address doesn't say.
+function touchOverride(win){
+  try{
+    const force=/[?&]touch=([01])/.exec(win?.location?.search||'');
+    return force?force[1]==='1':null;
+  }catch{return null}
+}
 // Decide whether to show touch controls. ?touch=1 / ?touch=0 in the address forces it either way.
 function isTouchDevice(win){
   try{
-    const force=/[?&]touch=([01])/.exec(win?.location?.search||'');
-    if(force)return force[1]==='1';
+    const force=touchOverride(win);
+    if(force!==null)return force;
     if(win?.matchMedia?.('(pointer: coarse)')?.matches)return true;
     return (win?.navigator?.maxTouchPoints||0)>0&&!!win?.matchMedia?.('(hover: none)')?.matches;
   }catch{return false}
@@ -4957,9 +4986,11 @@ function createTouchControls(win,doc,canvas,{onButton=()=>{},onLook=()=>{},enabl
 
   function show(){
     api.enabled=true;api.visible=true;
-    doc.body.classList.add('touch-ui');root.classList.remove('hidden');layout();
+    doc.body.classList.add('touch-ui');doc.body.classList.remove('touch-off');root.classList.remove('hidden');layout();
   }
-  function hide(){reset();api.visible=false;root.classList.add('hidden')}
+  // Hidden for a controller: touch-off brings back the HUD that touch-ui tucks away
+  // (speed, quick keys, controls button) while keeping the phone-sized layout.
+  function hide(){reset();api.visible=false;root.classList.add('hidden');doc.body.classList.add('touch-off')}
   function setFanView(on){
     api.fan=!!on;root.classList.toggle('fan',api.fan);doc.body.classList.toggle('touch-fan',api.fan);
     reset();if(api.visible)layout();
@@ -4969,13 +5000,16 @@ function createTouchControls(win,doc,canvas,{onButton=()=>{},onLook=()=>{},enabl
   win.addEventListener?.('orientationchange',()=>{if(api.visible)setTimeout(layout,250)});
   // A controller takes over: tuck the buttons away until the screen is touched again.
   win.addEventListener?.('gamepadconnected',()=>{if(api.visible)hide()});
-  // A touchscreen laptop or a phone the media queries missed: show on first real touch.
-  win.addEventListener?.('touchstart',()=>{if(!api.visible&&!api.enabled)show()},{passive:true,once:true});
+  // A touchscreen laptop or a phone the media queries missed: show on a real touch.
+  // This also brings the controls back after a controller, wherever the screen is touched.
+  // ?touch=0 in the address always wins.
+  const forcedOff=touchOverride(win)===false;
+  win.addEventListener?.('touchstart',()=>{if(!api.visible&&!forcedOff)show()},{passive:true});
   if(enabled)show();
   return api;
 }
 
-return {TOUCH_BUTTONS,isTouchDevice,stickVector,knobOffset,TOUCH_HUD,touchLayout,createTouchControls};
+return {TOUCH_BUTTONS,touchOverride,isTouchDevice,stickVector,knobOffset,TOUCH_HUD,touchLayout,createTouchControls};
 },
 "replay.js":function(requireModule){
 const {add,sub,mul,clamp,angleDelta} = requireModule("geometry.js");
