@@ -227,7 +227,8 @@ test('the fight cap knocks down whoever is worse off',()=>{
   shaw.fight.think=p.fight.think=999;
   shaw.fight.balance=.4;
   assert.ok(run(sim,FIGHT.cap+1,{},()=>!p.fight));
-  assert.equal(sim.feed.find(e=>e.type==='knockout').who,'SHAW');
+  // Other bouts can break out around this one during the 24 seconds (rivalries make that likelier).
+  assert.equal(sim.feed.find(e=>e.type==='knockout'&&(e.who==='you'||e.by==='you')).who,'SHAW');
 });
 test('knockouts go up on the Jumbotron and fights survive a snapshot',()=>{
   const h=highlightFor({type:'knockout',who:'SHAW',by:'you',t:3});

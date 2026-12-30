@@ -12,6 +12,10 @@ import {startTrick,updateTrick,trickShot,clearTrick,trickMove} from './tricks.js
 import {initFights,clearFights,noteBigHit,updateFights} from './fights.js';
 import {updatePenalties,clearPenalties} from './penalties.js';
 import {arenaById,DEFAULT_ARENA} from './arenas.js';
+import {updateZamboni,stopZamboni} from './zamboni.js';
+import {updateHeat,clearHeat,markFeedRead} from './heat.js';
+import {updateRivalries,clearRivals} from './rivalries.js';
+import {updateOvertime} from './overtime.js';
 export const DT=1/120;
 export function makeSkater(id,team,position,yaw,kind='skater'){
   return {id,team,kind,pos:[...position],vel:[0,0,0],yaw,stamina:1,sprint:false,exhausted:false,side:1,
@@ -59,15 +63,17 @@ export class Simulation{
     if(!['free','targets','goalie','passing','defense'].includes(mode))return false;
     this.bots=this.bots.filter(b=>b.id!=='VALE');this.match=null;
     repairArena(this);this.chaos.props.length=0;clearFights(this);clearPenalties(this);
+    stopZamboni(this);clearHeat(this);clearRivals(this);markFeedRead(this);
     for(const s of [...this.skaters,...this.goalies]){clearHitState(s);clearTrick(s);s.injury=null;s.ragdoll=null}
     const result=activateStation(this,mode);
     if(result){this.viewYaw=this.player.yaw;this.impacts.length=0}
     return result;
   }
-  startMatch(){
+  // options.chaosOT: false for a classic overtime (match.js).
+  startMatch(options={}){
     this.startMode('free');
     this.bots.push(makeSkater('VALE',1,[0,0,0],-Math.PI/2));
-    beginMatch(this);this.viewYaw=this.player.yaw;
+    beginMatch(this,options);this.viewYaw=this.player.yaw;
   }
   // Phase 1 hooks, called from the contact solver.
   onHit(victim,hitter,power,dir){onKnockdown(this,victim,hitter,power,dir);noteBigHit(this,victim,hitter,power)}
@@ -86,7 +92,8 @@ export class Simulation{
       const live=advanceMatch(this,dt,input);
       // Penalty clocks and fights keep their own time through stoppages (penalties.js, fights.js).
       updatePenalties(this,dt,live);
-      if(!live){updateFights(this,dt,input,false);return}
+      // Intermissions bring out the Zamboni (zamboni.js).
+      if(!live){updateZamboni(this,dt,input);updateFights(this,dt,input,false);return}
       if(this.match.phase==='attempt'&&this.match.shootout.team!==0)input={};
     }
     this.viewYaw=Number.isFinite(input.viewYaw)?input.viewYaw:(this.viewYaw??this.player.yaw);
@@ -140,6 +147,8 @@ export class Simulation{
     updateGoalies(this,dt);resolveContacts(this,dt);updateHits(this,dt);
     for(const t of this.skaters)t.stickSide+=(t.side-(t.stickSide??t.side))*(1-Math.exp(-dt*22));
     updatePucks(this,dt);
+    // Phase 4: the heat meter and rivalries read the event feed; chaos overtime drops pucks.
+    updateHeat(this,dt);updateRivalries(this,dt);updateOvertime(this,dt);
   }
 }
 

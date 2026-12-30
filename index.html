@@ -76,11 +76,13 @@
     <div class="meter-block">
       <div class="meter-head"><span class="micro">STAMINA</span><span id="stamina-value">100%</span></div>
       <div class="track"><div id="stamina-fill"></div></div>
+      <div class="meter-head heat-head"><span class="micro">HEAT</span><span id="heat-value">0%</span></div>
+      <div class="track heat-track"><div id="heat-fill"></div></div>
       <div class="status"><i id="stride-dot"></i><span id="stride">READY</span></div>
     </div>
   </section>
   <section class="quickkeys" aria-label="Quick controls">
-    <span><kbd>W A S D</kbd> Skate</span><span><kbd>LMB</kbd> Shoot</span><span><kbd>RMB</kbd> Pass</span><span><kbd>C</kbd> Poke</span><span><kbd>X</kbd> Check</span><span><kbd>Q</kbd>+dir Trick</span><span><kbd>G</kbd> Fight</span><span><kbd>R</kbd> Replay</span><span><kbd>E</kbd> Station</span><span><kbd>P</kbd> Physics</span>
+    <span><kbd>W A S D</kbd> Skate</span><span><kbd>LMB</kbd> Shoot</span><span><kbd>RMB</kbd> Pass</span><span><kbd>C</kbd> Poke</span><span><kbd>X</kbd> Check</span><span><kbd>Q</kbd>+dir Trick</span><span><kbd>G</kbd> Fight</span><span><kbd>R</kbd> Replay</span><span><kbd>E</kbd> Station / Zamboni</span><span><kbd>P</kbd> Physics</span>
   </section>
   <div id="impact-pop" aria-hidden="true"><strong id="impact-word"></strong></div>
   <div id="reticle" aria-hidden="true"><b></b></div>
@@ -122,7 +124,7 @@
     <p id="panel-sub">Practice is paused.</p>
     <div id="control-list"></div>
     <div class="panel-actions"><button id="resume-btn" class="primary">Resume skating</button><button id="reset-btn">Reset position</button></div>
-    <div class="panel-actions"><button id="celebration-btn">Goal celebration: Knee slide</button></div>
+    <div class="panel-actions"><button id="celebration-btn">Goal celebration: Knee slide</button><button id="overtime-btn" aria-pressed="true">Overtime: Chaos pucks</button></div>
     <p class="fine">Controller detected automatically. Press a button on your controller to connect.</p>
   </dialog>
   <dialog id="match-menu" class="match-menu" aria-label="Biscuit Brawl hockey">

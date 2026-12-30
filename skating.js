@@ -49,6 +49,7 @@ export function updateSkating(sim,dt,input={}){
   s.pos=add(s.pos,mul(s.vel,dt));
   constrainPoint(s.pos,s.vel,RINK.boardInset,.16);constrainGoal(s.pos,s.vel);
   if(lengthXZ(s.vel)>.25)s.stride+=dt*(3+lengthXZ(s.vel)*.85);
-  if(s.sprint)s.stamina=Math.max(0,s.stamina-dt*.13);
+  // On fire (heat.js), sprinting costs nothing.
+  if(s.sprint&&!(s.fire>0))s.stamina=Math.max(0,s.stamina-dt*.13);
   else s.stamina=Math.min(1,s.stamina+dt*.3);
 }

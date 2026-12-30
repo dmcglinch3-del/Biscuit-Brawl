@@ -92,4 +92,22 @@ test('standalone bundle starts at the backyard rink, and Harbor Park fan control
   id('celebration-btn').click();
   assert.equal(id('celebration-btn').textContent,'Goal celebration: Ride the stick');
   assert.equal(storage.get('rinkside-celebration'),'stick-ride');
+  // Phase 4: overtime can be switched between chaos pucks and classic, and the heat meter shows.
+  assert.equal(id('overtime-btn').textContent,'Overtime: Chaos pucks');
+  id('overtime-btn').click();
+  assert.equal(id('overtime-btn').textContent,'Overtime: Classic');assert.equal(storage.get('biscuit-overtime'),'classic');
+  id('overtime-btn').click();
+  assert.match(id('heat-value').textContent,/%|ON FIRE/);
+  // Play out the first period (bots are kept busy by the game itself), then drive the Zamboni.
+  for(let i=0;i<4000&&message()!=='Intermission';i++)frame(now+=100);
+  assert.equal(message(),'Intermission');
+  assert.match(id('match-kicker').textContent,/ZAMBONI ON THE ICE/);
+  down('KeyE');frame(now+=30);up('KeyE');
+  for(let i=0;i<10;i++)frame(now+=50);
+  assert.match(id('match-kicker').textContent,/ZAMBONI  \/  \d+ s/);
+  assert.match(message(),/% clean/);
+  down('KeyW');for(let i=0;i<20;i++)frame(now+=50);up('KeyW');
+  down('KeyE');frame(now+=30);up('KeyE');
+  for(let i=0;i<5;i++)frame(now+=50);
+  assert.match(id('match-kicker').textContent,/ZAMBONI  \/  \+\d+ COINS|BISCUIT BRAWL LIVE|FACEOFF/);
 });

@@ -296,3 +296,22 @@ test('the FIGHT button shows only when a fight is on offer, and a fight relabels
   t.setFight(null);
   assert.equal(btn('shoot').textContent,'SHOOT');assert.ok(!root.classList.contains('fighting'));
 });
+test('in an intermission USE becomes DRIVE, then DONE while you drive the Zamboni',()=>{
+  const {win,doc,canvas}=fakeDom();
+  const log=[];
+  const t=createTouchControls(win,doc,canvas,{onButton:(a,d)=>log.push(a+(d?'+':'-'))});
+  const root=doc.body.children[0],btn=a=>root.children.find(c=>c.dataset.action===a);
+  assert.equal(btn('interact').textContent,'USE');
+  t.setDrive('offer');
+  assert.equal(btn('interact').textContent,'DRIVE');assert.ok(btn('interact').classList.contains('urgent'));
+  // DRIVE presses the same interact action as E and the controller's A button.
+  btn('interact').dispatch('pointerdown',{pointerId:7,pointerType:'touch'});
+  btn('interact').dispatch('pointerup',{pointerId:7,pointerType:'touch'});
+  assert.deepEqual(log,['interact+','interact-']);
+  t.setDrive('driving');
+  assert.equal(btn('interact').textContent,'DONE');assert.ok(root.classList.contains('driving'));
+  assert.ok(!btn('interact').classList.contains('urgent'));
+  t.setDrive(null);
+  assert.equal(btn('interact').textContent,'USE');assert.ok(!root.classList.contains('driving'));
+  assert.ok(!btn('interact').classList.contains('drive'));
+});

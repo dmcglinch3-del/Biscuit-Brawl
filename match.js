@@ -5,6 +5,8 @@ import {RINK} from './rink.js';
 import {resetKeeper} from './goalies.js';
 import {clearHitState,repairArena,chaos,speedFactor,benchTarget,netOff} from './hits.js';
 import {clearTrick} from './tricks.js';
+import {startZamboni,stopZamboni} from './zamboni.js';
+import {huntTarget} from './rivalries.js';
 const flat=v=>[v[0],0,v[2]];
 const dist=(a,b)=>Math.hypot(a[0]-b[0],a[2]-b[2]);
 const positions=[
@@ -27,6 +29,7 @@ function resetFaceoff(sim){
     clearHitState(s);clearTrick(s);
   }
   const m=sim.match;
+  stopZamboni(sim);
   // Stoppages give time to replace glass, re-peg the nets and hand out new sticks.
   m.stop=null;repairArena(sim);chaos(sim).props.length=0;
   m.draw={window:.36+sim.random()*.075,reaction:null,live:false};
@@ -36,10 +39,11 @@ function resetFaceoff(sim){
   sim.shootDown=false;sim.chargeTime=0;sim.shotCharge=0;
   for(const g of sim.goalies){g.pos=[g.goalDir*(RINK.goal-.9),0,0];g.vel=[0,0,0];g.ragdoll=null;g.downTimer=0;resetKeeper(g)}
 }
-export function beginMatch(sim){
+// options.chaosOT: sudden-death chaos overtime with extra pucks (overtime.js), on unless set false.
+export function beginMatch(sim,options={}){
   sim.mode='match';
   sim.match={phase:'faceoff',timer:2,period:1,clock:180,score:[0,0],pending:null,
-    hits:0,shootout:null,winner:null};
+    hits:0,shootout:null,winner:null,chaosOT:options.chaosOT!==false};
   resetFaceoff(sim);
 }
 // Return false while play is stopped. Match time advances only during live play.
@@ -57,9 +61,10 @@ export function advanceMatch(sim,dt,input={}){
     }
     m.clock=Math.max(0,m.clock-dt);
     if(m.clock>0)return true;
-    if(m.period<3){m.phase='intermission';m.timer=5}
+    // The Zamboni comes out after every period (zamboni.js).
+    if(m.period<3){m.phase='intermission';m.timer=5;startZamboni(sim,m.timer)}
     else if(m.period===3&&m.score[0]===m.score[1]){
-      m.period=4;m.clock=60;m.phase='intermission';m.timer=4;
+      m.period=4;m.clock=60;m.phase='intermission';m.timer=4;startZamboni(sim,m.timer);
     }else if(m.period===4&&m.score[0]===m.score[1]){
       m.phase='shootout';m.shootout={attempts:[0,0],goals:[0,0],team:0,active:false};m.timer=2;
     }else{m.phase='final';m.winner=m.score[0]>m.score[1]?0:1}
@@ -67,6 +72,8 @@ export function advanceMatch(sim,dt,input={}){
   }
   if(m.phase==='attempt')return true;
   if(m.phase==='final')return false;
+  // While you drive the Zamboni the intermission waits for you.
+  if(m.phase==='intermission'&&sim.zamboni?.driver==='you')return false;
   if(m.phase==='faceoff'){
     const d=m.draw,puck=sim.pucks[0];
     // Only the first press counts, measured against the last visible cue.
@@ -106,7 +113,7 @@ export function advanceMatch(sim,dt,input={}){
     if(m.period<=3)m.clock=180;
     if(m.period===4&&m.clock===0){
       // A tied overtime goes to a three-shot shootout.
-      m.phase='shootout';m.shootout={attempts:[0,0],goals:[0,0],team:0,active:false};m.timer=0;
+      stopZamboni(sim);m.phase='shootout';m.shootout={attempts:[0,0],goals:[0,0],team:0,active:false};m.timer=0;
     }else{m.phase='faceoff';m.timer=2;resetFaceoff(sim)}
   }else if(m.phase==='shootout'){
     startShootoutAttempt(sim);return true;
@@ -167,13 +174,22 @@ export function updateMatchBots(sim,dt){
     return;
   }
   if(m.phase!=='play')return;
-  const owner=all.find(s=>s.id===p.owner);
-  const nearest=[0,1].map(team=>all.filter(s=>s.team===team&&!s.ragdoll&&!s.fight&&!s.boxed)
-    .sort((a,b)=>dist(a.pos,p.pos)-dist(b.pos,p.pos))[0]);
+  // Phase 4 chaos overtime puts several pucks on the ice. For each puck, the nearest
+  // free skater on each team goes after it. With one puck this is the same as before.
+  const free=s=>!s.ragdoll&&!s.fight&&!s.boxed;
+  const chase=sim.pucks.map(q=>({q,owner:all.find(s=>s.id===q.owner),nearest:[0,1].map(team=>all.filter(s=>s.team===team&&free(s))
+    .sort((a,b)=>dist(a.pos,q.pos)-dist(b.pos,q.pos))[0])}));
   for(const bot of sim.spectating?all:sim.bots){
     if(bot.ragdoll||bot.stun>0||bot.fight||bot.boxed||bot.challenging)continue;
-    const dir=bot.team===0?1:-1,has=p.owner===bot.id;
+    const dir=bot.team===0?1:-1;
+    // The puck this bot carries, else the closest puck it's the nearest to, else the closest puck.
+    const mine=chase.find(c=>c.q.owner===bot.id);
+    const duty=chase.filter(c=>c.nearest[bot.team]===bot&&(!c.owner||c.owner.team!==bot.team))
+      .sort((a,b)=>dist(bot.pos,a.q.pos)-dist(bot.pos,b.q.pos))[0];
+    const c=mine||duty||chase.slice().sort((a,b)=>dist(bot.pos,a.q.pos)-dist(bot.pos,b.q.pos))[0];
+    const p=c.q,owner=c.owner,has=!!mine;
     let target,face=null,speed=8.2;
+    const hunt=!has&&!duty?huntTarget(sim,bot):null;
     if(bot.stickBroken){
       // No stick: skate to the bench for a new one.
       target=benchTarget(bot);speed=9.4;
@@ -181,10 +197,10 @@ export function updateMatchBots(sim,dt){
       target=[dir*(RINK.goal-3),0,clamp(bot.pos[2]*.55,-2.5,2.5)];
       face=target;speed=9.4;
       bot.aiHold=(bot.aiHold||0)+dt;
-      const receiver=all.filter(s=>s!==bot&&s.team===bot.team&&!s.ragdoll&&!s.fight&&!s.boxed&&
+      const receiver=all.filter(s=>s!==bot&&s.team===bot.team&&free(s)&&
         (s.pos[0]-bot.pos[0])*dir>1&&dist(s.pos,bot.pos)<15)
         .sort((a,b)=>dist(a.pos,bot.pos)-dist(b.pos,bot.pos))[0];
-      const pressure=all.some(s=>s.team!==bot.team&&!s.ragdoll&&!s.fight&&!s.boxed&&dist(s.pos,bot.pos)<3.2);
+      const pressure=all.some(s=>s.team!==bot.team&&free(s)&&dist(s.pos,bot.pos)<3.2);
       if(receiver&&pressure&&bot.aiHold>.8){
         const aim=add(receiver.pos,mul(receiver.vel,.35));
         sim.shoot(bot,p,norm(flat(sub(aim,bot.pos))),clamp(dist(aim,bot.pos)*1.7,11,25),0);
@@ -193,11 +209,15 @@ export function updateMatchBots(sim,dt){
         const aim=[dir*RINK.goal,0,(sim.random()<.5?-1:1)*(.55+sim.random()*.4)];
         sim.shoot(bot,p,norm(flat(sub(aim,p.pos))),28,sim.random()>.3?5.8:2.2);bot.aiHold=0;
       }
-    }else if(!owner&&nearest[bot.team]===bot){
+    }else if(duty&&!owner){
       target=add(p.pos,mul(p.vel,.12));face=p.pos;speed=9.4;
-    }else if(owner&&owner.team!==bot.team&&nearest[bot.team]===bot){
+    }else if(duty&&owner){
       target=add(owner.pos,mul(owner.vel,.22));face=owner.pos;speed=9.3;
       if(dist(bot.pos,owner.pos)<2.2){sim.tryPoke(bot);if(Math.hypot(bot.vel[0],bot.vel[2])>5)sim.tryCheck(bot,.65)}
+    }else if(hunt){
+      // Phase 4 rivalries: a bot with a big grudge goes looking for a hit on its rival.
+      target=add(hunt.pos,mul(hunt.vel,.25));face=hunt.pos;speed=9.3;
+      if(dist(bot.pos,hunt.pos)<2.2&&Math.hypot(bot.vel[0],bot.vel[2])>5)sim.tryCheck(bot,.8);
     }else{
       const teamBots=all.filter(s=>s.team===bot.team).sort((a,b)=>a.id.localeCompare(b.id));
       const i=teamBots.indexOf(bot),z=[-5,5,0][i]??0;
