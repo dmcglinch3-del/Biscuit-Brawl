@@ -1,0 +1,26 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {sign,signWidth,fitScale} from './arena.js';
+
+// Each name sign: text, the room left on its panel, its normal scale and the panel width.
+const panels=[
+  ['dasher board ad','BISCUIT BRAWL',4.3,.075,5],
+  ['dasher board ad','HOCKEY',4.3,.075,5],
+  ['end scoreboard banner','BISCUIT BRAWL',16.5,.36,19],
+  ['plaza gate','BISCUIT BRAWL',7.4,.14,8.5],
+  ['plaza gate','PLAZA',7.4,.14,8.5],
+];
+
+test('name signs stay inside their panels',()=>{
+  for(const [where,txt,room,scale,panel] of panels){
+    const s=fitScale(txt,room,scale),boxes=[];
+    sign({box:(p,size)=>boxes.push([p[0]-size[0]/2,p[0]+size[0]/2])},txt,[0,0,0],[1,0,0],[0,1,0],s,'#fff');
+    const left=Math.min(...boxes.map(b=>b[0])),right=Math.max(...boxes.map(b=>b[1]));
+    assert.ok(right-left<=panel,`${txt} on the ${where} is ${(right-left).toFixed(2)} wide on a ${panel} panel`);
+    assert.ok(signWidth(txt)*s<=room+1e-9);
+  }
+});
+test('short signs keep their full size',()=>{
+  assert.equal(fitScale('HOCKEY',4.3,.075),.075);
+  assert.ok(fitScale('BISCUIT BRAWL',4.3,.075)<.075);
+});
