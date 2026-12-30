@@ -123,5 +123,5 @@ test('a fight replay frames the fighters, not the puck at the other end',()=>{
   const cam=replayCamera(plan,sampleClip(plan.frames,plan.start),0);
   assert.equal(cam.shot,'broadcast');
   assert.ok(Math.hypot(cam.at[0]-p.pos[0],cam.at[2]-p.pos[2])<.5,'looking at the fighter');
-  assert.ok(Math.hypot(cam.eye[0]-cam.at[0],cam.eye[1]-cam.at[1],cam.eye[2]-cam.at[2])<11,'close enough to see them');
+  assert.ok(Math.hypot(cam.eye[0]-cam.at[0],cam.eye[1]-cam.at[1],cam.eye[2]-cam.at[2])<9,'close enough to see them');
 });

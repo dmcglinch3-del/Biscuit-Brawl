@@ -318,6 +318,8 @@ body:has(#replay-overlay:not(.hidden)) :is(.telemetry,.quickkeys,.charge,#reticl
 .fight-prompt{position:fixed;top:118px;left:50%;transform:translateX(-50%);z-index:3;padding:9px 16px;background:#3b1220ee;border:1px solid #ff8a6a;border-radius:9px;color:#fff1e8;font:800 14px system-ui,sans-serif;pointer-events:none;white-space:nowrap}
 .fight-prompt.urgent{animation:fight-pulse .5s ease-in-out infinite alternate;background:#7a1e12f2}
 .fight-prompt.hidden{display:none}
+/* During a fight the quick-keys bar lists all five fight keys: none of them get trimmed like the skating keys. */
+.quickkeys.fight-keys span:nth-child(-n+2),body:has(.scoreboard:not(.hidden)) .quickkeys.fight-keys span:nth-last-child(-n+2){display:inline}
 .box-line{display:block;color:#ffb3a1}
 .box-line:empty{display:none}
 body.slowmo #game{filter:saturate(.75) contrast(1.08)}
@@ -1501,6 +1503,7 @@ function showFightKeys(on,key){
   const bar=$('quickkeys'),sig=on?fightKeys(key).join('|'):'';
   if(!bar||sig===quickFight)return;quickFight=sig;
   bar.innerHTML=on?fightKeys(key).map(([k,label])=>'<span><kbd>'+k+'</kbd> '+label+'</span>').join(''):quickKeysHtml;
+  bar.classList.toggle('fight-keys',on);
 }
 // Phase 3: the fight HUD (balance and wind for both fighters) and the challenge prompt.
 function updateFightHud(p){
@@ -6874,7 +6877,7 @@ function replayCamera(plan,frame,elapsed){
     // Play goes on around a fight, so the puck is usually somewhere else: frame the fighters.
     const fight=plan.kind==='fight';
     const at=fight?add(who,[0,.6,0]):add(mul(add(puck,who),.5),[0,.6,0]);
-    const eye=fight?[at[0]*.92,4.6,at[2]+(at[2]>4?-9:9)]:[at[0]*.82,7.2,at[2]+(at[2]>4?-14:14)];
+    const eye=fight?[at[0]*.94,3.8,at[2]+(at[2]>4?-7:7)]:[at[0]*.82,7.2,at[2]+(at[2]>4?-14:14)];
     return {eye,at,shot:'broadcast'};
   }
   if(plan.kind==='goal'&&plan.dir&&t<plan.focus+.2){

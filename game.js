@@ -991,6 +991,7 @@ function showFightKeys(on,key){
   const bar=$('quickkeys'),sig=on?fightKeys(key).join('|'):'';
   if(!bar||sig===quickFight)return;quickFight=sig;
   bar.innerHTML=on?fightKeys(key).map(([k,label])=>'<span><kbd>'+k+'</kbd> '+label+'</span>').join(''):quickKeysHtml;
+  bar.classList.toggle('fight-keys',on);
 }
 // Phase 3: the fight HUD (balance and wind for both fighters) and the challenge prompt.
 function updateFightHud(p){
