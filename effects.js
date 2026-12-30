@@ -2,7 +2,7 @@ import {add,sub,mul,forward,right,clamp} from './geometry.js';
 
 // Short-lived ice chips make edges, stops and collisions legible at speed.
 export class IceEffects{
-  constructor(){this.bursts=[];this.chips=[];this.budget=new Map();this.seed=4271}
+  constructor(){this.bursts=[];this.chips=[];this.shards=[];this.budget=new Map();this.seed=4271}
   random(){this.seed=(this.seed*1664525+1013904223)>>>0;return this.seed/4294967296}
   spray(pos,vel,count,spread){
     for(let i=0;i<count&&this.chips.length<320;i++){
@@ -18,6 +18,20 @@ export class IceEffects{
       this.bursts.push({...hit,age:0,scale:clamp(hit.power/12,.75,1.42),phase:this.random()*6.28});
       this.spray(add(hit.pos,[0,.08,0]),add(mul(hit.dir,1.4),[0,1.1,0]),Math.min(65,Math.round(hit.power*5)),5);
     }
+    // Broken glass: tumbling shards burst out from the panel and settle on ice and seats.
+    for(const s of (sim.shatters||[]).splice(0)){
+      for(let i=0;i<70&&this.shards.length<220;i++){
+        const r=()=>this.random(),out=s.pos[2]>0?1:-1;
+        this.shards.push({pos:[s.pos[0]+(r()-.5)*2.3,1.3+r()*1.7,s.pos[2]+(r()-.5)*.2],
+          vel:[s.dir[0]*2+(r()-.5)*5,r()*4.5,out*(1.5+r()*6)-(r()<.3?out*7:0)],
+          spin:(r()-.5)*20,angle:r()*6.28,size:.06+r()*.16,life:2.5+r()*2.5});
+      }
+    }
+    for(const q of this.shards){
+      q.life-=dt;q.vel[1]-=9.8*dt;q.pos=add(q.pos,mul(q.vel,dt));q.angle+=q.spin*dt;
+      if(q.pos[1]<.04){q.pos[1]=.04;q.vel=[q.vel[0]*.5,0,q.vel[2]*.5];q.spin*=.4}
+    }
+    this.shards=this.shards.filter(q=>q.life>0);
     for(const s of sim.skaters){
       const speed=Math.hypot(s.vel[0],s.vel[2]);
       if(s.ragdoll||speed<3)continue;
@@ -55,6 +69,10 @@ export class IceEffects{
         if(tip[1]<.03)continue;
         b.tube(tail,tip,radius,.003,['#ff6020','#fff990','#26c7ff','#fffef9'][i%4],4);
       }
+    }
+    for(const q of this.shards){
+      const [x,y,z]=q.pos,d=q.size,c=Math.cos(q.angle)*d,s=Math.sin(q.angle)*d;
+      b.tri([x-c,y,z-s],[x+c,y+s*.6,z+s],[x+s*.4,y+d,z-c*.4],'#c9eefa');
     }
     for(const c of this.chips){
       const [x,y,z]=c.pos,d=c.size;

@@ -1,5 +1,5 @@
 import {add,sub,mul,dot,cross,norm,forward,right,clamp} from './geometry.js';
-import {constrainPoint,constrainGoal} from './rink.js';
+import {constrainPoint,constrainGoal,escapeBound} from './rink.js';
 // Position-based articulated bodies. Each joint carries its own velocity.
 const NAMES=['hip','chest','head','ls','rs','le','re','lh','rh','lhip','rhip','lk','rk','lf','rf'];
 const RAD=[.21,.24,.29,.13,.13,.10,.10,.09,.09,.13,.13,.12,.12,.09,.09];
@@ -45,7 +45,8 @@ export function stepRagdoll(s,dt){
     }
     for(let i=0;i<rag.points.length;i++){
       const p=rag.points[i],old=rag.prev[i],v=sub(p,old);
-      constrainPoint(p,v,Math.max(.16,RAD[i]),.1);
+      if(rag.escape)escapeBound(p,v,RAD[i],rag.escape);
+      else constrainPoint(p,v,Math.max(.16,RAD[i]),.1);
       constrainGoal(p,v,RAD[i]);
       if(p[1]<RAD[i]){
         p[1]=RAD[i];
@@ -60,7 +61,7 @@ export function stepRagdoll(s,dt){
   s.pos=[hip[0],0,hip[2]];s.vel=[(hip[0]-old[0])/dt,0,(hip[2]-old[2])/dt];
   const motion=Math.hypot(...sub(hip,old))/dt;
   rag.quiet=motion<1.2?rag.quiet+dt:0;
-  if((rag.age>1.35&&rag.quiet>.18)||rag.age>2.4){
+  if((rag.age>1.35&&rag.quiet>.18)||rag.age>(rag.maxAge||2.4)){
     s.ragdoll=null;s.vel=mul(s.vel,.12);s.pos[1]=0;s.turnRate=0;s.steer=0;s.stun=.2;s.possessCooldown=.45;
     s.recovery=.95;
     return true;
@@ -109,6 +110,7 @@ export function resolveContacts(sim,dt){
             if(sim.mode==='match')sim.match.hits++;
             sim.emit('Big hit on '+victim.id);
           }
+          sim.onHit?.(victim,hitter,power,dir);
         }
       }else if(enemy&&power>3.2){
         if(aCheck>bCheck)b.stun=.18;else if(bCheck>aCheck)a.stun=.18;
@@ -119,7 +121,7 @@ export function resolveContacts(sim,dt){
   }
   for(const s of sk){
     s.stun=Math.max(0,(s.stun||0)-dt);
-    if(s.ragdoll)stepRagdoll(s,dt);
+    if(s.ragdoll){const rag=s.ragdoll;if(stepRagdoll(s,dt))sim.onRecover?.(s,rag)}
   }
 }
 

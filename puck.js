@@ -3,10 +3,11 @@ import {RINK,constrainPoint} from './rink.js';
 import {goalieSave} from './goalies.js';
 import {lengthXZ,limitVector,sweepCapsule,sweepMovingCapsule,movePuckOnRink} from './physics.js';
 import {recordMatchGoal} from './match.js';
+import {maybeSnapOnShot,netOff} from './hits.js';
 const flat=v=>[v[0],0,v[2]],speed=v=>Math.hypot(v[0],v[2]);
 const TARGETS=[[-.83,.43],[-.83,1.23],[.83,.43],[.83,1.23]];
 export function shoot(sim,s,p,direction,power,height=0,guided=false){
-  if(!p||p.owner!==s.id)return false;
+  if(!p||p.owner!==s.id||s.stickBroken)return false;
   const dir=norm(flat(direction));if(speed(dir)<.5)return false;
   p.owner=null;p.lastTouch=s.id;p.lock=.22;p.life=0;p.scored=0;p.passTarget=null;
   if(!guided&&Math.hypot(...sub(p.pos,sim.blade(s)))>1.2)p.pos=sim.blade(s);
@@ -14,6 +15,7 @@ export function shoot(sim,s,p,direction,power,height=0,guided=false){
   p.spin=clamp((s.stickSide||1)*power*.65,-40,40);p.pitchSpin=height>1?4:0;p.stickSlip=0;
   s.possessCooldown=.24;s.action=.3;
   if(s.id==='you')sim.shots++;
+  maybeSnapOnShot(sim,s,p,power);
   return true;
 }
 // Target the closest eligible teammate in the viewing cone.
@@ -78,7 +80,7 @@ export function passPuck(sim,s,side=0,move=[0,0,0]){
   return ok;
 }
 export function tryPoke(sim,s){
-  if(s.poke>0||s.ragdoll)return false;
+  if(s.poke>0||s.ragdoll||s.stickBroken)return false;
   s.poke=.32;
   const blade=sim.blade(s),start=sub(blade,mul(forward(s.yaw),1.1)),p=sim.pucks.find(p=>{
     if(!p.owner||p.owner===s.id)return false;
@@ -101,11 +103,12 @@ export function tryCheck(sim,s,power=1){
   }
   return true;
 }
-function frameCollision(p,prev,dt){
+function frameCollision(sim,p,prev,dt){
   const lo=Math.min(prev[0],p.pos[0]),hi=Math.max(prev[0],p.pos[0]);
   if(![-RINK.goal,RINK.goal].some(x=>hi>=x-.17&&lo<=x+.17))return false;
   let first=null;
   for(const dir of [-1,1]){
+    if(netOff(sim,dir))continue;
     const x=dir*RINK.goal,z=1.22,h=1.62;
     for(const [a,b] of [[[x,0,-z],[x,h,-z]],[[x,0,z],[x,h,z]],[[x,h,-z],[x,h,z]]]){
       const t=sweepCapsule(prev,p.pos,a,b,.17);
@@ -147,6 +150,7 @@ function crossing(a,b,x,dir){
 }
 function goalCollision(sim,p,prev){
   for(const dir of [-1,1]){
+    if(netOff(sim,dir))continue;
     const gx=dir*RINK.goal,hit=crossing(prev,p.pos,gx,dir);
     if(!hit||Math.abs(hit[2])>1.2||hit[1]>1.62||hit[1]<0||p.scored===dir)continue;
     if(dir===1&&sim.mode==='targets'){
@@ -170,8 +174,9 @@ function goalCollision(sim,p,prev){
 }
 // Signed distances to the tapered side, roof and back planes of each net.
 // Keep outside shots outside and already-scored pucks inside the mesh.
-function netCollision(p,prev){
+function netCollision(sim,p,prev){
   const dir=Math.sign(p.pos[0]),x=dir*p.pos[0]-RINK.goal;
+  if(netOff(sim,dir))return false;
   if(x<0||x>1.6||Math.abs(p.pos[2])>1.8||p.pos[1]>2.1)return false;
   const planes=[[[dir,0,0],1.05],[[.21*dir,0,1],1.22],[[.21*dir,0,-1],1.22],[[.27*dir,1,0],1.62]];
   const inside=p.scored===dir;
@@ -195,8 +200,8 @@ function netCollision(p,prev){
 }
 function goalArea(sim,p,prev,dt){
   if(Math.max(Math.abs(prev[0]),Math.abs(p.pos[0]))<RINK.goal-1.25)return false;
-  const frame=frameCollision(p,prev,dt);
-  if(goalieSave(sim,p,prev)||goalCollision(sim,p,prev)||netCollision(p,prev)||frame){
+  const frame=frameCollision(sim,p,prev,dt);
+  if(goalieSave(sim,p,prev)||goalCollision(sim,p,prev)||netCollision(sim,p,prev)||frame){
     p.owner=null;p.passTarget=null;
     if(frame)p.lock=Math.max(.12,p.lock);
     return true;
@@ -241,7 +246,7 @@ export function updatePucks(sim,dt){
     if(p.scored&&Math.abs(p.pos[0])<RINK.goal-1.5)p.scored=0;
     if(p.lock>0||p.pos[1]>.65&&prev[1]>.65)continue;
     for(const s of sim.skaters){
-      if(s.ragdoll||s.stun>0||s.possessCooldown>0||sim.owned(s.id))continue;
+      if(s.ragdoll||s.stun>0||s.possessCooldown>0||s.stickBroken||sim.owned(s.id))continue;
       const blade=sim.blade(s),near=closest(prev,p.pos,blade);
       const old=s.bladePrev||blade,axis=mul(right(s.yaw),.17);
       const touch=sweepMovingCapsule(prev,p.pos,sub(old,axis),add(old,axis),sub(blade,axis),add(blade,axis),.62);

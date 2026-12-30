@@ -7,6 +7,7 @@ import {resolveContacts} from './ragdoll.js';
 import {updateGoalies} from './goalies.js';
 import {captureState,restoreState} from './prediction.js';
 import {beginMatch,advanceMatch,updateMatchBots} from './match.js';
+import {initChaos,onKnockdown,onRecover,updateHits,repairArena,clearHitState} from './hits.js';
 export const DT=1/120;
 export function makeSkater(id,team,position,yaw,kind='skater'){
   return {id,team,kind,pos:[...position],vel:[0,0,0],yaw,stamina:1,sprint:false,exhausted:false,side:1,
@@ -28,7 +29,8 @@ export class Simulation{
     this.goalie.goalDir=1;
     const home=makeSkater('HOME GOALIE',0,[-RINK.goal+.9,0,0],Math.PI/2,'goalie');
     home.goalDir=-1;this.goalies=[this.goalie,home];
-    this.time=0;this.lastEvent='';this.eventTime=0;this.impacts=[];this.fanEvents=[];this.rng=0x6d2b79f5;
+    this.time=0;this.lastEvent='';this.eventTime=0;this.impacts=[];this.fanEvents=[];this.shatters=[];this.rng=0x6d2b79f5;
+    initChaos(this);
     activateStation(this,'free');
     this.eventTime=0;
   }
@@ -50,6 +52,8 @@ export class Simulation{
   startMode(mode){
     if(!['free','targets','goalie','passing','defense'].includes(mode))return false;
     this.bots=this.bots.filter(b=>b.id!=='VALE');this.match=null;
+    repairArena(this);this.chaos.props.length=0;
+    for(const s of [...this.skaters,...this.goalies]){clearHitState(s);s.injury=null;s.ragdoll=null}
     const result=activateStation(this,mode);
     if(result){this.viewYaw=this.player.yaw;this.impacts.length=0}
     return result;
@@ -59,6 +63,9 @@ export class Simulation{
     this.bots.push(makeSkater('VALE',1,[0,0,0],-Math.PI/2));
     beginMatch(this);this.viewYaw=this.player.yaw;
   }
+  // Phase 1 hooks, called from the contact solver.
+  onHit(victim,hitter,power,dir){onKnockdown(this,victim,hitter,power,dir)}
+  onRecover(s,rag){onRecover(this,s,rag)}
   shoot(s,p,d,power,height){return shoot(this,s,p,d,power,height)}
   pass(s,side,move){return passPuck(this,s,side,move)}
   tryPoke(s){return tryPoke(this,s)}
@@ -81,7 +88,7 @@ export class Simulation{
     const s=this.player;
     const enabled=!s.ragdoll&&!(s.stun>0);
     if(enabled&&!(this.spectating&&this.mode==='match'))updateSkating(this,dt,input);
-    else if(!enabled&&!s.ragdoll){
+    else if(!enabled&&!s.ragdoll&&!s.outside){
       s.pos=add(s.pos,mul(s.vel,dt));s.vel=mul(s.vel,Math.exp(-3*dt));this.bound(s);
     }
     if(s.dekeReturn&&s.deke<=.20){s.side=s.dekeReturn;s.dekeReturn=0}
@@ -115,7 +122,7 @@ export class Simulation{
     if(enabled&&input.pass)passPuck(this,s,input.side||0,input.move||[0,0,0]);
     this.shotCharge=Math.min(1,this.chargeTime/.95);
     if(this.mode==='match')updateMatchBots(this,dt);else updateBots(this,dt);
-    updateGoalies(this,dt);resolveContacts(this,dt);
+    updateGoalies(this,dt);resolveContacts(this,dt);updateHits(this,dt);
     for(const t of this.skaters)t.stickSide+=(t.side-(t.stickSide??t.side))*(1-Math.exp(-dt*22));
     updatePucks(this,dt);
   }

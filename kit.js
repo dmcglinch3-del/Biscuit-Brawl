@@ -100,9 +100,10 @@ function makeSweater(b,s,origin,axes,lod){
 }
 export function portrait(b,s,center,axes,time=0,happy=false,lod=1){
   const blink=!happy&&Math.sin(time*1.8+Number(kit(s).number))>.997;
-  part(b,s,center,axes,'face'+(lod<.8)+happy+blink,mesh=>makeHead(mesh,s,zero,unit,blink,happy,lod));
+  const bare=!!s.helmetOff;
+  part(b,s,center,axes,'face'+(lod<.8)+happy+blink+(bare?'bare':''),mesh=>makeHead(mesh,s,zero,unit,blink,happy,lod,bare));
 }
-function makeHead(b,s,center,axes,blink,happy,lod){
+function makeHead(b,s,center,axes,blink,happy,lod,bare=false){
   const k=kit(s),at=local(center,axes),n=lod<.8?10:20;
   const oval=(x,y,z,w,h,d,c)=>b.ellipsoid(at(x,y,z),[w,h,d],c,lod<.8?6:14,lod<.8?4:8,axes);
   loft(b,at,axes,[[-.246,0,0,k.skin,-3],[-.233,.178,.158,k.skin,-1.4],[-.184,.245,.214,k.skin,-.65],
@@ -125,6 +126,13 @@ function makeHead(b,s,center,axes,blink,happy,lod){
   oval(0,-.111,.255,.064,happy?.019:.011,.008,'#fff8e1');
   oval(0,happy?-.151:-.142,.254,.042,.009,.007,'#f78571');
   if(s.id==='MORGAN'||s.id==='VALE')oval(0,-.199,.204,.068,.026,.021,k.hair);
+  if(bare){
+    // Helmet knocked off: messy hair instead of the shell, ear flaps and number.
+    loft(b,at,axes,[[.1,.285,.275,k.hair],[.19,.292,.282,k.hair,.4],[.262,.25,.232,k.hair,.9],
+      [.305,.16,.15,k.hair,1.6],[.318,0,0,k.hair,6]],n);
+    for(let i=0;i<5;i++)oval(-.16+i*.08,.27-Math.abs(i-2)*.015,.06+(i%2)*.05,.05,.07,.045,k.hair);
+    return;
+  }
   loft(b,at,axes,[[.11,.303,.295,k.dark],[.137,.324,.318,k.dark],[.168,.322,.31,k.helmet],
     [.241,.305,.285,k.helmet,.45],[.298,.243,.223,k.jersey,.9],[.321,.156,.148,k.jersey,1.65],[.333,0,0,k.jersey,6]],n);
   for(const a of [-1,1]){

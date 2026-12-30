@@ -44,6 +44,23 @@ export class RinkAudio{
     osc.connect(g).connect(c.destination);osc.start(t);osc.stop(t+.35);
     osc.onended=()=>{osc.disconnect();g.disconnect()};
   }
+  tone(freq,end,duration,volume,type='sine',delay=0){
+    if(!this.enabled||!this.ctx||this.ctx.state!=='running')return;
+    const c=this.ctx,t=c.currentTime+delay,osc=c.createOscillator(),g=c.createGain();
+    osc.type=type;osc.frequency.setValueAtTime(freq,t);osc.frequency.exponentialRampToValueAtTime(end,t+duration);
+    g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(volume,t+.01);
+    g.gain.exponentialRampToValueAtTime(.0001,t+duration);
+    osc.connect(g).connect(c.destination);osc.start(t);osc.stop(t+duration+.02);
+    osc.onended=()=>{osc.disconnect();g.disconnect()};
+  }
+  // Phase 1: breaking glass, the referee's whistle, a crowd roar and a snapping stick.
+  shatter(){
+    this.slam(1.2);this.scrape(.5,.2,5200);this.scrape(.8,.12,7800);
+    for(let i=0;i<7;i++)this.tone(2600+i*730,1800+i*400,.07+i*.02,.05,'triangle',.04+i*.045);
+  }
+  whistle(){this.tone(2950,2900,.55,.07,'square');this.tone(3150,3100,.55,.035,'square')}
+  roar(power=1){this.scrape(1.6,.09*power,650);this.scrape(1.3,.05*power,1300)}
+  snap(){this.scrape(.06,.18,3200);this.tone(900,240,.07,.09,'sawtooth')}
   update(sim,dt){
     if(!this.enabled||!this.ctx)return;
     const v=Math.hypot(sim.player.vel[0],sim.player.vel[2]);

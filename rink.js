@@ -35,3 +35,20 @@ export function constrainGoal(p,v,radius=.32){
   }
 }
 
+
+// Phase 1 zones. Both team benches sit along the negative-z boards (Harbor is team 0).
+// The benches have low boards and no glass; the straight sides carry glass panels.
+export const STRAIGHT=RINK.halfLength-RINK.corner;
+export const BENCHES=[{team:0,x0:-11,x1:-3},{team:1,x0:3,x1:11}];
+export const BENCH_SIDE=-1,BENCH_SEAT=RINK.halfWidth+1.35,STANDS=16.05;
+export function benchAt(x,z){
+  if(Math.sign(z)!==BENCH_SIDE)return null;
+  return BENCHES.find(b=>x>=b.x0&&x<=b.x1)||null;
+}
+// While a launched body is airborne it leaves the rink through the open panel or bench gate.
+export function escapeBound(p,v,radius,esc){
+  const side=esc.side,az=p[2]*side;
+  if(az>esc.limit-radius){p[2]=side*(esc.limit-radius);if(v[2]*side>0)v[2]*=-.2}
+  p[0]=Math.min(STRAIGHT-radius,Math.max(-STRAIGHT+radius,p[0]));
+  if(esc.kind==='bench'&&az>RINK.halfWidth+.7&&p[1]<.47+radius)p[1]=.47+radius;
+}

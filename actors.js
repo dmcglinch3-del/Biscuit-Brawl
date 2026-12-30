@@ -2,6 +2,7 @@ import {add,sub,mul,norm,forward,right,clamp,cross,color} from './geometry.js';
 import {kit,sweater,portrait,armGear} from './kit.js';
 import {joint} from './ragdoll.js';
 import {RINK} from './rink.js';
+import {dazed,limping,injuryLoad} from './hits.js';
 const palette=new Map(),spheres=new Map();
 function cachedColor(c){
   if(Array.isArray(c))return c;
@@ -68,9 +69,11 @@ export function drawSkater(b,s,time,isPlayer=false,charge=0,checkCharge=0,lod=1,
     const lift=push?0:Math.sin(Math.PI*t)**2,blend=clamp(v/4,0,1);
     const reverse=s.vel[0]*f[0]+s.vel[2]*f[2]<-1?-1:1;
     const strideBlend=s.skid?0:blend*(s.id==="you"?(s.strideWeight??1):1);
-    const lateral=.23+extension*.48*strideBlend,slide=(.23-extension*.65)*strideBlend*reverse;
+    // A limping skater favours the left leg: short push, low lift.
+    const limp=side<0&&limping(s)?.6:0;
+    const lateral=.23+extension*.48*strideBlend*(1-limp),slide=(.23-extension*.65)*strideBlend*reverse*(1-limp*.5);
     const hip=at(side*.18,.91-bob,0);
-    const ankle=at(side*lateral,.18+lift*.19*strideBlend,-.04+slide);
+    const ankle=at(side*lateral,.18+lift*.19*strideBlend*(1-limp),-.04+slide);
     const knee=add(mul(add(hip,ankle),.5),add(mul(f,.18+lift*.06),mul(r,side*.035)));
     b.tube(hip,knee,.18,.15,dark,8);
     b.ellipsoid(knee,[.141,.131,.141],dark,10,6);
@@ -92,7 +95,8 @@ export function drawSkater(b,s,time,isPlayer=false,charge=0,checkCharge=0,lod=1,
   }
   const backSkating=s.vel[0]*f[0]+s.vel[2]*f[2]<-1;
   const bodyLean=backSkating?-lean*.55:lean;
-  const leanSide=clamp(-(s.turnRate||0)*v*.012+(s.edge||0)*.08,-.42,.42);
+  const daze=dazed(s)?Math.sin(time*6.3+(s.injury.seed||0))*.16*injuryLoad(s):0;
+  const leanSide=clamp(-(s.turnRate||0)*v*.012+(s.edge||0)*.08+daze,-.42,.42);
   const torsoUp=norm(add(up,add(mul(f,bodyLean),mul(r,leanSide))));
   const torsoR=norm(sub(r,mul(up,leanSide))),torsoF=norm(sub(f,mul(up,bodyLean)));
   const bodyAxes=[torsoR,torsoUp,torsoF];
@@ -100,6 +104,7 @@ export function drawSkater(b,s,time,isPlayer=false,charge=0,checkCharge=0,lod=1,
   sweater(b,s,center,bodyAxes,lod);
   const head=add(center,mul(torsoUp,.55));
   portrait(b,s,head,axes,time,celebrate>.2,lod);
+  if(daze)drawStars(b,head,time);
   if(s.id==='REF'){
     const lift=s.release;
     armGear(b,s,at(-.35,1.33,0),at(-.42,1.15,.34),at(-.10-lift*.36,1.17+lift*.27,.69-lift*.22),axes);
@@ -121,6 +126,14 @@ export function drawSkater(b,s,time,isPlayer=false,charge=0,checkCharge=0,lod=1,
     armGear(b,s,shoulder,elbow,hand,axes);
   }
   if(cheer>.2)return;
+  if(s.stickBroken){
+    // Only the top of a snapped stick is left in the hands.
+    const stub=grip(.62);
+    b.tube(shaftTop,stub,.028,.033,'#263647',6);
+    b.tube(shaftTop,add(shaftTop,mul(norm(sub(shaftEnd,shaftTop)),.20)),.045,.045,trim,6);
+    b.tube(stub,add(stub,add(mul(r,.04),[0,-.05,0])),.03,.008,'#c9a66b',4);
+    return;
+  }
   b.tube(shaftTop,shaftEnd,.028,.035,'#263647',6);
   b.tube(shaftTop,add(shaftTop,mul(norm(sub(shaftEnd,shaftTop)),.20)),.045,.045,trim,6);
   const bladeMid=at(lateral*(.52+lift*.25),.09+lift*1.65,.98+wind*.5-lift*1.30);
@@ -225,12 +238,52 @@ export function drawRagdoll(b,s){
   for(const p of ['l','r']){
     armGear(b,s,j(p+'s'),j(p+'e'),j(p+'h'),axes);
     b.tube(j(p+'hip'),j(p+'k'),.17,.14,dark,8);
-    b.tube(j(p+'k'),j(p+'f'),.13,.09,jersey,8);
+    if(s.kind==='goalie')b.tube(j(p+'k'),j(p+'f'),.2,.18,'#fff6e6',8);
+    else b.tube(j(p+'k'),j(p+'f'),.13,.09,jersey,8);
     const knee=j(p+'k'),foot=j(p+'f');
     b.tube(add(knee,mul(sub(foot,knee),.35)),add(knee,mul(sub(foot,knee),.52)),.13,.13,trim,8);
     b.ellipsoid(foot,[.12,.10,.23],dark,8,5);
   }
+  if(s.kind==='goalie')return;
   const hand=j('rh'),shaft=norm(sub(hand,j('re')));
-  b.tube(sub(hand,mul(shaft,.55)),add(hand,mul(shaft,.8)),.03,.03,'#263647',6);
+  b.tube(sub(hand,mul(shaft,.55)),add(hand,mul(shaft,s.stickBroken?.15:.8)),.03,.03,'#263647',6);
+}
+// Circling stars over a dazed skater.
+function drawStars(b,head,time){
+  for(let i=0;i<3;i++){
+    const a=time*4.2+i*2.094,p=add(head,[Math.cos(a)*.34,.42+Math.sin(time*5+i)*.04,Math.sin(a)*.34]);
+    b.ellipsoid(p,[.055,.055,.055],'#ffd447',6,4);
+    b.ellipsoid(add(p,[0,.002,0]),[.085,.018,.018],'#fff3a1',4,3);
+  }
+}
+// Loose gear and stick pieces on the ice.
+export function drawProp(b,q){
+  b=actorBatch(b,.75);
+  const f=forward(q.yaw),r=right(q.yaw),roll=q.roll||0;
+  const up=norm(add(mul([0,1,0],Math.cos(roll)),mul(r,Math.sin(roll)))),side=norm(cross(up,f));
+  const axes=[side,up,f],p=q.pos;
+  const k=['#1554da','#ec3827'][q.team||0];
+  if(q.kind==='helmet'){
+    b.ellipsoid(add(p,mul(up,.08)),[.17,.13,.2],k,10,6,axes);
+    b.box(add(p,add(mul(up,.06),mul(f,.17))),[.22,.05,.03],'#d9e3e8',axes);
+  }else if(q.kind==='mask'){
+    b.ellipsoid(add(p,mul(up,.1)),[.16,.17,.16],'#f4f1e6',10,6,axes);
+    for(const x of [-.06,0,.06])b.tube(add(p,add(mul(f,.15),add(mul(side,x),mul(up,.03)))),add(p,add(mul(f,.15),add(mul(side,x),mul(up,.18)))),.01,.01,'#3b4652',4);
+  }else if(q.kind==='glove'){
+    b.ellipsoid(add(p,mul(up,.08)),[.2,.09,.17],'#fff9e9',10,6,axes);
+    b.box(add(p,add(mul(up,.08),mul(f,-.12))),[.2,.08,.08],k,axes);
+  }else if(q.kind==='blocker'){
+    b.box(add(p,mul(up,.05)),[.32,.07,.38],'#fffaeb',axes);
+    b.box(add(p,add(mul(up,.09),mul(f,.12))),[.26,.03,.06],k,axes);
+  }else if(q.kind==='gstick'){
+    b.tube(add(p,mul(f,-.75)),add(p,mul(f,.45)),.03,.04,'#203456',6);
+    b.tube(add(p,mul(f,.45)),add(p,add(mul(f,.55),mul(side,-.45))),.065,.055,'#142235',6);
+  }else if(q.kind==='blade'){
+    b.tube(add(p,mul(f,-.35)),add(p,mul(f,.12)),.03,.03,'#263647',6);
+    b.tube(add(p,mul(f,.12)),add(p,add(mul(f,.18),mul(side,.24))),.055,.045,'#1c3041',6);
+  }else{
+    b.tube(add(p,mul(f,-.5)),add(p,mul(f,.4)),.028,.032,'#263647',6);
+    b.tube(add(p,mul(f,.4)),add(p,add(mul(f,.43),mul(up,.03))),.03,.008,'#c9a66b',4);
+  }
 }
 

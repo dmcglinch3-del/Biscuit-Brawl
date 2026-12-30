@@ -1,6 +1,7 @@
 import {Batch,add,sub,mul,forward,right,clamp,angleDelta,perspective,lookAt,matmul,project} from './geometry.js';
-import {buildArena,stations,drawCrowdMotion} from './arena.js';
-import {drawSkater,drawGoalie,drawPuck,drawTargets,drawRagdoll} from './actors.js';
+import {buildArena,buildGlass,drawLooseNet,stations,drawCrowdMotion} from './arena.js';
+import {drawSkater,drawGoalie,drawPuck,drawTargets,drawRagdoll,drawProp} from './actors.js';
+import {benchTarget,benchFor,netOff,panelX,injuryLoad,dazed} from './hits.js';
 import {selectPassTarget} from './puck.js';
 import {RINK} from './rink.js';
 import {Simulation,DT} from './simulation.js';
@@ -162,6 +163,14 @@ let renderer;
 try{renderer=new Renderer(canvas)}catch(e){console.error(e);$('error').classList.remove('hidden');throw e}
 const arena=buildArena();buildPlaza(arena.solid);
 const solid=renderer.staticMesh(arena.solid),glass=renderer.staticMesh(arena.glass),cones=renderer.staticMesh(arena.cones);
+const netMeshes=arena.nets.map(n=>renderer.staticMesh(n));
+let glassKey='',feedSeen=0,lastPhase=null;
+// Rebuild the glass when a pane breaks or is replaced; the nets swap to a loose copy while off.
+function arenaMeshes(){
+  const key=sim.chaos.glass.map(g=>g.side+':'+g.index).sort().join(',');
+  if(key!==glassKey){glassKey=key;renderer.updateMesh(glass,buildGlass(sim.chaos.glass))}
+  return netMeshes.filter((_,i)=>!netOff(sim,i?1:-1));
+}
 const defaults={forward:'KeyW',backward:'KeyS',left:'KeyA',right:'KeyD',shoot:'Mouse0',pass:'Mouse2',deke:'KeyQ',switch:'KeyF',poke:'KeyC',check:'KeyX',back:'ShiftLeft',interact:'KeyE',aimUp:'PageUp',aimDown:'PageDown'};
 // Buttons 20–27 represent the negative/positive halves of the four stick axes.
 const padDefaults={forward:22,backward:23,left:20,right:21,shoot:7,pass:5,deke:2,switch:3,poke:4,check:1,back:6,interact:0,lookLeft:24,lookRight:25,aimUp:26,aimDown:27};
@@ -374,6 +383,12 @@ function drawMap(){
   }else for(const st of stations){
     c.fillStyle=st.col;c.beginPath();c.arc(mx(st.pos[0]),mz(st.pos[2]),5.5,0,Math.PI*2);c.fill();
   }
+  // Bench gates, and a gold pulse on yours when you need a new stick.
+  for(const team of [0,1]){
+    const bench=benchFor(team),need=team===0&&sim.player.stickBroken;
+    c.fillStyle=need?(Math.sin(sim.time*8)>0?'#ffd447':'#fff3a1'):team?'#7a3e48':'#33557a';
+    c.fillRect(mx(bench.x0),mz(-RINK.halfWidth)-1,mx(bench.x1)-mx(bench.x0),need?10:6);
+  }
   const p=sim.player,f=forward(p.yaw);
   c.translate(mx(p.pos[0]),mz(p.pos[2]));c.rotate(Math.atan2(f[2],f[0])+Math.PI/2);
   c.fillStyle='#b5f3ff';c.strokeStyle='#102a41';c.lineWidth=2;
@@ -481,6 +496,11 @@ function render(dt){
     eye=add(scorer.pos,[Math.cos(orbit)*3.5,1.85,Math.sin(orbit)*3.5]);
     at=add(scorer.pos,[0,1.35,0]);
   }
+  // Broken glass: look at the open pane and the skater in the front rows while the panel is swapped.
+  if(match?.phase==='stoppage'&&match.stop?.reason==='glass'&&!fanView&&sim.chaos.glass[0]){
+    const g=sim.chaos.glass[0],x=panelX(g.index),z=g.side*RINK.halfWidth;
+    eye=[x+3.5,3.1,z-g.side*7.5];at=[x,1.6,z+g.side*1.8];
+  }
   if(fanView){
     ({eye,at}=fanCamera(fan,sim.pucks[0],dt));
   }
@@ -494,7 +514,7 @@ function render(dt){
     drawSkater(b,home,t,true,0,.19);drawSkater(b,away,t,false,0,.14);
     drawPuck(b,{pos:[-.75,.1,z-.64]});
     eye=[-2.82,1.22,0];at=[0,aspect>1?1.02:.42,0];
-    renderer.frame(matmul(perspective(1.03,aspect,.07,125),lookAt(eye,at)),eye,solid,glass,b);
+    renderer.frame(matmul(perspective(1.03,aspect,.07,125),lookAt(eye,at)),eye,solid,glass,b,null,null,arenaMeshes());
     return;
   }
   if(!paused&&!fanView){
@@ -509,6 +529,16 @@ function render(dt){
   const b=dynamicBatch;b.used=0;
   if(!paused){
     for(const hit of sim.impacts)audio.slam(clamp(hit.power/9,.65,1.5));
+    if(sim.shatters?.length)audio.shatter();
+    const fresh=(sim.feedCount||0)-feedSeen;feedSeen=sim.feedCount||0;
+    for(const e of fresh>0?sim.feed.slice(-fresh):[]){
+      if(e.type==='glass'){audio.roar(1.5)}
+      else if(e.type==='bench')audio.roar(.8);
+      else if(e.type==='goalie'){audio.slam(1.3);audio.roar(1.1)}
+      else if(e.type==='stick')audio.snap();
+    }
+    if(match&&match.phase!==lastPhase&&match.phase==='stoppage')audio.whistle();
+    lastPhase=match?.phase??null;
     effects.update(sim,dt);
   }
   effects.draw(b);
@@ -522,7 +552,13 @@ function render(dt){
     b.ring(x,.043,0,r,r,.13,'#ff3c2f',32);
     b.ring(x,.044,0,r+.22,r+.22,.075,'#ffbb3e',32);
   }
-  drawCrowdMotion(b,sim.time,match?.phase==='goal');
+  drawCrowdMotion(b,sim.time,match?.phase==='goal'||sim.chaos.hype>0);
+  for(const q of sim.chaos.props)drawProp(b,q);
+  for(const net of sim.chaos.nets)if(net.off)drawLooseNet(b,net);
+  if(p.stickBroken&&!fanView){
+    const t=benchTarget(p),pulse=1.1+Math.sin(sim.time*6)*.15;
+    b.ring(t[0],.04,t[2],pulse,pulse,.12,'#ffd447',32);
+  }
   const target=!fanView&&sim.owned('you')?selectPassTarget(sim,p,camYaw):null;
   for(const s of sim.bots){
     const d=Math.hypot(s.pos[0]-eye[0],s.pos[2]-eye[2]),lod=d<12?1:d<24?.75:.55;
@@ -531,12 +567,12 @@ function render(dt){
   if(p.ragdoll)drawRagdoll(b,p);else drawSkater(b,p,sim.time,true,sim.shotCharge,clamp(checkHeld/1.1,0,1),1,match?.phase==='goal'&&p.team===match.lastScorer?1:0);
   if(match&&!p.ragdoll&&!fanView)b.ring(p.pos[0],.032,p.pos[2],.55,.75,.045,'#ffd47b',24);
   if(target)b.ring(target.pos[0],.035,target.pos[2],.85,.85,.075,'#edbb56',32);
-  for(const goalie of sim.goalies)drawGoalie(b,goalie,sim.time);
+  for(const goalie of sim.goalies)if(goalie.ragdoll)drawRagdoll(b,goalie);else drawGoalie(b,goalie,sim.time);
   if(sim.mode==='targets')drawTargets(b,sim.targetFlash);
   for(const puck of sim.pucks)drawPuck(b,puck);
   fans.draw(b);
   if(fanView)drawFans(b,fan,fans.team,sim.time,fans.celebrate>0,!fan.tv);
-  renderer.frame(vp,eye,solid,glass,b,sim.mode==='free'?cones:null,fanView&&!fan.tv?[fan.x,floorAt(fan.z),fan.z]:null);
+  renderer.frame(vp,eye,solid,glass,b,sim.mode==='free'?cones:null,fanView&&!fan.tv?[fan.x,floorAt(fan.z),fan.z]:null,arenaMeshes());
   const w=canvas.clientWidth,h=canvas.clientHeight;
   const pop=$('impact-pop');
   pop.style.display='none';
@@ -588,12 +624,18 @@ function render(dt){
       const team=match.lastScorer===0?'HARBOR':'EMBER';
       const message=drawing?(match.draw.reaction!==null?(match.draw.reaction<0?'Too early!':'Got it!'):match.draw.live?'Draw!':'Wait for drop'):
         match.phase==='goal'?team+' scores!':match.phase==='intermission'?'Intermission':
+        match.phase==='stoppage'?(match.stop?.reason==='glass'?'Glass down!':'Net off its pegs!'):
         match.phase==='final'?(match.winner===0?'Harbor wins!':'Ember wins!'):
         match.phase==='attempt'?'Shootout · '+(match.shootout.team===0?'Your attempt':'Ember shooting'):
         'Shootout';
       $('match-kicker').textContent=match.phase==='goal'?(match.scorerId==='you'?'#9  /  YOU':match.scorerId||'BISCUIT BRAWL LIVE'):match.phase==='final'?'FINAL  /  '+match.score.join(' - '):'BISCUIT BRAWL LIVE';
       if(drawing)$('match-kicker').textContent=match.draw.reaction!==null?'FACEOFF':padSeen?'FACEOFF  /  SHOOT OR INTERACT':'FACEOFF  /  '+pretty(binds.shoot)+' OR SPACE';
       if(match.phase==='goal'&&match.goalSpeed)$('match-kicker').textContent+='  /  '+match.goalSpeed+' MPH';
+      if(match.phase==='stoppage'){
+        const pen=match.stop?.penalty;
+        $('match-kicker').textContent=match.stop?.reason==='glass'?'WHISTLE  /  NEW PANEL GOING IN':
+          pen?'GOALTENDER INTERFERENCE  /  '+(pen.player==='you'?'#9  YOU':pen.player):'WHISTLE  /  RESETTING THE NET';
+      }
       $('match-message').textContent=message;
       $('rematch-btn').classList.toggle('hidden',match.phase!=='final');
     }
@@ -606,7 +648,8 @@ function render(dt){
   if(near)$('prompt-text').textContent='Start '+near.label.toLowerCase();
   $('speed').textContent=Math.round(Math.hypot(p.vel[0],p.vel[2])*2.23693629);
   $('stamina-value').textContent=Math.round(p.stamina*100)+'%';$('stamina-fill').style.width=p.stamina*100+'%';
-  $('stride').textContent=p.exhausted?'RECOVERING':p.sprint?'SPRINTING':Math.hypot(p.vel[0],p.vel[2])>1?'GLIDING':'READY';
+  $('stride').textContent=p.stickBroken?'NO STICK  /  GO TO BENCH':p.outside?'CLIMBING BACK':dazed(p)?'DAZED':injuryLoad(p)>0?'SHAKEN UP':
+    p.exhausted?'RECOVERING':p.sprint?'SPRINTING':Math.hypot(p.vel[0],p.vel[2])>1?'GLIDING':'READY';
   const saved=sim.goalies.find(g=>g.saveAge<1.08&&g.saveKind);
   $('save-pop').classList.toggle('hidden',!saved||drawing||match?.phase==='goal');
   if(saved){

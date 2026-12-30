@@ -350,8 +350,9 @@ body:has(#fan-banner:not(.hidden)) .prompt{bottom:109px}
 "use strict";
 const factories={"game.js":function(requireModule){
 const {Batch,add,sub,mul,forward,right,clamp,angleDelta,perspective,lookAt,matmul,project} = requireModule("geometry.js");
-const {buildArena,stations,drawCrowdMotion} = requireModule("arena.js");
-const {drawSkater,drawGoalie,drawPuck,drawTargets,drawRagdoll} = requireModule("actors.js");
+const {buildArena,buildGlass,drawLooseNet,stations,drawCrowdMotion} = requireModule("arena.js");
+const {drawSkater,drawGoalie,drawPuck,drawTargets,drawRagdoll,drawProp} = requireModule("actors.js");
+const {benchTarget,benchFor,netOff,panelX,injuryLoad,dazed} = requireModule("hits.js");
 const {selectPassTarget} = requireModule("puck.js");
 const {RINK} = requireModule("rink.js");
 const {Simulation,DT} = requireModule("simulation.js");
@@ -512,6 +513,14 @@ let renderer;
 try{renderer=new Renderer(canvas)}catch(e){console.error(e);$('error').classList.remove('hidden');throw e}
 const arena=buildArena();buildPlaza(arena.solid);
 const solid=renderer.staticMesh(arena.solid),glass=renderer.staticMesh(arena.glass),cones=renderer.staticMesh(arena.cones);
+const netMeshes=arena.nets.map(n=>renderer.staticMesh(n));
+let glassKey='',feedSeen=0,lastPhase=null;
+// Rebuild the glass when a pane breaks or is replaced; the nets swap to a loose copy while off.
+function arenaMeshes(){
+  const key=sim.chaos.glass.map(g=>g.side+':'+g.index).sort().join(',');
+  if(key!==glassKey){glassKey=key;renderer.updateMesh(glass,buildGlass(sim.chaos.glass))}
+  return netMeshes.filter((_,i)=>!netOff(sim,i?1:-1));
+}
 const defaults={forward:'KeyW',backward:'KeyS',left:'KeyA',right:'KeyD',shoot:'Mouse0',pass:'Mouse2',deke:'KeyQ',switch:'KeyF',poke:'KeyC',check:'KeyX',back:'ShiftLeft',interact:'KeyE',aimUp:'PageUp',aimDown:'PageDown'};
 // Buttons 20–27 represent the negative/positive halves of the four stick axes.
 const padDefaults={forward:22,backward:23,left:20,right:21,shoot:7,pass:5,deke:2,switch:3,poke:4,check:1,back:6,interact:0,lookLeft:24,lookRight:25,aimUp:26,aimDown:27};
@@ -724,6 +733,12 @@ function drawMap(){
   }else for(const st of stations){
     c.fillStyle=st.col;c.beginPath();c.arc(mx(st.pos[0]),mz(st.pos[2]),5.5,0,Math.PI*2);c.fill();
   }
+  // Bench gates, and a gold pulse on yours when you need a new stick.
+  for(const team of [0,1]){
+    const bench=benchFor(team),need=team===0&&sim.player.stickBroken;
+    c.fillStyle=need?(Math.sin(sim.time*8)>0?'#ffd447':'#fff3a1'):team?'#7a3e48':'#33557a';
+    c.fillRect(mx(bench.x0),mz(-RINK.halfWidth)-1,mx(bench.x1)-mx(bench.x0),need?10:6);
+  }
   const p=sim.player,f=forward(p.yaw);
   c.translate(mx(p.pos[0]),mz(p.pos[2]));c.rotate(Math.atan2(f[2],f[0])+Math.PI/2);
   c.fillStyle='#b5f3ff';c.strokeStyle='#102a41';c.lineWidth=2;
@@ -831,6 +846,11 @@ function render(dt){
     eye=add(scorer.pos,[Math.cos(orbit)*3.5,1.85,Math.sin(orbit)*3.5]);
     at=add(scorer.pos,[0,1.35,0]);
   }
+  // Broken glass: look at the open pane and the skater in the front rows while the panel is swapped.
+  if(match?.phase==='stoppage'&&match.stop?.reason==='glass'&&!fanView&&sim.chaos.glass[0]){
+    const g=sim.chaos.glass[0],x=panelX(g.index),z=g.side*RINK.halfWidth;
+    eye=[x+3.5,3.1,z-g.side*7.5];at=[x,1.6,z+g.side*1.8];
+  }
   if(fanView){
     ({eye,at}=fanCamera(fan,sim.pucks[0],dt));
   }
@@ -844,7 +864,7 @@ function render(dt){
     drawSkater(b,home,t,true,0,.19);drawSkater(b,away,t,false,0,.14);
     drawPuck(b,{pos:[-.75,.1,z-.64]});
     eye=[-2.82,1.22,0];at=[0,aspect>1?1.02:.42,0];
-    renderer.frame(matmul(perspective(1.03,aspect,.07,125),lookAt(eye,at)),eye,solid,glass,b);
+    renderer.frame(matmul(perspective(1.03,aspect,.07,125),lookAt(eye,at)),eye,solid,glass,b,null,null,arenaMeshes());
     return;
   }
   if(!paused&&!fanView){
@@ -859,6 +879,16 @@ function render(dt){
   const b=dynamicBatch;b.used=0;
   if(!paused){
     for(const hit of sim.impacts)audio.slam(clamp(hit.power/9,.65,1.5));
+    if(sim.shatters?.length)audio.shatter();
+    const fresh=(sim.feedCount||0)-feedSeen;feedSeen=sim.feedCount||0;
+    for(const e of fresh>0?sim.feed.slice(-fresh):[]){
+      if(e.type==='glass'){audio.roar(1.5)}
+      else if(e.type==='bench')audio.roar(.8);
+      else if(e.type==='goalie'){audio.slam(1.3);audio.roar(1.1)}
+      else if(e.type==='stick')audio.snap();
+    }
+    if(match&&match.phase!==lastPhase&&match.phase==='stoppage')audio.whistle();
+    lastPhase=match?.phase??null;
     effects.update(sim,dt);
   }
   effects.draw(b);
@@ -872,7 +902,13 @@ function render(dt){
     b.ring(x,.043,0,r,r,.13,'#ff3c2f',32);
     b.ring(x,.044,0,r+.22,r+.22,.075,'#ffbb3e',32);
   }
-  drawCrowdMotion(b,sim.time,match?.phase==='goal');
+  drawCrowdMotion(b,sim.time,match?.phase==='goal'||sim.chaos.hype>0);
+  for(const q of sim.chaos.props)drawProp(b,q);
+  for(const net of sim.chaos.nets)if(net.off)drawLooseNet(b,net);
+  if(p.stickBroken&&!fanView){
+    const t=benchTarget(p),pulse=1.1+Math.sin(sim.time*6)*.15;
+    b.ring(t[0],.04,t[2],pulse,pulse,.12,'#ffd447',32);
+  }
   const target=!fanView&&sim.owned('you')?selectPassTarget(sim,p,camYaw):null;
   for(const s of sim.bots){
     const d=Math.hypot(s.pos[0]-eye[0],s.pos[2]-eye[2]),lod=d<12?1:d<24?.75:.55;
@@ -881,12 +917,12 @@ function render(dt){
   if(p.ragdoll)drawRagdoll(b,p);else drawSkater(b,p,sim.time,true,sim.shotCharge,clamp(checkHeld/1.1,0,1),1,match?.phase==='goal'&&p.team===match.lastScorer?1:0);
   if(match&&!p.ragdoll&&!fanView)b.ring(p.pos[0],.032,p.pos[2],.55,.75,.045,'#ffd47b',24);
   if(target)b.ring(target.pos[0],.035,target.pos[2],.85,.85,.075,'#edbb56',32);
-  for(const goalie of sim.goalies)drawGoalie(b,goalie,sim.time);
+  for(const goalie of sim.goalies)if(goalie.ragdoll)drawRagdoll(b,goalie);else drawGoalie(b,goalie,sim.time);
   if(sim.mode==='targets')drawTargets(b,sim.targetFlash);
   for(const puck of sim.pucks)drawPuck(b,puck);
   fans.draw(b);
   if(fanView)drawFans(b,fan,fans.team,sim.time,fans.celebrate>0,!fan.tv);
-  renderer.frame(vp,eye,solid,glass,b,sim.mode==='free'?cones:null,fanView&&!fan.tv?[fan.x,floorAt(fan.z),fan.z]:null);
+  renderer.frame(vp,eye,solid,glass,b,sim.mode==='free'?cones:null,fanView&&!fan.tv?[fan.x,floorAt(fan.z),fan.z]:null,arenaMeshes());
   const w=canvas.clientWidth,h=canvas.clientHeight;
   const pop=$('impact-pop');
   pop.style.display='none';
@@ -938,12 +974,18 @@ function render(dt){
       const team=match.lastScorer===0?'HARBOR':'EMBER';
       const message=drawing?(match.draw.reaction!==null?(match.draw.reaction<0?'Too early!':'Got it!'):match.draw.live?'Draw!':'Wait for drop'):
         match.phase==='goal'?team+' scores!':match.phase==='intermission'?'Intermission':
+        match.phase==='stoppage'?(match.stop?.reason==='glass'?'Glass down!':'Net off its pegs!'):
         match.phase==='final'?(match.winner===0?'Harbor wins!':'Ember wins!'):
         match.phase==='attempt'?'Shootout · '+(match.shootout.team===0?'Your attempt':'Ember shooting'):
         'Shootout';
       $('match-kicker').textContent=match.phase==='goal'?(match.scorerId==='you'?'#9  /  YOU':match.scorerId||'BISCUIT BRAWL LIVE'):match.phase==='final'?'FINAL  /  '+match.score.join(' - '):'BISCUIT BRAWL LIVE';
       if(drawing)$('match-kicker').textContent=match.draw.reaction!==null?'FACEOFF':padSeen?'FACEOFF  /  SHOOT OR INTERACT':'FACEOFF  /  '+pretty(binds.shoot)+' OR SPACE';
       if(match.phase==='goal'&&match.goalSpeed)$('match-kicker').textContent+='  /  '+match.goalSpeed+' MPH';
+      if(match.phase==='stoppage'){
+        const pen=match.stop?.penalty;
+        $('match-kicker').textContent=match.stop?.reason==='glass'?'WHISTLE  /  NEW PANEL GOING IN':
+          pen?'GOALTENDER INTERFERENCE  /  '+(pen.player==='you'?'#9  YOU':pen.player):'WHISTLE  /  RESETTING THE NET';
+      }
       $('match-message').textContent=message;
       $('rematch-btn').classList.toggle('hidden',match.phase!=='final');
     }
@@ -956,7 +998,8 @@ function render(dt){
   if(near)$('prompt-text').textContent='Start '+near.label.toLowerCase();
   $('speed').textContent=Math.round(Math.hypot(p.vel[0],p.vel[2])*2.23693629);
   $('stamina-value').textContent=Math.round(p.stamina*100)+'%';$('stamina-fill').style.width=p.stamina*100+'%';
-  $('stride').textContent=p.exhausted?'RECOVERING':p.sprint?'SPRINTING':Math.hypot(p.vel[0],p.vel[2])>1?'GLIDING':'READY';
+  $('stride').textContent=p.stickBroken?'NO STICK  /  GO TO BENCH':p.outside?'CLIMBING BACK':dazed(p)?'DAZED':injuryLoad(p)>0?'SHAKEN UP':
+    p.exhausted?'RECOVERING':p.sprint?'SPRINTING':Math.hypot(p.vel[0],p.vel[2])>1?'GLIDING':'READY';
   const saved=sim.goalies.find(g=>g.saveAge<1.08&&g.saveKind);
   $('save-pop').classList.toggle('hidden',!saved||drawing||match?.phase==='goal');
   if(saved){
@@ -1128,7 +1171,8 @@ return {add,sub,mul,dot,cross,norm,clamp,mix,forward,right,angleDelta,perspectiv
 },
 "arena.js":function(requireModule){
 const {Batch,add,mul,cross} = requireModule("geometry.js");
-const {RINK} = requireModule("rink.js");
+const {RINK,STRAIGHT,BENCHES,BENCH_SIDE,benchAt} = requireModule("rink.js");
+const {PANELS,PANEL_WIDTH} = requireModule("hits.js");
 const rnd=i=>{const x=Math.sin(i*78.233+19.19)*43758.5453;return x-Math.floor(x)};
 function perimeter(hx,hz,r){
   const out=[];
@@ -1189,11 +1233,15 @@ function arc(b,x,z,r,a0,a1,col,width,y=.018){
     b.line([x+r*Math.cos(a),y,z+r*Math.sin(a)],[x+r*Math.cos(c),y,z+r*Math.sin(c)],width,col);
   }
 }
-function goal(b,x,dir){
-  const red='#d64743',net='#92b2c1',z=1.22,h=1.62,back=x+dir*1.05;
+function crease(b,x,dir){
   // The entire goal and the ice behind it remain inside the boards.
   b.disc(x,.012,0,1.28,1.58,'#84c5df');
   arc(b,x,0,1.58,dir>0?Math.PI/2:-Math.PI/2,dir>0?Math.PI*1.5:Math.PI/2,'#c34b4d',.08);
+}
+// The net frame is its own mesh so a crash can knock it off its pegs.
+function netFrame(batch,x,dir,xf=p=>p){
+  const b={tube:(a,c,ra,rb,col,seg)=>batch.tube(xf(a),xf(c),ra,rb,col,seg)};
+  const red='#d64743',net='#92b2c1',z=1.22,h=1.62,back=x+dir*1.05;
   for(const s of [-1,1]){
     b.tube([x,.04,s*z],[x,h,s*z],.055,.055,red,10);
     b.tube([x,h,s*z],[back,1.35,s*z*.82],.035,.035,red,8);
@@ -1213,6 +1261,18 @@ function goal(b,x,dir){
     b.tube([x,h,zz/.82],[back,1.35,zz],.009,.009,net,4);
   }
   for(let j=1;j<9;j++)b.tube([back,j*1.35/9,-z*.82],[back,j*1.35/9,z*.82],.009,.009,net,4);
+}
+function buildNet(dir){
+  const b=new Batch();netFrame(b,dir*RINK.goal,dir);return b;
+}
+// A dislodged net slides back and twists about its mouth.
+function drawLooseNet(b,net){
+  const dir=net.dir,x=dir*RINK.goal,c=Math.cos(net.tilt),s=Math.sin(net.tilt),lean=Math.min(.5,Math.abs(net.tilt)*.5);
+  netFrame(b,x,dir,p=>{
+    const dx=p[0]-x,dz=p[2];
+    const rx=dx*c-dz*s,rz=dx*s+dz*c,y=p[1]*Math.cos(lean)+Math.abs(rx)*Math.sin(lean)*.25;
+    return [x+rx+net.offset[0],y,rz+net.offset[2]];
+  });
 }
 const stations=[
   {id:'targets',label:'TARGET SHOOTING',pos:[17,0,9],col:'#eab758'},
@@ -1244,8 +1304,38 @@ function spectator(b,x,y,z,i,side){
   b.ellipsoid([x-side*.085,y+1.06,z],[.18,.195,.18],skin,6,4);
   b.ellipsoid([x-side*.045,y+1.17,z],[.19,.12,.19],i%3?'#36233a':coat,6,3);
 }
+// Glass runs around the corners and ends, and in panels along the sides.
+// Benches have no glass, and broken panels stay open until play stops.
+function buildGlass(broken=[]){
+  const g=new Batch(),hx=RINK.halfLength,hz=RINK.halfWidth,path=perimeter(hx,hz,RINK.corner),col='#75a9bf';
+  for(let i=0;i<path.length;i++){
+    const a=path[i],c=path[(i+1)%path.length];
+    if(Math.abs(Math.abs(a[1])-hz)<1e-6&&Math.abs(Math.abs(c[1])-hz)<1e-6)continue;
+    g.quad([a[0],1.28,a[1]],[c[0],1.28,c[1]],[c[0],3.03,c[1]],[a[0],3.03,a[1]],col);
+  }
+  for(const side of [-1,1])for(let i=0;i<PANELS;i++){
+    const x0=-STRAIGHT+i*PANEL_WIDTH,x1=x0+PANEL_WIDTH,z=side*hz;
+    if(benchAt((x0+x1)/2,side)||broken.some(p=>p.side===side&&p.index===i))continue;
+    const [a,c]=side>0?[x1,x0]:[x0,x1];
+    g.quad([a,1.28,z],[c,1.28,z],[c,3.03,z],[a,3.03,z],col);
+  }
+  return g;
+}
+function benches(b){
+  const hz=RINK.halfWidth,z=BENCH_SIDE;
+  for(const bench of BENCHES){
+    const w=bench.x1-bench.x0,cx=(bench.x0+bench.x1)/2,team=bench.team?'#c62525':'#103eb2';
+    b.box([cx,-.02,z*(hz+1.25)],[w,.08,2.3],'#2c3a46');
+    b.box([cx,.45,z*(hz+1.35)],[w-.2,.1,.5],'#b48a58');
+    b.box([cx,.22,z*(hz+1.35)],[w-.2,.44,.4],'#3c4b57');
+    b.box([cx,.6,z*(hz+2.05)],[w+.2,1.2,.14],team);
+    b.box([cx,1.23,z*(hz+2.05)],[w+.2,.06,.2],'#edbb56');
+    for(const x of [bench.x0,bench.x1])b.box([x,.6,z*(hz+1.1)],[.14,1.2,2.1],team);
+    sign(b,bench.team?'EMBER':'HARBOR',[cx,.62,z*(hz+1.97)],[-z,0,0],[0,1,0],.1,'#fff6da');
+  }
+}
 function buildArena(){
-  const b=new Batch(),g=new Batch();
+  const b=new Batch();
   const hx=RINK.halfLength,hz=RINK.halfWidth,path=perimeter(hx,hz,RINK.corner);
   const ice='#b9dce7',white='#e6f2f4',navy='#18374f',steel='#365773',blue='#286a9b',red='#c34b4d',gold='#edbb56';
   b.box([0,-.5,0],[94,.85,64],'#30475a');
@@ -1284,9 +1374,14 @@ function buildArena(){
   }
   strip(b,path,0,.19,gold);strip(b,path,.19,1.18,white);
   strip(b,path,1.18,1.27,blue);rail(b,path,1.28,.055,blue);
-  strip(g,path,1.28,3.03,'#75a9bf');rail(b,path,3.04,.045,'#809dae');
+  rail(b,path,3.04,.045,'#809dae');
+  for(const side of [-1,1])for(let i=0;i<=PANELS;i++){
+    const x=-STRAIGHT+i*PANEL_WIDTH;
+    if(!benchAt(x-.01,side)||!benchAt(x+.01,side))b.tube([x,1.22,side*hz],[x,3.05,side*hz],.03,.03,'#66869c',5);
+  }
   for(let i=0;i<path.length;i+=3){const [x,z]=path[i];b.tube([x,1.22,z],[x,3.05,z],.036,.036,'#66869c',6)}
-  goal(b,-RINK.goal,-1);goal(b,RINK.goal,1);
+  crease(b,-RINK.goal,-1);crease(b,RINK.goal,1);
+  benches(b);
   // Local rink seating, structure, and fascia.
   for(const side of [-1,1]){
     for(const end of [-1,1]){
@@ -1387,11 +1482,11 @@ function buildArena(){
       cones.tube([x,.19,z],[x,.25,z],.1,.08,white,8);
     }
   }
-  return {solid:b,glass:g,cones};
+  return {solid:b,glass:buildGlass(),nets:[buildNet(-1),buildNet(1)],cones};
 }
 
 
-return {signWidth,fitScale,sign,stations,drawCrowdMotion,buildArena};
+return {signWidth,fitScale,sign,buildNet,drawLooseNet,stations,drawCrowdMotion,buildGlass,buildArena};
 },
 "rink.js":function(requireModule){
 // Regulation NHL-size surface, in metres.
@@ -1432,13 +1527,427 @@ function constrainGoal(p,v,radius=.32){
 }
 
 
-return {RINK,LIMIT_X,LIMIT_Z,constrainPoint,constrainGoal};
+// Phase 1 zones. Both team benches sit along the negative-z boards (Harbor is team 0).
+// The benches have low boards and no glass; the straight sides carry glass panels.
+const STRAIGHT=RINK.halfLength-RINK.corner;
+const BENCHES=[{team:0,x0:-11,x1:-3},{team:1,x0:3,x1:11}];
+const BENCH_SIDE=-1,BENCH_SEAT=RINK.halfWidth+1.35,STANDS=16.05;
+function benchAt(x,z){
+  if(Math.sign(z)!==BENCH_SIDE)return null;
+  return BENCHES.find(b=>x>=b.x0&&x<=b.x1)||null;
+}
+// While a launched body is airborne it leaves the rink through the open panel or bench gate.
+function escapeBound(p,v,radius,esc){
+  const side=esc.side,az=p[2]*side;
+  if(az>esc.limit-radius){p[2]=side*(esc.limit-radius);if(v[2]*side>0)v[2]*=-.2}
+  p[0]=Math.min(STRAIGHT-radius,Math.max(-STRAIGHT+radius,p[0]));
+  if(esc.kind==='bench'&&az>RINK.halfWidth+.7&&p[1]<.47+radius)p[1]=.47+radius;
+}
+
+return {RINK,LIMIT_X,LIMIT_Z,constrainPoint,constrainGoal,STRAIGHT,BENCHES,BENCH_SIDE,benchAt,escapeBound};
+},
+"hits.js":function(requireModule){
+const {add,sub,mul,dot,norm,clamp} = requireModule("geometry.js");
+const {RINK,constrainPoint,STRAIGHT,BENCHES,BENCH_SIDE,BENCH_SEAT,STANDS,benchAt} = requireModule("rink.js");
+const {createRagdoll,stepRagdoll} = requireModule("ragdoll.js");
+// Phase 1: bigger hits. Injuries, glass, bench launches, goalie crashes and broken sticks
+// all start from a knockdown, so they share one module and plain-data state on sim.chaos.
+const HIT={injury:5.8,helmet:10.5,stick:9,bench:7,glass:11,slapSnap:36,goalieCrash:6.2};
+const PANELS=18,PANEL_WIDTH=2*STRAIGHT/PANELS;
+
+function initChaos(sim){
+  sim.chaos={glass:[],nets:[netState(-1),netState(1)],props:[],hype:0};
+  sim.feed=[];
+  return sim.chaos;
+}
+function netState(dir){return {dir,off:false,offset:[0,0,0],vel:[0,0,0],tilt:0,timer:0}}
+function chaos(sim){return sim.chaos||initChaos(sim)}
+function feed(sim,type,data={}){
+  if(sim.replaying)return;
+  (sim.feed||(sim.feed=[])).push({type,t:Math.round(sim.time*1000)/1000,...data});
+  sim.feedCount=(sim.feedCount||0)+1;
+  if(sim.feed.length>60)sim.feed.splice(0,sim.feed.length-60);
+}
+function benchFor(team){return BENCHES.find(b=>b.team===team)}
+function panelAt(x,z){
+  if(Math.abs(x)>=STRAIGHT||benchAt(x,z))return -1;
+  const index=clamp(Math.floor((x+STRAIGHT)/PANEL_WIDTH),0,PANELS-1);
+  return benchAt(panelX(index),z)?-1:index;
+}
+function panelX(index){return -STRAIGHT+(index+.5)*PANEL_WIDTH}
+function glassBroken(sim,side,index){return chaos(sim).glass.some(g=>g.side===side&&g.index===index)}
+function netOff(sim,dir){return !!chaos(sim).nets.find(n=>n.dir===dir)?.off}
+
+// Injury, 0 to 1. The slowdown fades over the injury's duration.
+function injuryLoad(s){
+  const j=s.injury;if(!j||!(j.time>0))return 0;
+  return j.severity*clamp(j.time/j.dur,0,1);
+}
+function speedFactor(s){return 1-.42*injuryLoad(s)}
+const dazed=s=>injuryLoad(s)>.32;
+const limping=s=>!!s.injury&&s.injury.time>0&&s.injury.limp;
+
+function injure(sim,s,power){
+  const severity=clamp((power-HIT.injury)/9,.12,1),dur=1.8+severity*4.2;
+  const old=injuryLoad(s);
+  if(severity>=old)s.injury={severity,time:dur,dur,limp:severity>.3,seed:sim.random()*6.28};
+  feed(sim,'injury',{who:s.id,severity:Math.round(severity*100)/100});
+}
+function spawnProp(sim,kind,pos,vel,team=0){
+  const props=chaos(sim).props;
+  props.push({kind,pos:[...pos],vel:[...vel],yaw:sim.random()*6.28,spin:(sim.random()-.5)*18,
+    roll:0,rollSpin:(sim.random()-.5)*14,life:0,team});
+  if(props.length>24)props.splice(0,props.length-24);
+}
+function loseHelmet(sim,s,dir){
+  if(s.helmetOff)return false;
+  s.helmetOff=true;
+  spawnProp(sim,'helmet',add(s.pos,[0,1.75,0]),add(mul(dir,3.5+sim.random()*2),[0,3.6,0]),s.team);
+  feed(sim,'helmet',{who:s.id});
+  if(s.id==='you')sim.emit('Helmet off!');
+  return true;
+}
+function breakStick(sim,s,dir=[0,0,1]){
+  if(s.stickBroken)return false;
+  s.stickBroken=true;s.quickRelease=null;
+  const p=sim.owned(s.id);if(p){p.owner=null;p.lock=.3}
+  const at=add(s.pos,[0,.7,0]);
+  spawnProp(sim,'blade',at,add(mul(dir,4),[sim.random()*2-1,3.2,sim.random()*2-1]),s.team);
+  spawnProp(sim,'shaft',add(at,[0,.4,0]),add(mul(dir,2),[sim.random()*2-1,2.4,sim.random()*2-1]),s.team);
+  feed(sim,'stick',{who:s.id});
+  if(s.id==='you')sim.emit('Stick snapped!  Get a new one at your bench');
+  return true;
+}
+// A full slapshot can snap the stick. The puck then dribbles off the blade.
+function maybeSnapOnShot(sim,s,p,power){
+  if(!(power>=HIT.slapSnap)||s.stickBroken)return false;
+  const chance=.1+.15*clamp((power-HIT.slapSnap)/4,0,1);
+  if(sim.random()>=chance)return false;
+  p.vel=[p.vel[0]*.32+(sim.random()-.5)*3,Math.min(p.vel[1],1)*.3,p.vel[2]*.32+(sim.random()-.5)*3];
+  breakStick(sim,s,norm([p.vel[0],0,p.vel[2]]));
+  return true;
+}
+// Give the ragdoll extra velocity (position-based bodies store it in prev).
+function launchRagdoll(s,dv,flip=0){
+  const rag=s.ragdoll,dt=1/120,hip=rag.points[0][1];
+  rag.points.forEach((p,i)=>{
+    const lift=flip*clamp(hip-p[1],-1,1);
+    rag.prev[i]=sub(rag.prev[i],mul(add(dv,[0,lift,0]),dt));
+  });
+}
+function launch(sim,s,kind,side,dir,power){
+  const rag=s.ragdoll;if(!rag)return;
+  const glass=kind==='glass';
+  rag.escape={kind,side,limit:glass?STANDS:BENCH_SEAT+.65};
+  rag.maxAge=glass?3.4:2.8;
+  const out=glass?6.2+clamp(power-HIT.glass,0,6)*.25:4.4;
+  launchRagdoll(s,[dir[0]*1.2,glass?4.6:3.6,side*out],glass?4.5:3.2);
+  feed(sim,kind==='glass'?'glass':'bench',{who:s.id,x:Math.round(s.pos[0]*10)/10});
+}
+function shatterGlass(sim,side,index,pos,dir,power){
+  const c=chaos(sim);
+  c.glass.push({side,index,timer:6});
+  c.hype=Math.max(c.hype,4);
+  if(!sim.replaying)(sim.shatters||(sim.shatters=[])).push({side,index,pos:[panelX(index),2.1,side*RINK.halfWidth],dir:[...dir],power});
+  sim.emit('Glass shattered!');
+  if(sim.mode==='match'&&sim.match?.phase==='play'&&!sim.match.stop)sim.match.stop={reason:'glass',delay:1.8};
+}
+// Called for every knockdown from a hit.
+function onKnockdown(sim,victim,hitter,power,dir){
+  injure(sim,victim,power);
+  const sev=victim.injury?.severity||0;
+  if(power>=HIT.helmet&&sim.random()<.35+.4*sev)loseHelmet(sim,victim,dir);
+  if(power>=HIT.stick&&sim.random()<.3)breakStick(sim,victim,dir);
+  const side=Math.sign(victim.pos[2])||1;
+  if(Math.abs(victim.pos[2])<RINK.halfWidth-2.6||dir[2]*side<.38||Math.abs(victim.pos[0])>STRAIGHT-.4)return;
+  const bench=benchAt(victim.pos[0],victim.pos[2]);
+  if(bench){
+    if(power>=HIT.bench){launch(sim,victim,'bench',side,dir,power);chaos(sim).hype=Math.max(chaos(sim).hype,2.5)}
+    return;
+  }
+  const index=panelAt(victim.pos[0],victim.pos[2]);
+  if(index<0||power<HIT.glass||glassBroken(sim,side,index))return;
+  shatterGlass(sim,side,index,victim.pos,dir,power);
+  launch(sim,victim,'glass',side,dir,power);
+}
+function landingSpot(s){
+  const side=s.outside.side;
+  return [clamp(s.pos[0],-STRAIGHT+1.5,STRAIGHT-1.5),0,side*(RINK.halfWidth-1.1)];
+}
+// The ragdoll module reports recovery; a launched skater then climbs back over the boards.
+function onRecover(sim,s,rag){
+  if(!rag.escape)return;
+  const side=rag.escape.side;
+  s.outside={kind:rag.escape.kind,side,t:0,from:[...s.pos]};
+  s.pos[2]=side*Math.max(Math.abs(s.pos[2]),RINK.halfWidth+.9);
+  s.outside.from=[...s.pos];
+  s.vel=[0,0,0];s.stun=9;
+}
+const CLIMB=1.3;
+function updateOutside(sim,s,dt){
+  const o=s.outside;
+  const wait=o.kind==='glass'?.9:.25;
+  o.t+=dt;s.vel=[0,0,0];s.stun=Math.max(s.stun||0,.1);
+  if(sim.mode==='match'&&o.kind==='glass')return; // play stops; the next faceoff brings everyone back
+  if(o.t<wait)return;
+  const k=clamp((o.t-wait)/CLIMB,0,1),to=landingSpot(s);
+  s.pos=add(o.from,mul(sub(to,o.from),k));s.pos[1]=Math.sin(k*Math.PI)*1.45;
+  s.yaw=o.side>0?Math.PI:0;
+  if(k>=1){s.pos=to;s.outside=null;s.stun=.25;s.recovery=1;if(s.id==='you')sim.emit('Back on the ice')}
+}
+function clearHitState(s){
+  s.outside=null;s.helmetOff=false;s.stickBroken=false;if(s.pos)s.pos[1]=0;
+}
+function repairArena(sim){
+  const c=chaos(sim);c.glass.length=0;
+  for(const n of c.nets)Object.assign(n,netState(n.dir));
+}
+// Goalie crashes: a fast skater, or a sliding body, through the crease.
+function crashGoalie(sim,g,s,closing,n){
+  const c=chaos(sim),net=c.nets.find(q=>q.dir===g.goalDir);
+  g.ragdoll=createRagdoll(g,add(mul(n,Math.min(5.5,closing*.55)),[0,1.8,0]),g.goalDir);
+  g.ragdoll.maxAge=2.6;g.downTimer=4;
+  for(const [kind,up] of [['glove',3.6],['blocker',3.1],['gstick',2.6],['mask',4.2]]){
+    const a=sim.random()*6.28;
+    spawnProp(sim,kind,add(g.pos,[0,1.1,0]),[Math.cos(a)*3+n[0]*2,up,Math.sin(a)*3+n[2]*2],g.team);
+  }
+  if(net&&!net.off){
+    net.off=true;net.timer=4;
+    net.vel=[g.goalDir*clamp(closing*.32,1.4,3.6),0,n[2]*closing*.18+(sim.random()-.5)];
+    net.spin=(sim.random()<.5?-1:1)*(.6+sim.random()*.6);
+  }
+  c.hype=Math.max(c.hype,3);
+  const attacker=s.team!==g.team;
+  const penalty=attacker&&!s.ragdoll&&(s.check>0||closing>8.4);
+  feed(sim,'goalie',{who:s.id,goalie:g.id,penalty});
+  sim.emit(penalty?'Goaltender interference':'Goalie down!');
+  if(sim.mode==='match'&&sim.match?.phase==='play'&&!sim.match.stop){
+    sim.match.stop={reason:'net',delay:.9,penalty:penalty?{team:s.team,player:s.id,call:'Goaltender interference'}:null};
+  }
+}
+function checkGoalies(sim){
+  for(const g of sim.goalies){
+    if(g.ragdoll||netOff(sim,g.goalDir)&&g.downTimer>0)continue;
+    for(const s of sim.skaters){
+      if(s.outside)continue;
+      const at=s.ragdoll?s.ragdoll.points[0]:s.pos;
+      const d=[g.pos[0]-at[0],0,g.pos[2]-at[2]],dist=Math.hypot(d[0],d[2]);
+      if(dist>(s.ragdoll?.85:.98)||dist<1e-4)continue;
+      const n=mul(d,1/dist),closing=dot(sub(s.vel,g.vel||[0,0,0]),n);
+      if(closing<(s.ragdoll?3.6:HIT.goalieCrash))continue;
+      crashGoalie(sim,g,s,closing,n);
+      if(!s.ragdoll)s.vel=mul(s.vel,.35);
+      break;
+    }
+  }
+}
+function updateNets(sim,dt){
+  for(const n of chaos(sim).nets){
+    if(!n.off)continue;
+    n.offset=add(n.offset,mul(n.vel,dt));n.vel=mul(n.vel,Math.exp(-2.6*dt));
+    n.tilt+=((n.spin||0)*.45-n.tilt)*(1-Math.exp(-dt*5));
+    // Keep the net frame between the goal line and the end boards.
+    n.offset[0]=clamp(n.offset[0]*n.dir,-.6,2.1)*n.dir;n.offset[2]=clamp(n.offset[2],-3,3);
+  }
+}
+function updateProps(sim,dt){
+  const c=chaos(sim);
+  for(const q of c.props){
+    q.life+=dt;q.vel[1]-=9.8*dt;q.pos=add(q.pos,mul(q.vel,dt));q.yaw+=q.spin*dt;q.roll+=q.rollSpin*dt;
+    if(q.pos[1]<.06){
+      q.pos[1]=.06;q.vel[1]=Math.abs(q.vel[1])>1.2?-q.vel[1]*.3:0;
+      q.vel[0]*=Math.exp(-1.6*dt);q.vel[2]*=Math.exp(-1.6*dt);q.spin*=Math.exp(-3*dt);q.rollSpin*=Math.exp(-6*dt);
+      q.roll+=(Math.round(q.roll/Math.PI)*Math.PI-q.roll)*(1-Math.exp(-dt*8));
+    }
+    const v=[...q.vel];constrainPoint(q.pos,v,.08,.3);q.vel=v;
+  }
+  c.props=c.props.filter(q=>q.life<14);
+}
+// One step after contacts: daze, outside climbs, goalie crashes, benches and repairs.
+function updateHits(sim,dt){
+  const c=chaos(sim);
+  c.hype=Math.max(0,c.hype-dt);
+  for(const s of sim.skaters){
+    if(s.outside){updateOutside(sim,s,dt);continue}
+    const j=s.injury;
+    if(j&&j.time>0&&!s.ragdoll){
+      j.time=Math.max(0,j.time-dt);
+      if(dazed(s)&&!(s.stun>0)){
+        // Dazed skaters drift off their line a little.
+        const w=Math.sin(sim.time*6.3+j.seed)*injuryLoad(s)*2.2;
+        s.vel=add(s.vel,mul([Math.cos(s.yaw),0,-Math.sin(s.yaw)],w*dt));
+      }
+      if(j.time<=0)s.injury=null;
+    }
+    if(s.stickBroken&&!s.ragdoll){
+      const b=benchFor(s.team);
+      if(Math.sign(s.pos[2])===BENCH_SIDE&&Math.abs(s.pos[2])>RINK.halfWidth-1.6&&s.pos[0]>b.x0-.6&&s.pos[0]<b.x1+.6){
+        s.stickBroken=false;feed(sim,'new-stick',{who:s.id});
+        if(s.id==='you')sim.emit('New stick');
+      }
+    }
+  }
+  checkGoalies(sim);
+  for(const g of sim.goalies){
+    if(g.ragdoll){
+      const rag=g.ragdoll;
+      if(stepRagdoll(g,dt)||!g.ragdoll){g.pos=[g.goalDir*(RINK.goal-.9),0,clamp(g.pos[2],-1,1)];g.vel=[0,0,0];g.saveAge=2}
+      else if(rag.age>(rag.maxAge||2.4)){g.ragdoll=null;g.pos=[g.goalDir*(RINK.goal-.9),0,0];g.vel=[0,0,0]}
+    }
+    g.downTimer=Math.max(0,(g.downTimer||0)-dt);
+  }
+  updateNets(sim,dt);updateProps(sim,dt);
+  if(sim.mode!=='match'){
+    for(const g of c.glass)g.timer-=dt;
+    if(c.glass.some(g=>g.timer<=0)){c.glass=c.glass.filter(g=>g.timer>0);sim.emit('Glass replaced')}
+    for(const n of c.nets)if(n.off&&(n.timer-=dt)<=0)Object.assign(n,netState(n.dir));
+  }
+}
+// Bot steering helper: a skater with a broken stick heads to its bench.
+function benchTarget(s){
+  const b=benchFor(s.team);
+  return [clamp(s.pos[0],b.x0+.8,b.x1-.8),0,BENCH_SIDE*(RINK.halfWidth-.9)];
+}
+
+return {HIT,PANELS,initChaos,chaos,feed,benchFor,panelAt,panelX,glassBroken,netOff,injuryLoad,speedFactor,dazed,limping,loseHelmet,breakStick,maybeSnapOnShot,shatterGlass,onKnockdown,onRecover,clearHitState,repairArena,updateHits,benchTarget};
+},
+"ragdoll.js":function(requireModule){
+const {add,sub,mul,dot,cross,norm,forward,right,clamp} = requireModule("geometry.js");
+const {constrainPoint,constrainGoal,escapeBound} = requireModule("rink.js");
+// Position-based articulated bodies. Each joint carries its own velocity.
+const NAMES=['hip','chest','head','ls','rs','le','re','lh','rh','lhip','rhip','lk','rk','lf','rf'];
+const RAD=[.21,.24,.29,.13,.13,.10,.10,.09,.09,.13,.13,.12,.12,.09,.09];
+const LINKS=[
+  ['hip','chest'],['chest','head'],['chest','ls'],['chest','rs'],['ls','rs'],
+  ['ls','le'],['le','lh'],['rs','re'],['re','rh'],
+  ['hip','lhip'],['hip','rhip'],['lhip','rhip'],
+  ['lhip','lk'],['lk','lf'],['rhip','rk'],['rk','rf'],
+  ['chest','lhip'],['chest','rhip'],['ls','rhip'],['rs','lhip'],
+  ['lhip','rs'],['rhip','ls']
+];
+function createRagdoll(s,impulse=[0,0,0],spin=1,dt=1/120){
+  const f=forward(s.yaw),r=right(s.yaw);
+  const at=(x,y,z)=>add(s.pos,add(mul(r,x),add([0,y,0],mul(f,z))));
+  const local=[[0,.90,0],[0,1.29,.08],[0,1.73,.13],[-.34,1.39,.10],[.34,1.39,.10],
+    [-.44,1.10,.24],[.44,1.10,.24],[-.26,1.03,.55],[.38,1.02,.67],
+    [-.17,.89,0],[.17,.89,0],[-.24,.52,.16],[.24,.52,.16],[-.25,.13,-.02],[.25,.13,-.02]];
+  const points=local.map(p=>at(...p)),omega=add(mul(f,spin*2.8),mul(r,spin*1.3));
+  const base=add(s.vel,impulse);
+  const prev=points.map(p=>{
+    const rotational=cross(omega,sub(p,points[0]));
+    return sub(p,mul(add(base,rotational),dt));
+  });
+  const links=LINKS.map(([a,b])=>{
+    const i=NAMES.indexOf(a),j=NAMES.indexOf(b);
+    return [i,j,Math.hypot(...sub(points[i],points[j]))];
+  });
+  return {points,prev,links,age:0,quiet:0};
+}
+const joint=(rag,name)=>rag.points[NAMES.indexOf(name)];
+function stepRagdoll(s,dt){
+  const rag=s.ragdoll;if(!rag)return false;
+  rag.age+=dt;
+  for(let i=0;i<rag.points.length;i++){
+    const p=rag.points[i],prev=rag.prev[i],vel=mul(sub(p,prev),Math.exp(-.55*dt));
+    rag.prev[i]=[...p];rag.points[i]=add(add(p,vel),[0,-9.8*dt*dt,0]);
+  }
+  for(let it=0;it<9;it++){
+    for(const [i,j,len] of rag.links){
+      const a=rag.points[i],b=rag.points[j],d=sub(b,a),n=Math.hypot(...d)||1;
+      const corr=mul(d,(n-len)/n*.48);
+      rag.points[i]=add(a,corr);rag.points[j]=sub(b,corr);
+    }
+    for(let i=0;i<rag.points.length;i++){
+      const p=rag.points[i],old=rag.prev[i],v=sub(p,old);
+      if(rag.escape)escapeBound(p,v,RAD[i],rag.escape);
+      else constrainPoint(p,v,Math.max(.16,RAD[i]),.1);
+      constrainGoal(p,v,RAD[i]);
+      if(p[1]<RAD[i]){
+        p[1]=RAD[i];
+        if(it===8){
+          rag.prev[i][0]=p[0]-v[0]*.987;rag.prev[i][2]=p[2]-v[2]*.987;
+          rag.prev[i][1]=p[1]+Math.min(0,v[1])*.12;
+        }
+      }
+    }
+  }
+  const hip=rag.points[0],old=rag.prev[0];
+  s.pos=[hip[0],0,hip[2]];s.vel=[(hip[0]-old[0])/dt,0,(hip[2]-old[2])/dt];
+  const motion=Math.hypot(...sub(hip,old))/dt;
+  rag.quiet=motion<1.2?rag.quiet+dt:0;
+  if((rag.age>1.35&&rag.quiet>.18)||rag.age>(rag.maxAge||2.4)){
+    s.ragdoll=null;s.vel=mul(s.vel,.12);s.pos[1]=0;s.turnRate=0;s.steer=0;s.stun=.2;s.possessCooldown=.45;
+    s.recovery=.95;
+    return true;
+  }
+  return false;
+}
+function knockDown(sim,s,impulse,spin=1){
+  if(s.ragdoll||s.stun>0)return false;
+  const puck=sim.owned(s.id);
+  if(puck){puck.owner=null;puck.vel=add(s.vel,mul(impulse,.35));puck.lock=.45;puck.pos[1]=.15}
+  s.ragdoll=createRagdoll(s,impulse,spin);s.sprint=false;s.action=0;
+  if(s.id==='you')sim.emit('Knocked down');
+  return true;
+}
+// Momentum exchange is continuous; a committed check raises the impact energy.
+function resolveContacts(sim,dt){
+  const sk=sim.skaters;
+  for(let i=0;i<sk.length;i++)for(let j=i+1;j<sk.length;j++){
+    const a=sk[i],b=sk[j];if(a.ragdoll||b.ragdoll||a.stun>0||b.stun>0)continue;
+    let d=[b.pos[0]-a.pos[0],0,b.pos[2]-a.pos[2]],dist=Math.hypot(d[0],d[2]);
+    const reach=1.05+Math.max(a.check>0?a.checkPower||0:0,b.check>0?b.checkPower||0:0)*.10;
+    if(dist>=reach)continue;
+    const n=dist>.001?mul(d,1/dist):[1,0,0];
+    const closing=dot(sub(a.vel,b.vel),n),enemy=a.team!==b.team;
+    const aFacing=clamp((dot(forward(a.yaw),n)+.25)/1.25,0,1);
+    const bFacing=clamp((dot(forward(b.yaw),mul(n,-1))+.25)/1.25,0,1);
+    const aCheck=a.check>0?(a.checkPower||0)*aFacing:0,bCheck=b.check>0?(b.checkPower||0)*bFacing:0;
+    if(closing>0){
+      const aApproach=dot(a.vel,n),bApproach=-dot(b.vel,n);
+      const ma=clamp(a.mass||85,55,125),mb=clamp(b.mass||85,55,125);
+      const impulse=(1.16*closing)/(1/ma+1/mb);
+      a.vel=sub(a.vel,mul(n,impulse/ma));b.vel=add(b.vel,mul(n,impulse/mb));
+      // Limit tangential friction so glancing contact carries past the shoulder.
+      const tangent=[-n[2],0,n[0]],slip=dot(sub(a.vel,b.vel),tangent);
+      const friction=clamp(slip/(1/ma+1/mb),-impulse*.18,impulse*.18);
+      a.vel=sub(a.vel,mul(tangent,friction/ma));b.vel=add(b.vel,mul(tangent,friction/mb));
+      const power=closing+Math.max(aCheck,bCheck)*3.5;
+      if(enemy&&power>5.8){
+        const victim=aCheck>bCheck?b:bCheck>aCheck?a:
+          aApproach>bApproach?b:a;
+        const dir=victim===b?n:mul(n,-1);
+        const hitter=victim===a?b:a;
+        if(!(victim.recovery>0)&&knockDown(sim,victim,add(mul(dir,Math.min(5,power*.55)),[0,Math.min(2.2,power*.23),0]),(i+j)%2?1:-1)){
+          if(sim.impacts)sim.impacts.push({pos:[...victim.pos],dir:[...dir],power,hitter:hitter.id,victim:victim.id});
+          if(hitter===sim.player){
+            if(sim.mode==='match')sim.match.hits++;
+            sim.emit('Big hit on '+victim.id);
+          }
+          sim.onHit?.(victim,hitter,power,dir);
+        }
+      }else if(enemy&&power>3.2){
+        if(aCheck>bCheck)b.stun=.18;else if(bCheck>aCheck)a.stun=.18;
+      }
+    }
+    const overlap=Math.max(0,1.05-dist)*.5;
+    if(overlap){a.pos=sub(a.pos,mul(n,overlap));b.pos=add(b.pos,mul(n,overlap))}
+  }
+  for(const s of sk){
+    s.stun=Math.max(0,(s.stun||0)-dt);
+    if(s.ragdoll){const rag=s.ragdoll;if(stepRagdoll(s,dt))sim.onRecover?.(s,rag)}
+  }
+}
+
+
+return {createRagdoll,joint,stepRagdoll,knockDown,resolveContacts};
 },
 "actors.js":function(requireModule){
 const {add,sub,mul,norm,forward,right,clamp,cross,color} = requireModule("geometry.js");
 const {kit,sweater,portrait,armGear} = requireModule("kit.js");
 const {joint} = requireModule("ragdoll.js");
 const {RINK} = requireModule("rink.js");
+const {dazed,limping,injuryLoad} = requireModule("hits.js");
 const palette=new Map(),spheres=new Map();
 function cachedColor(c){
   if(Array.isArray(c))return c;
@@ -1505,9 +2014,11 @@ function drawSkater(b,s,time,isPlayer=false,charge=0,checkCharge=0,lod=1,celebra
     const lift=push?0:Math.sin(Math.PI*t)**2,blend=clamp(v/4,0,1);
     const reverse=s.vel[0]*f[0]+s.vel[2]*f[2]<-1?-1:1;
     const strideBlend=s.skid?0:blend*(s.id==="you"?(s.strideWeight??1):1);
-    const lateral=.23+extension*.48*strideBlend,slide=(.23-extension*.65)*strideBlend*reverse;
+    // A limping skater favours the left leg: short push, low lift.
+    const limp=side<0&&limping(s)?.6:0;
+    const lateral=.23+extension*.48*strideBlend*(1-limp),slide=(.23-extension*.65)*strideBlend*reverse*(1-limp*.5);
     const hip=at(side*.18,.91-bob,0);
-    const ankle=at(side*lateral,.18+lift*.19*strideBlend,-.04+slide);
+    const ankle=at(side*lateral,.18+lift*.19*strideBlend*(1-limp),-.04+slide);
     const knee=add(mul(add(hip,ankle),.5),add(mul(f,.18+lift*.06),mul(r,side*.035)));
     b.tube(hip,knee,.18,.15,dark,8);
     b.ellipsoid(knee,[.141,.131,.141],dark,10,6);
@@ -1529,7 +2040,8 @@ function drawSkater(b,s,time,isPlayer=false,charge=0,checkCharge=0,lod=1,celebra
   }
   const backSkating=s.vel[0]*f[0]+s.vel[2]*f[2]<-1;
   const bodyLean=backSkating?-lean*.55:lean;
-  const leanSide=clamp(-(s.turnRate||0)*v*.012+(s.edge||0)*.08,-.42,.42);
+  const daze=dazed(s)?Math.sin(time*6.3+(s.injury.seed||0))*.16*injuryLoad(s):0;
+  const leanSide=clamp(-(s.turnRate||0)*v*.012+(s.edge||0)*.08+daze,-.42,.42);
   const torsoUp=norm(add(up,add(mul(f,bodyLean),mul(r,leanSide))));
   const torsoR=norm(sub(r,mul(up,leanSide))),torsoF=norm(sub(f,mul(up,bodyLean)));
   const bodyAxes=[torsoR,torsoUp,torsoF];
@@ -1537,6 +2049,7 @@ function drawSkater(b,s,time,isPlayer=false,charge=0,checkCharge=0,lod=1,celebra
   sweater(b,s,center,bodyAxes,lod);
   const head=add(center,mul(torsoUp,.55));
   portrait(b,s,head,axes,time,celebrate>.2,lod);
+  if(daze)drawStars(b,head,time);
   if(s.id==='REF'){
     const lift=s.release;
     armGear(b,s,at(-.35,1.33,0),at(-.42,1.15,.34),at(-.10-lift*.36,1.17+lift*.27,.69-lift*.22),axes);
@@ -1558,6 +2071,14 @@ function drawSkater(b,s,time,isPlayer=false,charge=0,checkCharge=0,lod=1,celebra
     armGear(b,s,shoulder,elbow,hand,axes);
   }
   if(cheer>.2)return;
+  if(s.stickBroken){
+    // Only the top of a snapped stick is left in the hands.
+    const stub=grip(.62);
+    b.tube(shaftTop,stub,.028,.033,'#263647',6);
+    b.tube(shaftTop,add(shaftTop,mul(norm(sub(shaftEnd,shaftTop)),.20)),.045,.045,trim,6);
+    b.tube(stub,add(stub,add(mul(r,.04),[0,-.05,0])),.03,.008,'#c9a66b',4);
+    return;
+  }
   b.tube(shaftTop,shaftEnd,.028,.035,'#263647',6);
   b.tube(shaftTop,add(shaftTop,mul(norm(sub(shaftEnd,shaftTop)),.20)),.045,.045,trim,6);
   const bladeMid=at(lateral*(.52+lift*.25),.09+lift*1.65,.98+wind*.5-lift*1.30);
@@ -1662,17 +2183,57 @@ function drawRagdoll(b,s){
   for(const p of ['l','r']){
     armGear(b,s,j(p+'s'),j(p+'e'),j(p+'h'),axes);
     b.tube(j(p+'hip'),j(p+'k'),.17,.14,dark,8);
-    b.tube(j(p+'k'),j(p+'f'),.13,.09,jersey,8);
+    if(s.kind==='goalie')b.tube(j(p+'k'),j(p+'f'),.2,.18,'#fff6e6',8);
+    else b.tube(j(p+'k'),j(p+'f'),.13,.09,jersey,8);
     const knee=j(p+'k'),foot=j(p+'f');
     b.tube(add(knee,mul(sub(foot,knee),.35)),add(knee,mul(sub(foot,knee),.52)),.13,.13,trim,8);
     b.ellipsoid(foot,[.12,.10,.23],dark,8,5);
   }
+  if(s.kind==='goalie')return;
   const hand=j('rh'),shaft=norm(sub(hand,j('re')));
-  b.tube(sub(hand,mul(shaft,.55)),add(hand,mul(shaft,.8)),.03,.03,'#263647',6);
+  b.tube(sub(hand,mul(shaft,.55)),add(hand,mul(shaft,s.stickBroken?.15:.8)),.03,.03,'#263647',6);
+}
+// Circling stars over a dazed skater.
+function drawStars(b,head,time){
+  for(let i=0;i<3;i++){
+    const a=time*4.2+i*2.094,p=add(head,[Math.cos(a)*.34,.42+Math.sin(time*5+i)*.04,Math.sin(a)*.34]);
+    b.ellipsoid(p,[.055,.055,.055],'#ffd447',6,4);
+    b.ellipsoid(add(p,[0,.002,0]),[.085,.018,.018],'#fff3a1',4,3);
+  }
+}
+// Loose gear and stick pieces on the ice.
+function drawProp(b,q){
+  b=actorBatch(b,.75);
+  const f=forward(q.yaw),r=right(q.yaw),roll=q.roll||0;
+  const up=norm(add(mul([0,1,0],Math.cos(roll)),mul(r,Math.sin(roll)))),side=norm(cross(up,f));
+  const axes=[side,up,f],p=q.pos;
+  const k=['#1554da','#ec3827'][q.team||0];
+  if(q.kind==='helmet'){
+    b.ellipsoid(add(p,mul(up,.08)),[.17,.13,.2],k,10,6,axes);
+    b.box(add(p,add(mul(up,.06),mul(f,.17))),[.22,.05,.03],'#d9e3e8',axes);
+  }else if(q.kind==='mask'){
+    b.ellipsoid(add(p,mul(up,.1)),[.16,.17,.16],'#f4f1e6',10,6,axes);
+    for(const x of [-.06,0,.06])b.tube(add(p,add(mul(f,.15),add(mul(side,x),mul(up,.03)))),add(p,add(mul(f,.15),add(mul(side,x),mul(up,.18)))),.01,.01,'#3b4652',4);
+  }else if(q.kind==='glove'){
+    b.ellipsoid(add(p,mul(up,.08)),[.2,.09,.17],'#fff9e9',10,6,axes);
+    b.box(add(p,add(mul(up,.08),mul(f,-.12))),[.2,.08,.08],k,axes);
+  }else if(q.kind==='blocker'){
+    b.box(add(p,mul(up,.05)),[.32,.07,.38],'#fffaeb',axes);
+    b.box(add(p,add(mul(up,.09),mul(f,.12))),[.26,.03,.06],k,axes);
+  }else if(q.kind==='gstick'){
+    b.tube(add(p,mul(f,-.75)),add(p,mul(f,.45)),.03,.04,'#203456',6);
+    b.tube(add(p,mul(f,.45)),add(p,add(mul(f,.55),mul(side,-.45))),.065,.055,'#142235',6);
+  }else if(q.kind==='blade'){
+    b.tube(add(p,mul(f,-.35)),add(p,mul(f,.12)),.03,.03,'#263647',6);
+    b.tube(add(p,mul(f,.12)),add(p,add(mul(f,.18),mul(side,.24))),.055,.045,'#1c3041',6);
+  }else{
+    b.tube(add(p,mul(f,-.5)),add(p,mul(f,.4)),.028,.032,'#263647',6);
+    b.tube(add(p,mul(f,.4)),add(p,add(mul(f,.43),mul(up,.03))),.03,.008,'#c9a66b',4);
+  }
 }
 
 
-return {drawSkater,drawGoalie,drawPuck,drawTargets,drawRagdoll};
+return {drawSkater,drawGoalie,drawPuck,drawTargets,drawRagdoll,drawProp};
 },
 "kit.js":function(requireModule){
 const {add,mul,norm,Batch,sub} = requireModule("geometry.js");
@@ -1776,9 +2337,10 @@ function makeSweater(b,s,origin,axes,lod){
 }
 function portrait(b,s,center,axes,time=0,happy=false,lod=1){
   const blink=!happy&&Math.sin(time*1.8+Number(kit(s).number))>.997;
-  part(b,s,center,axes,'face'+(lod<.8)+happy+blink,mesh=>makeHead(mesh,s,zero,unit,blink,happy,lod));
+  const bare=!!s.helmetOff;
+  part(b,s,center,axes,'face'+(lod<.8)+happy+blink+(bare?'bare':''),mesh=>makeHead(mesh,s,zero,unit,blink,happy,lod,bare));
 }
-function makeHead(b,s,center,axes,blink,happy,lod){
+function makeHead(b,s,center,axes,blink,happy,lod,bare=false){
   const k=kit(s),at=local(center,axes),n=lod<.8?10:20;
   const oval=(x,y,z,w,h,d,c)=>b.ellipsoid(at(x,y,z),[w,h,d],c,lod<.8?6:14,lod<.8?4:8,axes);
   loft(b,at,axes,[[-.246,0,0,k.skin,-3],[-.233,.178,.158,k.skin,-1.4],[-.184,.245,.214,k.skin,-.65],
@@ -1801,6 +2363,13 @@ function makeHead(b,s,center,axes,blink,happy,lod){
   oval(0,-.111,.255,.064,happy?.019:.011,.008,'#fff8e1');
   oval(0,happy?-.151:-.142,.254,.042,.009,.007,'#f78571');
   if(s.id==='MORGAN'||s.id==='VALE')oval(0,-.199,.204,.068,.026,.021,k.hair);
+  if(bare){
+    // Helmet knocked off: messy hair instead of the shell, ear flaps and number.
+    loft(b,at,axes,[[.1,.285,.275,k.hair],[.19,.292,.282,k.hair,.4],[.262,.25,.232,k.hair,.9],
+      [.305,.16,.15,k.hair,1.6],[.318,0,0,k.hair,6]],n);
+    for(let i=0;i<5;i++)oval(-.16+i*.08,.27-Math.abs(i-2)*.015,.06+(i%2)*.05,.05,.07,.045,k.hair);
+    return;
+  }
   loft(b,at,axes,[[.11,.303,.295,k.dark],[.137,.324,.318,k.dark],[.168,.322,.31,k.helmet],
     [.241,.305,.285,k.helmet,.45],[.298,.243,.223,k.jersey,.9],[.321,.156,.148,k.jersey,1.65],[.333,0,0,k.jersey,6]],n);
   for(const a of [-1,1]){
@@ -1828,145 +2397,17 @@ function armGear(b,s,shoulder,elbow,hand,axes){
 
 return {uniforms,kit,sweater,portrait,armGear};
 },
-"ragdoll.js":function(requireModule){
-const {add,sub,mul,dot,cross,norm,forward,right,clamp} = requireModule("geometry.js");
-const {constrainPoint,constrainGoal} = requireModule("rink.js");
-// Position-based articulated bodies. Each joint carries its own velocity.
-const NAMES=['hip','chest','head','ls','rs','le','re','lh','rh','lhip','rhip','lk','rk','lf','rf'];
-const RAD=[.21,.24,.29,.13,.13,.10,.10,.09,.09,.13,.13,.12,.12,.09,.09];
-const LINKS=[
-  ['hip','chest'],['chest','head'],['chest','ls'],['chest','rs'],['ls','rs'],
-  ['ls','le'],['le','lh'],['rs','re'],['re','rh'],
-  ['hip','lhip'],['hip','rhip'],['lhip','rhip'],
-  ['lhip','lk'],['lk','lf'],['rhip','rk'],['rk','rf'],
-  ['chest','lhip'],['chest','rhip'],['ls','rhip'],['rs','lhip'],
-  ['lhip','rs'],['rhip','ls']
-];
-function createRagdoll(s,impulse=[0,0,0],spin=1,dt=1/120){
-  const f=forward(s.yaw),r=right(s.yaw);
-  const at=(x,y,z)=>add(s.pos,add(mul(r,x),add([0,y,0],mul(f,z))));
-  const local=[[0,.90,0],[0,1.29,.08],[0,1.73,.13],[-.34,1.39,.10],[.34,1.39,.10],
-    [-.44,1.10,.24],[.44,1.10,.24],[-.26,1.03,.55],[.38,1.02,.67],
-    [-.17,.89,0],[.17,.89,0],[-.24,.52,.16],[.24,.52,.16],[-.25,.13,-.02],[.25,.13,-.02]];
-  const points=local.map(p=>at(...p)),omega=add(mul(f,spin*2.8),mul(r,spin*1.3));
-  const base=add(s.vel,impulse);
-  const prev=points.map(p=>{
-    const rotational=cross(omega,sub(p,points[0]));
-    return sub(p,mul(add(base,rotational),dt));
-  });
-  const links=LINKS.map(([a,b])=>{
-    const i=NAMES.indexOf(a),j=NAMES.indexOf(b);
-    return [i,j,Math.hypot(...sub(points[i],points[j]))];
-  });
-  return {points,prev,links,age:0,quiet:0};
-}
-const joint=(rag,name)=>rag.points[NAMES.indexOf(name)];
-function stepRagdoll(s,dt){
-  const rag=s.ragdoll;if(!rag)return false;
-  rag.age+=dt;
-  for(let i=0;i<rag.points.length;i++){
-    const p=rag.points[i],prev=rag.prev[i],vel=mul(sub(p,prev),Math.exp(-.55*dt));
-    rag.prev[i]=[...p];rag.points[i]=add(add(p,vel),[0,-9.8*dt*dt,0]);
-  }
-  for(let it=0;it<9;it++){
-    for(const [i,j,len] of rag.links){
-      const a=rag.points[i],b=rag.points[j],d=sub(b,a),n=Math.hypot(...d)||1;
-      const corr=mul(d,(n-len)/n*.48);
-      rag.points[i]=add(a,corr);rag.points[j]=sub(b,corr);
-    }
-    for(let i=0;i<rag.points.length;i++){
-      const p=rag.points[i],old=rag.prev[i],v=sub(p,old);
-      constrainPoint(p,v,Math.max(.16,RAD[i]),.1);
-      constrainGoal(p,v,RAD[i]);
-      if(p[1]<RAD[i]){
-        p[1]=RAD[i];
-        if(it===8){
-          rag.prev[i][0]=p[0]-v[0]*.987;rag.prev[i][2]=p[2]-v[2]*.987;
-          rag.prev[i][1]=p[1]+Math.min(0,v[1])*.12;
-        }
-      }
-    }
-  }
-  const hip=rag.points[0],old=rag.prev[0];
-  s.pos=[hip[0],0,hip[2]];s.vel=[(hip[0]-old[0])/dt,0,(hip[2]-old[2])/dt];
-  const motion=Math.hypot(...sub(hip,old))/dt;
-  rag.quiet=motion<1.2?rag.quiet+dt:0;
-  if((rag.age>1.35&&rag.quiet>.18)||rag.age>2.4){
-    s.ragdoll=null;s.vel=mul(s.vel,.12);s.pos[1]=0;s.turnRate=0;s.steer=0;s.stun=.2;s.possessCooldown=.45;
-    s.recovery=.95;
-    return true;
-  }
-  return false;
-}
-function knockDown(sim,s,impulse,spin=1){
-  if(s.ragdoll||s.stun>0)return false;
-  const puck=sim.owned(s.id);
-  if(puck){puck.owner=null;puck.vel=add(s.vel,mul(impulse,.35));puck.lock=.45;puck.pos[1]=.15}
-  s.ragdoll=createRagdoll(s,impulse,spin);s.sprint=false;s.action=0;
-  if(s.id==='you')sim.emit('Knocked down');
-  return true;
-}
-// Momentum exchange is continuous; a committed check raises the impact energy.
-function resolveContacts(sim,dt){
-  const sk=sim.skaters;
-  for(let i=0;i<sk.length;i++)for(let j=i+1;j<sk.length;j++){
-    const a=sk[i],b=sk[j];if(a.ragdoll||b.ragdoll||a.stun>0||b.stun>0)continue;
-    let d=[b.pos[0]-a.pos[0],0,b.pos[2]-a.pos[2]],dist=Math.hypot(d[0],d[2]);
-    const reach=1.05+Math.max(a.check>0?a.checkPower||0:0,b.check>0?b.checkPower||0:0)*.10;
-    if(dist>=reach)continue;
-    const n=dist>.001?mul(d,1/dist):[1,0,0];
-    const closing=dot(sub(a.vel,b.vel),n),enemy=a.team!==b.team;
-    const aFacing=clamp((dot(forward(a.yaw),n)+.25)/1.25,0,1);
-    const bFacing=clamp((dot(forward(b.yaw),mul(n,-1))+.25)/1.25,0,1);
-    const aCheck=a.check>0?(a.checkPower||0)*aFacing:0,bCheck=b.check>0?(b.checkPower||0)*bFacing:0;
-    if(closing>0){
-      const aApproach=dot(a.vel,n),bApproach=-dot(b.vel,n);
-      const ma=clamp(a.mass||85,55,125),mb=clamp(b.mass||85,55,125);
-      const impulse=(1.16*closing)/(1/ma+1/mb);
-      a.vel=sub(a.vel,mul(n,impulse/ma));b.vel=add(b.vel,mul(n,impulse/mb));
-      // Limit tangential friction so glancing contact carries past the shoulder.
-      const tangent=[-n[2],0,n[0]],slip=dot(sub(a.vel,b.vel),tangent);
-      const friction=clamp(slip/(1/ma+1/mb),-impulse*.18,impulse*.18);
-      a.vel=sub(a.vel,mul(tangent,friction/ma));b.vel=add(b.vel,mul(tangent,friction/mb));
-      const power=closing+Math.max(aCheck,bCheck)*3.5;
-      if(enemy&&power>5.8){
-        const victim=aCheck>bCheck?b:bCheck>aCheck?a:
-          aApproach>bApproach?b:a;
-        const dir=victim===b?n:mul(n,-1);
-        const hitter=victim===a?b:a;
-        if(!(victim.recovery>0)&&knockDown(sim,victim,add(mul(dir,Math.min(5,power*.55)),[0,Math.min(2.2,power*.23),0]),(i+j)%2?1:-1)){
-          if(sim.impacts)sim.impacts.push({pos:[...victim.pos],dir:[...dir],power,hitter:hitter.id,victim:victim.id});
-          if(hitter===sim.player){
-            if(sim.mode==='match')sim.match.hits++;
-            sim.emit('Big hit on '+victim.id);
-          }
-        }
-      }else if(enemy&&power>3.2){
-        if(aCheck>bCheck)b.stun=.18;else if(bCheck>aCheck)a.stun=.18;
-      }
-    }
-    const overlap=Math.max(0,1.05-dist)*.5;
-    if(overlap){a.pos=sub(a.pos,mul(n,overlap));b.pos=add(b.pos,mul(n,overlap))}
-  }
-  for(const s of sk){
-    s.stun=Math.max(0,(s.stun||0)-dt);
-    if(s.ragdoll)stepRagdoll(s,dt);
-  }
-}
-
-
-return {createRagdoll,joint,stepRagdoll,knockDown,resolveContacts};
-},
 "puck.js":function(requireModule){
 const {add,sub,mul,dot,norm,forward,right,clamp,angleDelta} = requireModule("geometry.js");
 const {RINK,constrainPoint} = requireModule("rink.js");
 const {goalieSave} = requireModule("goalies.js");
 const {lengthXZ,limitVector,sweepCapsule,sweepMovingCapsule,movePuckOnRink} = requireModule("physics.js");
 const {recordMatchGoal} = requireModule("match.js");
+const {maybeSnapOnShot,netOff} = requireModule("hits.js");
 const flat=v=>[v[0],0,v[2]],speed=v=>Math.hypot(v[0],v[2]);
 const TARGETS=[[-.83,.43],[-.83,1.23],[.83,.43],[.83,1.23]];
 function shoot(sim,s,p,direction,power,height=0,guided=false){
-  if(!p||p.owner!==s.id)return false;
+  if(!p||p.owner!==s.id||s.stickBroken)return false;
   const dir=norm(flat(direction));if(speed(dir)<.5)return false;
   p.owner=null;p.lastTouch=s.id;p.lock=.22;p.life=0;p.scored=0;p.passTarget=null;
   if(!guided&&Math.hypot(...sub(p.pos,sim.blade(s)))>1.2)p.pos=sim.blade(s);
@@ -1974,6 +2415,7 @@ function shoot(sim,s,p,direction,power,height=0,guided=false){
   p.spin=clamp((s.stickSide||1)*power*.65,-40,40);p.pitchSpin=height>1?4:0;p.stickSlip=0;
   s.possessCooldown=.24;s.action=.3;
   if(s.id==='you')sim.shots++;
+  maybeSnapOnShot(sim,s,p,power);
   return true;
 }
 // Target the closest eligible teammate in the viewing cone.
@@ -2038,7 +2480,7 @@ function passPuck(sim,s,side=0,move=[0,0,0]){
   return ok;
 }
 function tryPoke(sim,s){
-  if(s.poke>0||s.ragdoll)return false;
+  if(s.poke>0||s.ragdoll||s.stickBroken)return false;
   s.poke=.32;
   const blade=sim.blade(s),start=sub(blade,mul(forward(s.yaw),1.1)),p=sim.pucks.find(p=>{
     if(!p.owner||p.owner===s.id)return false;
@@ -2061,11 +2503,12 @@ function tryCheck(sim,s,power=1){
   }
   return true;
 }
-function frameCollision(p,prev,dt){
+function frameCollision(sim,p,prev,dt){
   const lo=Math.min(prev[0],p.pos[0]),hi=Math.max(prev[0],p.pos[0]);
   if(![-RINK.goal,RINK.goal].some(x=>hi>=x-.17&&lo<=x+.17))return false;
   let first=null;
   for(const dir of [-1,1]){
+    if(netOff(sim,dir))continue;
     const x=dir*RINK.goal,z=1.22,h=1.62;
     for(const [a,b] of [[[x,0,-z],[x,h,-z]],[[x,0,z],[x,h,z]],[[x,h,-z],[x,h,z]]]){
       const t=sweepCapsule(prev,p.pos,a,b,.17);
@@ -2107,6 +2550,7 @@ function crossing(a,b,x,dir){
 }
 function goalCollision(sim,p,prev){
   for(const dir of [-1,1]){
+    if(netOff(sim,dir))continue;
     const gx=dir*RINK.goal,hit=crossing(prev,p.pos,gx,dir);
     if(!hit||Math.abs(hit[2])>1.2||hit[1]>1.62||hit[1]<0||p.scored===dir)continue;
     if(dir===1&&sim.mode==='targets'){
@@ -2130,8 +2574,9 @@ function goalCollision(sim,p,prev){
 }
 // Signed distances to the tapered side, roof and back planes of each net.
 // Keep outside shots outside and already-scored pucks inside the mesh.
-function netCollision(p,prev){
+function netCollision(sim,p,prev){
   const dir=Math.sign(p.pos[0]),x=dir*p.pos[0]-RINK.goal;
+  if(netOff(sim,dir))return false;
   if(x<0||x>1.6||Math.abs(p.pos[2])>1.8||p.pos[1]>2.1)return false;
   const planes=[[[dir,0,0],1.05],[[.21*dir,0,1],1.22],[[.21*dir,0,-1],1.22],[[.27*dir,1,0],1.62]];
   const inside=p.scored===dir;
@@ -2155,8 +2600,8 @@ function netCollision(p,prev){
 }
 function goalArea(sim,p,prev,dt){
   if(Math.max(Math.abs(prev[0]),Math.abs(p.pos[0]))<RINK.goal-1.25)return false;
-  const frame=frameCollision(p,prev,dt);
-  if(goalieSave(sim,p,prev)||goalCollision(sim,p,prev)||netCollision(p,prev)||frame){
+  const frame=frameCollision(sim,p,prev,dt);
+  if(goalieSave(sim,p,prev)||goalCollision(sim,p,prev)||netCollision(sim,p,prev)||frame){
     p.owner=null;p.passTarget=null;
     if(frame)p.lock=Math.max(.12,p.lock);
     return true;
@@ -2201,7 +2646,7 @@ function updatePucks(sim,dt){
     if(p.scored&&Math.abs(p.pos[0])<RINK.goal-1.5)p.scored=0;
     if(p.lock>0||p.pos[1]>.65&&prev[1]>.65)continue;
     for(const s of sim.skaters){
-      if(s.ragdoll||s.stun>0||s.possessCooldown>0||sim.owned(s.id))continue;
+      if(s.ragdoll||s.stun>0||s.possessCooldown>0||s.stickBroken||sim.owned(s.id))continue;
       const blade=sim.blade(s),near=closest(prev,p.pos,blade);
       const old=s.bladePrev||blade,axis=mul(right(s.yaw),.17);
       const touch=sweepMovingCapsule(prev,p.pos,sub(old,axis),add(old,axis),sub(blade,axis),add(blade,axis),.62);
@@ -2244,6 +2689,7 @@ const SAVE_DEPTH=1.17;
 function updateGoalies(sim,dt){
   for(const g of sim.goalies){
     if(!g.level)resetKeeper(g,true);
+    if(g.ragdoll)continue;
     const dir=g.goalDir,gx=dir*(RINK.goal-SAVE_DEPTH),rank=g.level-1;
     g.saveAge+=dt;g.saveFlash=Math.max(0,g.saveFlash-dt);
     const threats=sim.pucks.filter(p=>!p.owner&&p.vel[0]*dir>3&&
@@ -2276,7 +2722,7 @@ function updateGoalies(sim,dt){
 function goalieSave(sim,p,prev){
   for(const g of sim.goalies){
     const dir=g.goalDir,plane=dir*(RINK.goal-1.17);
-    if(sim.mode==='targets'&&dir===1)continue;
+    if(sim.mode==='targets'&&dir===1||g.ragdoll)continue;
     if(p.vel[0]*dir<=0||(plane-prev[0])*dir<0||(p.pos[0]-plane)*dir<0)continue;
     const t=(plane-prev[0])/(p.pos[0]-prev[0]),z=prev[2]+(p.pos[2]-prev[2])*t,y=prev[1]+(p.pos[1]-prev[1])*t;
     const dz=z-g.pos[2],lateral=Math.abs(dz),rank=(g.level||1)-1;
@@ -2373,6 +2819,7 @@ return {lengthXZ,limitVector,sweepCapsule,sweepMovingCapsule,movePuckOnRink};
 const {add,sub,mul,norm,clamp,angleDelta} = requireModule("geometry.js");
 const {RINK} = requireModule("rink.js");
 const {resetKeeper} = requireModule("goalies.js");
+const {clearHitState,repairArena,chaos,speedFactor,benchTarget} = requireModule("hits.js");
 const flat=v=>[v[0],0,v[2]];
 const dist=(a,b)=>Math.hypot(a[0]-b[0],a[2]-b[2]);
 const positions=[
@@ -2389,14 +2836,17 @@ function resetFaceoff(sim){
     s.stamina=1;s.exhausted=false;s.sprint=false;
     s.checkCooldown=s.recovery=s.steer=s.turnRate=s.strideWeight=s.aiHold=s.edge=s.deke=s.dekeReturn=0;
     s.side=s.stickSide=1;s.quickRelease=null;s.drive=0;s.skid=false;
+    clearHitState(s);
   }
   const m=sim.match;
+  // Stoppages give time to replace glass, re-peg the nets and hand out new sticks.
+  m.stop=null;repairArena(sim);chaos(sim).props.length=0;
   m.draw={window:.36+sim.random()*.075,reaction:null,live:false};
   if(m.phase==='faceoff')m.timer=1.08+sim.random()*.46+m.draw.window;
   sim.viewYaw=sim.player.yaw;
   sim.pucks=[{pos:[0,1.07,0],vel:[0,0,0],owner:null,lock:.3,life:0,lastTouch:null}];
   sim.shootDown=false;sim.chargeTime=0;sim.shotCharge=0;
-  for(const g of sim.goalies){g.pos=[g.goalDir*(RINK.goal-.9),0,0];g.vel=[0,0,0];resetKeeper(g)}
+  for(const g of sim.goalies){g.pos=[g.goalDir*(RINK.goal-.9),0,0];g.vel=[0,0,0];g.ragdoll=null;g.downTimer=0;resetKeeper(g)}
 }
 function beginMatch(sim){
   sim.mode='match';
@@ -2408,6 +2858,12 @@ function beginMatch(sim){
 function advanceMatch(sim,dt,input={}){
   const m=sim.match;if(!m)return false;
   if(m.phase==='play'){
+    // A broken pane or a dislodged net blows the whistle once the body has landed.
+    if(m.stop&&(m.stop.delay-=dt)<=0){
+      m.phase='stoppage';m.timer=m.stop.reason==='glass'?3.8:3;
+      if(m.stop.penalty)(m.penalties||(m.penalties=[])).push({...m.stop.penalty,period:m.period,clock:Math.round(m.clock)});
+      return false;
+    }
     m.clock=Math.max(0,m.clock-dt);
     if(m.clock>0)return true;
     if(m.period<3){m.phase='intermission';m.timer=5}
@@ -2447,6 +2903,8 @@ function advanceMatch(sim,dt,input={}){
   if(m.timer>0)return false;
   if(m.phase==='goal'){
     if(m.period===4){m.phase='final';m.winner=m.lastScorer;return false}
+    m.phase='faceoff';m.timer=2;resetFaceoff(sim);
+  }else if(m.phase==='stoppage'){
     m.phase='faceoff';m.timer=2;resetFaceoff(sim);
   }else if(m.phase==='intermission'){
     if(m.period<4&&m.clock===0)m.period++;
@@ -2518,7 +2976,10 @@ function updateMatchBots(sim,dt){
     if(bot.ragdoll||bot.stun>0)continue;
     const dir=bot.team===0?1:-1,has=p.owner===bot.id;
     let target,face=null,speed=8.2;
-    if(has){
+    if(bot.stickBroken){
+      // No stick: skate to the bench for a new one.
+      target=benchTarget(bot);speed=9.4;
+    }else if(has){
       target=[dir*(RINK.goal-3),0,clamp(bot.pos[2]*.55,-2.5,2.5)];
       face=target;speed=9.4;
       bot.aiHold=(bot.aiHold||0)+dt;
@@ -2567,6 +3028,7 @@ function steerAround(all,bot,target){
   return add(bot.pos,add(mul(f,Math.min(len,best+1.5)),mul(side,way*2.4)));
 }
 function driveBot(sim,b,target,face,dt,speed){
+  speed*=speedFactor(b);
   target=steerAround(sim.skaters,b,target);
   const d=flat(sub(target,b.pos)),length=Math.hypot(d[0],d[2]);
   const desired=mul(norm(d),Math.min(speed,length*3));
@@ -2590,6 +3052,7 @@ const {resolveContacts} = requireModule("ragdoll.js");
 const {updateGoalies} = requireModule("goalies.js");
 const {captureState,restoreState} = requireModule("prediction.js");
 const {beginMatch,advanceMatch,updateMatchBots} = requireModule("match.js");
+const {initChaos,onKnockdown,onRecover,updateHits,repairArena,clearHitState} = requireModule("hits.js");
 const DT=1/120;
 function makeSkater(id,team,position,yaw,kind='skater'){
   return {id,team,kind,pos:[...position],vel:[0,0,0],yaw,stamina:1,sprint:false,exhausted:false,side:1,
@@ -2611,7 +3074,8 @@ class Simulation{
     this.goalie.goalDir=1;
     const home=makeSkater('HOME GOALIE',0,[-RINK.goal+.9,0,0],Math.PI/2,'goalie');
     home.goalDir=-1;this.goalies=[this.goalie,home];
-    this.time=0;this.lastEvent='';this.eventTime=0;this.impacts=[];this.fanEvents=[];this.rng=0x6d2b79f5;
+    this.time=0;this.lastEvent='';this.eventTime=0;this.impacts=[];this.fanEvents=[];this.shatters=[];this.rng=0x6d2b79f5;
+    initChaos(this);
     activateStation(this,'free');
     this.eventTime=0;
   }
@@ -2633,6 +3097,8 @@ class Simulation{
   startMode(mode){
     if(!['free','targets','goalie','passing','defense'].includes(mode))return false;
     this.bots=this.bots.filter(b=>b.id!=='VALE');this.match=null;
+    repairArena(this);this.chaos.props.length=0;
+    for(const s of [...this.skaters,...this.goalies]){clearHitState(s);s.injury=null;s.ragdoll=null}
     const result=activateStation(this,mode);
     if(result){this.viewYaw=this.player.yaw;this.impacts.length=0}
     return result;
@@ -2642,6 +3108,9 @@ class Simulation{
     this.bots.push(makeSkater('VALE',1,[0,0,0],-Math.PI/2));
     beginMatch(this);this.viewYaw=this.player.yaw;
   }
+  // Phase 1 hooks, called from the contact solver.
+  onHit(victim,hitter,power,dir){onKnockdown(this,victim,hitter,power,dir)}
+  onRecover(s,rag){onRecover(this,s,rag)}
   shoot(s,p,d,power,height){return shoot(this,s,p,d,power,height)}
   pass(s,side,move){return passPuck(this,s,side,move)}
   tryPoke(s){return tryPoke(this,s)}
@@ -2664,7 +3133,7 @@ class Simulation{
     const s=this.player;
     const enabled=!s.ragdoll&&!(s.stun>0);
     if(enabled&&!(this.spectating&&this.mode==='match'))updateSkating(this,dt,input);
-    else if(!enabled&&!s.ragdoll){
+    else if(!enabled&&!s.ragdoll&&!s.outside){
       s.pos=add(s.pos,mul(s.vel,dt));s.vel=mul(s.vel,Math.exp(-3*dt));this.bound(s);
     }
     if(s.dekeReturn&&s.deke<=.20){s.side=s.dekeReturn;s.dekeReturn=0}
@@ -2698,7 +3167,7 @@ class Simulation{
     if(enabled&&input.pass)passPuck(this,s,input.side||0,input.move||[0,0,0]);
     this.shotCharge=Math.min(1,this.chargeTime/.95);
     if(this.mode==='match')updateMatchBots(this,dt);else updateBots(this,dt);
-    updateGoalies(this,dt);resolveContacts(this,dt);
+    updateGoalies(this,dt);resolveContacts(this,dt);updateHits(this,dt);
     for(const t of this.skaters)t.stickSide+=(t.side-(t.stickSide??t.side))*(1-Math.exp(-dt*22));
     updatePucks(this,dt);
   }
@@ -2711,6 +3180,7 @@ return {DT,makeSkater,Simulation};
 const {add,sub,mul,dot,norm,forward,right,clamp,angleDelta,mix} = requireModule("geometry.js");
 const {RINK,constrainPoint,constrainGoal} = requireModule("rink.js");
 const {lengthXZ,limitVector} = requireModule("physics.js");
+const {speedFactor,injuryLoad} = requireModule("hits.js");
 // Resolve drive and blade-edge traction separately in the skater's frame.
 function updateSkating(sim,dt,input={}){
   if(!(dt>0)||!Number.isFinite(dt))return;
@@ -2726,12 +3196,12 @@ function updateSkating(sim,dt,input={}){
   const backwards=!!input.back||longitudinal<-.28;
   if(s.stamina<=0){s.stamina=0;s.exhausted=true}
   if(s.exhausted&&s.stamina>=.5)s.exhausted=false;
-  s.sprint=!backwards&&!s.exhausted&&longitudinal>.66&&sp>7.5;
+  s.sprint=!backwards&&!s.exhausted&&injuryLoad(s)<.5&&longitudinal>.66&&sp>7.5;
   if(mag<.035){
     s.vel=mul(s.vel,Math.exp(-.22*dt));s.drive=0;s.skid=false;
   }else{
     s.drive=clamp((s.drive||0)+dt*4,0,1);
-    const maxSpeed=backwards?6.8:s.sprint?12.6:8.3;
+    const maxSpeed=(backwards?6.8:s.sprint?12.6:8.3)*speedFactor(s);
     const steer=add(mul(vf,longitudinal),mul(vr,lateral));
     const desired=mul(norm(steer),maxSpeed*(Math.abs(longitudinal)>.1?mag:Math.min(mag,Math.abs(lateral))));
     const delta=sub(desired,s.vel),reverse=sp>1.2&&dot(norm(move),norm(s.vel))<-.55;
@@ -2767,6 +3237,7 @@ return {updateSkating};
 const {add,sub,mul,dot,norm,forward,right,clamp,angleDelta} = requireModule("geometry.js");
 const {RINK,LIMIT_X,LIMIT_Z} = requireModule("rink.js");
 const {resetKeeper} = requireModule("goalies.js");
+const {speedFactor,benchTarget} = requireModule("hits.js");
 const length = v => Math.hypot(v[0], v[2]);
 const flat = v => [v[0], 0, v[2]];
 const puck = pos => ({
@@ -2858,7 +3329,7 @@ function activateStation(sim, mode) {
 function moveBot(sim, bot, target, dt, facePoint = null, pressure=false) {
   const d = flat(sub(target, bot.pos));
   const distance = length(d);
-  const speed = Math.min(pressure?12.2:7.8, distance * (pressure?4:2.3));
+  const speed = Math.min(pressure?12.2:7.8, distance * (pressure?4:2.3))*speedFactor(bot);
   const desired = mul(norm(d), speed);
   const dv = sub(desired, bot.vel);
   const change = length(dv);
@@ -2898,6 +3369,7 @@ function updateBots(sim, dt) {
   for (let i = 0; i < sim.bots.length; i++) {
     const bot = sim.bots[i];
     if(bot.ragdoll||bot.stun>0)continue;
+    if(bot.stickBroken){moveBot(sim,bot,benchTarget(bot),dt);continue}
     const own = sim.owned(bot.id);
     const teammate = bot.team === player.team;
     bot.think = Math.max(0, (bot.think || 0) - dt);
@@ -2976,7 +3448,7 @@ return {activateStation,updateBots};
 const {clamp} = requireModule("geometry.js");
 const FIELDS=['time','spectating','mode','match','player','bots','goalies','pucks','rng','viewYaw','score','shots',
   'targetHits','targetFlash','savesFaced','stationTimer','shootDown','chargeTime','shotCharge',
-  'lastEvent','eventTime'];
+  'lastEvent','eventTime','chaos','feed','feedCount'];
 const copy=v=>typeof structuredClone==='function'?structuredClone(v):JSON.parse(JSON.stringify(v));
 // Plain data only. Rendering, audio, input devices and fan inventory stay outside the simulation.
 function captureState(sim){
@@ -3107,6 +3579,7 @@ class Renderer{
     gl.bufferData(gl.ARRAY_BUFFER,batch.data,usage);mesh.count=batch.data.length/9;
   }
   staticMesh(batch){const m=this.mesh();this.upload(m,batch,this.gl.STATIC_DRAW);return m}
+  updateMesh(m,batch){this.upload(m,batch,this.gl.STATIC_DRAW)}
   draw(mesh){
     const gl=this.gl;gl.bindVertexArray(mesh.vao);gl.drawArrays(gl.TRIANGLES,0,mesh.count);
   }
@@ -3116,11 +3589,12 @@ class Renderer{
     if(this.canvas.width!==w||this.canvas.height!==h){this.canvas.width=w;this.canvas.height=h}
     this.gl.viewport(0,0,w,h);return w/h;
   }
-  frame(vp,eye,solid,glass,dynamic,cones=null,fan=null){
+  frame(vp,eye,solid,glass,dynamic,cones=null,fan=null,extras=[]){
     const gl=this.gl;gl.useProgram(this.program);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
     gl.uniformMatrix4fv(this.vp,false,vp);gl.uniform3fv(this.eye,eye);gl.uniform1f(this.alpha,1);
     gl.uniform3fv(this.fan,fan||[0,0,0]);
     this.draw(solid);if(cones)this.draw(cones);
+    for(const m of extras)this.draw(m);
     gl.uniform3fv(this.fan,[0,0,0]);
     this.upload(this.dynamic,dynamic,gl.DYNAMIC_DRAW);this.draw(this.dynamic);
     gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
@@ -3218,6 +3692,23 @@ class RinkAudio{
     osc.connect(g).connect(c.destination);osc.start(t);osc.stop(t+.35);
     osc.onended=()=>{osc.disconnect();g.disconnect()};
   }
+  tone(freq,end,duration,volume,type='sine',delay=0){
+    if(!this.enabled||!this.ctx||this.ctx.state!=='running')return;
+    const c=this.ctx,t=c.currentTime+delay,osc=c.createOscillator(),g=c.createGain();
+    osc.type=type;osc.frequency.setValueAtTime(freq,t);osc.frequency.exponentialRampToValueAtTime(end,t+duration);
+    g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(volume,t+.01);
+    g.gain.exponentialRampToValueAtTime(.0001,t+duration);
+    osc.connect(g).connect(c.destination);osc.start(t);osc.stop(t+duration+.02);
+    osc.onended=()=>{osc.disconnect();g.disconnect()};
+  }
+  // Phase 1: breaking glass, the referee's whistle, a crowd roar and a snapping stick.
+  shatter(){
+    this.slam(1.2);this.scrape(.5,.2,5200);this.scrape(.8,.12,7800);
+    for(let i=0;i<7;i++)this.tone(2600+i*730,1800+i*400,.07+i*.02,.05,'triangle',.04+i*.045);
+  }
+  whistle(){this.tone(2950,2900,.55,.07,'square');this.tone(3150,3100,.55,.035,'square')}
+  roar(power=1){this.scrape(1.6,.09*power,650);this.scrape(1.3,.05*power,1300)}
+  snap(){this.scrape(.06,.18,3200);this.tone(900,240,.07,.09,'sawtooth')}
   update(sim,dt){
     if(!this.enabled||!this.ctx)return;
     const v=Math.hypot(sim.player.vel[0],sim.player.vel[2]);
@@ -3241,7 +3732,7 @@ return {RinkAudio};
 const {add,sub,mul,forward,right,clamp} = requireModule("geometry.js");
 // Short-lived ice chips make edges, stops and collisions legible at speed.
 class IceEffects{
-  constructor(){this.bursts=[];this.chips=[];this.budget=new Map();this.seed=4271}
+  constructor(){this.bursts=[];this.chips=[];this.shards=[];this.budget=new Map();this.seed=4271}
   random(){this.seed=(this.seed*1664525+1013904223)>>>0;return this.seed/4294967296}
   spray(pos,vel,count,spread){
     for(let i=0;i<count&&this.chips.length<320;i++){
@@ -3257,6 +3748,20 @@ class IceEffects{
       this.bursts.push({...hit,age:0,scale:clamp(hit.power/12,.75,1.42),phase:this.random()*6.28});
       this.spray(add(hit.pos,[0,.08,0]),add(mul(hit.dir,1.4),[0,1.1,0]),Math.min(65,Math.round(hit.power*5)),5);
     }
+    // Broken glass: tumbling shards burst out from the panel and settle on ice and seats.
+    for(const s of (sim.shatters||[]).splice(0)){
+      for(let i=0;i<70&&this.shards.length<220;i++){
+        const r=()=>this.random(),out=s.pos[2]>0?1:-1;
+        this.shards.push({pos:[s.pos[0]+(r()-.5)*2.3,1.3+r()*1.7,s.pos[2]+(r()-.5)*.2],
+          vel:[s.dir[0]*2+(r()-.5)*5,r()*4.5,out*(1.5+r()*6)-(r()<.3?out*7:0)],
+          spin:(r()-.5)*20,angle:r()*6.28,size:.06+r()*.16,life:2.5+r()*2.5});
+      }
+    }
+    for(const q of this.shards){
+      q.life-=dt;q.vel[1]-=9.8*dt;q.pos=add(q.pos,mul(q.vel,dt));q.angle+=q.spin*dt;
+      if(q.pos[1]<.04){q.pos[1]=.04;q.vel=[q.vel[0]*.5,0,q.vel[2]*.5];q.spin*=.4}
+    }
+    this.shards=this.shards.filter(q=>q.life>0);
     for(const s of sim.skaters){
       const speed=Math.hypot(s.vel[0],s.vel[2]);
       if(s.ragdoll||speed<3)continue;
@@ -3294,6 +3799,10 @@ class IceEffects{
         if(tip[1]<.03)continue;
         b.tube(tail,tip,radius,.003,['#ff6020','#fff990','#26c7ff','#fffef9'][i%4],4);
       }
+    }
+    for(const q of this.shards){
+      const [x,y,z]=q.pos,d=q.size,c=Math.cos(q.angle)*d,s=Math.sin(q.angle)*d;
+      b.tri([x-c,y,z-s],[x+c,y+s*.6,z+s],[x+s*.4,y+d,z-c*.4],'#c9eefa');
     }
     for(const c of this.chips){
       const [x,y,z]=c.pos,d=c.size;

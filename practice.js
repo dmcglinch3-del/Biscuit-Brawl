@@ -2,6 +2,7 @@ import {add,sub,mul,dot,norm,forward,right,clamp,angleDelta} from './geometry.js
 import {RINK,LIMIT_X,LIMIT_Z} from './rink.js';
 
 import {resetKeeper} from './goalies.js';
+import {speedFactor,benchTarget} from './hits.js';
 const length = v => Math.hypot(v[0], v[2]);
 const flat = v => [v[0], 0, v[2]];
 const puck = pos => ({
@@ -93,7 +94,7 @@ export function activateStation(sim, mode) {
 function moveBot(sim, bot, target, dt, facePoint = null, pressure=false) {
   const d = flat(sub(target, bot.pos));
   const distance = length(d);
-  const speed = Math.min(pressure?12.2:7.8, distance * (pressure?4:2.3));
+  const speed = Math.min(pressure?12.2:7.8, distance * (pressure?4:2.3))*speedFactor(bot);
   const desired = mul(norm(d), speed);
   const dv = sub(desired, bot.vel);
   const change = length(dv);
@@ -133,6 +134,7 @@ export function updateBots(sim, dt) {
   for (let i = 0; i < sim.bots.length; i++) {
     const bot = sim.bots[i];
     if(bot.ragdoll||bot.stun>0)continue;
+    if(bot.stickBroken){moveBot(sim,bot,benchTarget(bot),dt);continue}
     const own = sim.owned(bot.id);
     const teammate = bot.team === player.team;
     bot.think = Math.max(0, (bot.think || 0) - dt);

@@ -84,6 +84,7 @@ export class Renderer{
     gl.bufferData(gl.ARRAY_BUFFER,batch.data,usage);mesh.count=batch.data.length/9;
   }
   staticMesh(batch){const m=this.mesh();this.upload(m,batch,this.gl.STATIC_DRAW);return m}
+  updateMesh(m,batch){this.upload(m,batch,this.gl.STATIC_DRAW)}
   draw(mesh){
     const gl=this.gl;gl.bindVertexArray(mesh.vao);gl.drawArrays(gl.TRIANGLES,0,mesh.count);
   }
@@ -93,11 +94,12 @@ export class Renderer{
     if(this.canvas.width!==w||this.canvas.height!==h){this.canvas.width=w;this.canvas.height=h}
     this.gl.viewport(0,0,w,h);return w/h;
   }
-  frame(vp,eye,solid,glass,dynamic,cones=null,fan=null){
+  frame(vp,eye,solid,glass,dynamic,cones=null,fan=null,extras=[]){
     const gl=this.gl;gl.useProgram(this.program);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
     gl.uniformMatrix4fv(this.vp,false,vp);gl.uniform3fv(this.eye,eye);gl.uniform1f(this.alpha,1);
     gl.uniform3fv(this.fan,fan||[0,0,0]);
     this.draw(solid);if(cones)this.draw(cones);
+    for(const m of extras)this.draw(m);
     gl.uniform3fv(this.fan,[0,0,0]);
     this.upload(this.dynamic,dynamic,gl.DYNAMIC_DRAW);this.draw(this.dynamic);
     gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
