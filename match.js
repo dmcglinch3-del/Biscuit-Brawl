@@ -8,6 +8,7 @@ const positions=[
   [-1.29,0,0],[-5,0,4],[-9,0,-4],
   [1.29,0,0],[5,0,-4],[9,0,4]
 ];
+export const FACEOFF_GRACE=1.2;
 function resetFaceoff(sim){
   const all=[...sim.skaters].sort((a,b)=>a.team-b.team);
   for(let i=0;i<all.length;i++){
@@ -63,6 +64,10 @@ export function advanceMatch(sim,dt,input={}){
     Object.assign(puck,{pos:sim.blade(winner),owner:winner.id,lastTouch:winner.id,lock:0});
     loser.possessCooldown=.4;loser.vel=[Math.sign(loser.pos[0])*1.8,0,0];
     winner.action=.18;
+    // The centers start almost touching. Without a short grace the other
+    // center skates straight through you the moment the puck drops.
+    for(const s of sim.skaters)s.recovery=Math.max(s.recovery||0,FACEOFF_GRACE);
+    loser.checkCooldown=Math.max(loser.checkCooldown||0,FACEOFF_GRACE);
     m.phase='play';
     sim.emit(won?'Draw won  /  '+Math.round(d.reaction*1000)+' ms':d.reaction===null?'Draw lost  /  Too late':'Draw lost  /  Too early');
     return true;
@@ -172,7 +177,26 @@ export function updateMatchBots(sim,dt){
     driveBot(sim,bot,target,face,dt,speed);
   }
 }
+// Bots skate around anyone standing in their lane instead of running them
+// over and shoving them down the ice. Whoever they are skating to is not in
+// the way.
+export function steerAround(all,bot,target){
+  const to=flat(sub(target,bot.pos)),len=Math.hypot(to[0],to[2]);
+  if(len<.5)return target;
+  const f=mul(to,1/len),side=[-f[2],0,f[0]];
+  let block=null,best=3.6;
+  for(const s of all){
+    if(s===bot||s.ragdoll||Math.hypot(s.pos[0]-target[0],s.pos[2]-target[2])<1.6)continue;
+    const d=flat(sub(s.pos,bot.pos)),ahead=d[0]*f[0]+d[2]*f[2],off=d[0]*side[0]+d[2]*side[2];
+    if(ahead>0&&ahead<best&&Math.abs(off)<1.6){best=ahead;block={off}}
+  }
+  if(!block)return target;
+  // Go past the opponent on the open side, a little more than a body width away.
+  const way=(block.off>0?-1:1)*(Math.abs(bot.pos[2]+2.4*side[2]*(block.off>0?-1:1))>9?-1:1);
+  return add(bot.pos,add(mul(f,Math.min(len,best+1.5)),mul(side,way*2.4)));
+}
 function driveBot(sim,b,target,face,dt,speed){
+  target=steerAround(sim.skaters,b,target);
   const d=flat(sub(target,b.pos)),length=Math.hypot(d[0],d[2]);
   const desired=mul(norm(d),Math.min(speed,length*3));
   const dv=sub(desired,b.vel),n=Math.hypot(dv[0],dv[2]);
