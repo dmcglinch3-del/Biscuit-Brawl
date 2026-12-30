@@ -527,6 +527,7 @@ const {makeFan,moveFan,nearestStall,fanCamera,drawFans,stalls,floorAt} = require
 const {buildScene} = requireModule("backyard.js");
 const {ARENA_ORDER,ARENA_KEY,arenaById,chooseArena} = requireModule("arenas.js");
 const {createTouchControls} = requireModule("touch.js");
+const {jumbotronScreens,screenInView,insetSpot} = requireModule("screens.js");
 const {ReplayRecorder,Jumbotron,planReplay,sampleClip,replayTime,playbackRate,replayCamera,highlightFor} = requireModule("replay.js");
 const {CELEBRATIONS,signatureFor,nextCelebration,celebrationName,celebrationPose,celebrationCamera} = requireModule("celebrations.js");
 const {fightPrompt} = requireModule("fights.js");
@@ -766,13 +767,12 @@ function setOvertime(on){
 $('overtime-btn').onclick=()=>setOvertime(!chaosOT);
 setOvertime(chaosOT);
 const jumbo=()=>jumboTarget===undefined?(jumboTarget=renderer.target(560,204)):jumboTarget;
-// The center scoreboard's two faces. Each corner list runs bottom-left, bottom-right,
-// top-right, top-left as seen by someone looking at that face.
-const JUMBO_QUADS=[1,-1].map(side=>{
-  // Looking at the +z face from the +z side, screen right is +x; the other face is mirrored.
-  const z=side*1.615,l=-side*1.7,r=side*1.7;
-  return [[l,8.18,z],[r,8.18,z],[r,9.42,z],[l,9.42,z]];
-});
+// Harbor Park's screens: the center-hung box's four faces and one over each end (screens.js).
+const JUMBO_QUADS=jumbotronScreens();
+// HUD cards across the top that the replay inset must not slide under.
+const topCards=()=>[$('scoreboard'),document.querySelector('.map-card'),$('fight-hud')]
+  .filter(el=>el&&!el.classList.contains('hidden')).map(el=>{const r=el.getBoundingClientRect();return {x0:r.left,x1:r.right,y0:r.top,y1:r.bottom}})
+  .filter(r=>r.x1>r.x0&&r.y1>r.y0);
 const frameNets=frame=>netMeshes.filter((_,i)=>!frame.nets.find(n=>n.dir===(i?1:-1))?.off);
 function drawFrameActors(b,frame){
   const t=frame.t;
@@ -1341,11 +1341,19 @@ function render(dt){
       screens=sim.arena.jumbotron?JUMBO_QUADS.map(quad=>({tex:screen.tex,quad})):[];
       // The inset waits out the goal celebration (the goal replay follows it) and sits below a banner.
       if(insetAllowed({drawing,fanView,tv:fan.tv,phase:match?.phase,fight:fanView||paused?null:fightPrompt(sim)})){
-        const iw=Math.min(w*.26,340),ih=iw/2.745,x0=(w-iw)/2,y0=insetTop(96);
-        overlay={tex:screen.tex,rect:[x0/w*2-1,1-(y0+ih)/h*2,(x0+iw)/w*2-1,1-y0/h*2]};
-        const fr=$('jumbo-frame');fr.classList.remove('hidden');
-        Object.assign(fr.style,{left:(x0-5)+'px',top:(y0-21)+'px',width:(iw+10)+'px',height:(ih+26)+'px'});
-        $('jumbo-label').textContent=(sim.arena.jumbotron?'JUMBOTRON':'REPLAY')+'  /  '+show.label+(playbackRate(show,show.elapsed)<.5?'  /  SLOW MO':'');
+        const iw=Math.min(w*.26,340),ih=iw/2.745,y0=insetTop(96);
+        // Step aside from an arena screen that's in view, so the replay shows on both (its frame
+        // and label sit 21 px above it).
+        const header=document.querySelector('.topbar')?.getBoundingClientRect().bottom||0;
+        const inView=sim.arena.jumbotron&&screenInView(JUMBO_QUADS,vp,eye,w,h,header);
+        const spot=insetSpot({x0:(w-iw)/2,x1:(w+iw)/2,y0:y0-21,y1:y0+ih},inView,w,inView?topCards():[]);
+        if(spot){
+          const x0=spot.x0;
+          overlay={tex:screen.tex,rect:[x0/w*2-1,1-(y0+ih)/h*2,(x0+iw)/w*2-1,1-y0/h*2]};
+          const fr=$('jumbo-frame');fr.classList.remove('hidden');
+          Object.assign(fr.style,{left:(x0-5)+'px',top:(y0-21)+'px',width:(iw+10)+'px',height:(ih+26)+'px'});
+          $('jumbo-label').textContent=(sim.arena.jumbotron?'JUMBOTRON':'REPLAY')+'  /  '+show.label+(playbackRate(show,show.elapsed)<.5?'  /  SLOW MO':'');
+        }
       }
     }
   }
@@ -1708,6 +1716,7 @@ const {Batch,add,mul,cross} = requireModule("geometry.js");
 const {RINK,STRAIGHT,BENCHES,BENCH_SIDE,benchAt} = requireModule("rink.js");
 const {PANELS,PANEL_WIDTH} = requireModule("hits.js");
 const {BOXES,BOX_SIDE} = requireModule("penalties.js");
+const {CENTER_HUNG,END_SCREEN,END_WING,SCREEN_ASPECT} = requireModule("screens.js");
 const rnd=i=>{const x=Math.sin(i*78.233+19.19)*43758.5453;return x-Math.floor(x)};
 function perimeter(hx,hz,r){
   const out=[];
@@ -2033,7 +2042,14 @@ function buildArena(){
     }
     b.box([side*46.6,5.45,0],[.14,2.55,19],navy);
     b.box([side*46.48,4.18,0],[.09,.11,19],blue);
-    sign(b,'BISCUIT BRAWL',[side*46.42,5.65,0],[0,0,side],[0,1,0],fitScale('BISCUIT BRAWL',16.5,.36),'#c0eaf4');
+    // The end screen sits in the middle of the banner, facing the ice (screens.js), with the
+    // name split either side of it. Between replays it shows LIVE.
+    const sx=side*(END_SCREEN.x+.07),sw=END_SCREEN.width,sh=sw/SCREEN_ASPECT;
+    b.box([sx,END_SCREEN.y,0],[.03,sh+.12,sw+.12],'#0a2235');
+    sign(b,'LIVE',[side*(END_SCREEN.x+.04),END_SCREEN.y,0],[0,0,side],[0,1,0],.2,'#9ce8f7');
+    for(const [txt,at] of [['BISCUIT',-1],['BRAWL',1]]){
+      sign(b,txt,[side*46.42,5.5,side*at*END_WING.center],[0,0,side],[0,1,0],fitScale(txt,END_WING.room,.36),'#c0eaf4');
+    }
   }
   // Original skyline beyond the open-air rink, visible from either end.
   for(const side of [-1,1]){
@@ -2049,10 +2065,13 @@ function buildArena(){
       b.box([side*61,h/2-2,z],[5,h,5.5],i%2?'#555c78':'#786079');
     }
   }
-  b.box([0,8.8,0],[3.8,1.6,3.1],navy);b.box([0,9.66,0],[4.05,.14,3.35],blue);
-  for(const side of [-1,1]){
-    b.box([0,8.8,side*1.57],[3.4,1.24,.035],'#0a2235');
-    sign(b,'LIVE',[0,8.9,side*1.60],[side,0,0],[0,1,0],.12,'#9ce8f7');
+  // The center-hung scoreboard: a screen on all four faces (screens.js has where they hang).
+  const c=CENTER_HUNG,box=c.half*2,sh=c.screenWidth/SCREEN_ASPECT;
+  b.box([0,c.y,0],[box,c.height,box],navy);b.box([0,c.y+c.height/2+.07,0],[box+.25,.14,box+.25],blue);
+  for(const [nx,nz] of [[0,1],[0,-1],[1,0],[-1,0]]){
+    const along=[nz,0,-nx],thin=nx?[.035,sh+.1,c.screenWidth+.1]:[c.screenWidth+.1,sh+.1,.035];
+    b.box([nx*(c.half+.015),c.y,nz*(c.half+.015)],thin,'#0a2235');
+    sign(b,'LIVE',[nx*(c.half+.03),c.y,nz*(c.half+.03)],along,[0,1,0],.14,'#9ce8f7');
   }
   return {solid:b,glass:buildGlass(),nets:[buildNet(-1),buildNet(1)],cones:buildCones()};
 }
@@ -2677,6 +2696,80 @@ const takesDraw=sim=>faceoffCenter(sim,0)===sim.player;
 const boxTime=s=>s?.boxed?Math.ceil(s.boxed.time):0;
 
 return {boxDoor,boxSeat,callPenalty,sendToBox,clearPenalties,updatePenalties,faceoffCenter,strength,BOX_SIDE,BOXES,PENALTY,boxFor,boxed,seated,inPlay,takesDraw,boxTime};
+},
+"screens.js":function(requireModule){
+const {add,mul,cross,dot,sub} = requireModule("geometry.js");
+// Where Harbor Park's Jumbotron screens hang. The arena mesh, the replay quads and the inset all
+// read these, so the picture always lands on the box it belongs to.
+//
+// The skater camera looks down the length of the rink (along x) and tilts down at the ice, so a
+// screen that faces the side stands, or hangs high over center ice, is never in its view. The
+// center-hung box now has a screen on each of its four faces and hangs a little lower, and each
+// end of the arena has a big screen over the end stands, facing the ice.
+const SCREEN_ASPECT=560/204;
+// The bottom stays above the highest the skater camera ever goes (backward skating lifts it to
+// about 7.2 m), so the box can never come between the camera and anything on the ice.
+const CENTER_HUNG={y:8.5,half:2.3,height:2,screenWidth:4.2};
+// Set into the middle of the banner over each end's stands (the banner is 19 m wide, its face at
+// 46.53 m), kept to the banner's height so it hides no more of the rink from the concourse.
+const END_SCREEN={x:46.4,y:5.45,width:6.6};
+const wing=(19-END_SCREEN.width-.12)/2;
+// The banner either side of the screen, for the arena name.
+const END_WING={center:(END_SCREEN.width+.12+wing)/2,room:wing-.7,width:wing};
+// A screen centered at `center`, facing along the level unit vector `normal`. Corners run
+// bottom-left, bottom-right, top-right, top-left as seen by someone looking at it.
+function screenQuad(center,normal,width){
+  const right=cross([-normal[0],0,-normal[2]],[0,1,0]),w=width/2,h=width/SCREEN_ASPECT/2;
+  const at=(a,b)=>add(center,add(mul(right,a),[0,b,0]));
+  return [at(-w,-h),at(w,-h),at(w,h),at(-w,h)];
+}
+function jumbotronScreens(){
+  const c=CENTER_HUNG,out=c.half+.05,list=[];
+  for(const n of [[0,0,1],[0,0,-1],[1,0,0],[-1,0,0]])list.push(screenQuad([n[0]*out,c.y,n[2]*out],n,c.screenWidth));
+  for(const side of [1,-1])list.push(screenQuad([side*END_SCREEN.x,END_SCREEN.y,0],[-side,0,0],END_SCREEN.width));
+  return list;
+}
+const quadNormal=q=>{const n=cross(sub(q[1],q[0]),sub(q[3],q[0])),l=Math.hypot(...n);return mul(n,1/l)};
+const facing=(q,eye)=>{
+  const c=q.reduce((a,p)=>add(a,mul(p,.25)),[0,0,0]);
+  return dot(quadNormal(q),sub(eye,c))>0;
+};
+function toScreen(p,m,w,h){
+  const v=[0,0,0,0];for(let i=0;i<4;i++)v[i]=m[i]*p[0]+m[4+i]*p[1]+m[8+i]*p[2]+m[12+i];
+  return v[3]>.05?[(v[0]/v[3]*.5+.5)*w,(-v[1]/v[3]*.5+.5)*h]:null;
+}
+// The biggest screen that faces the camera and sits wholly in view below `top` (the bar across
+// the top of the page), as a pixel rectangle; null when none does.
+function screenInView(quads,vp,eye,w,h,top=0){
+  let best=null;
+  for(const q of quads){
+    if(!facing(q,eye))continue;
+    const ps=q.map(p=>toScreen(p,vp,w,h));
+    if(ps.some(p=>!p))continue;
+    const xs=ps.map(p=>p[0]),ys=ps.map(p=>p[1]);
+    const r={x0:Math.min(...xs),x1:Math.max(...xs),y0:Math.min(...ys),y1:Math.max(...ys)};
+    if(r.x0<0||r.x1>w||r.y0<top||r.y1>h)continue;
+    if(!best||r.x1-r.x0>best.x1-best.x0)best=r;
+  }
+  return best;
+}
+// The replay inset sits at the top middle, which is where an arena screen shows when you skate
+// toward it, so it would hide the very screen it copies. Slide it to whichever side of the screen
+// has room clear of the HUD cards in `blocks` (pixel rectangles). Where neither side has room it
+// stays put, unless the arena screen is big enough to watch by itself; then it gives way (null).
+function insetSpot(inset,screen,w,blocks=[],pad=14){
+  if(!screen)return inset;
+  const hits=(a,b)=>a.x0<b.x1+pad&&a.x1>b.x0-pad&&a.y0<b.y1+pad&&a.y1>b.y0-pad;
+  const at=x0=>({x0,x1:x0+inset.x1-inset.x0,y0:inset.y0,y1:inset.y1});
+  if(!hits(inset,screen))return inset;
+  const options=[at(screen.x0-pad-(inset.x1-inset.x0)),at(screen.x1+pad)]
+    .filter(r=>r.x0>=8&&r.x1<=w-8&&!blocks.some(b=>hits(r,b)))
+    .sort((a,b)=>Math.abs(a.x0-inset.x0)-Math.abs(b.x0-inset.x0));
+  if(options.length)return options[0];
+  return screen.x1-screen.x0>=.6*(inset.x1-inset.x0)?null:inset;
+}
+
+return {screenQuad,jumbotronScreens,screenInView,insetSpot,SCREEN_ASPECT,CENTER_HUNG,END_SCREEN,END_WING,quadNormal,facing};
 },
 "actors.js":function(requireModule){
 const {add,sub,mul,norm,forward,right,clamp,cross,color} = requireModule("geometry.js");
