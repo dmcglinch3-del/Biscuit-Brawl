@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b1728">
+  <title>Rinkside | Hockey Club</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <canvas id="game" aria-label="Interactive 3D hockey rink" tabindex="0"></canvas>
+  <div id="world-labels" aria-hidden="true"></div>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 40 40" fill="none">
+          <path d="M20 3 34 8v11c0 8-5 14-14 18C11 33 6 27 6 19V8L20 3Z" stroke="currentColor" stroke-width="2"/>
+          <path d="m11 10 12 17 7-3 2 4-11 5L9 13z" fill="currentColor"/>
+          <path d="m24 12-4 7m10-6-4 7" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>
+        </svg>
+      </span>
+      <span>RINKSIDE<small>HOCKEY CLUB</small></span>
+    </div>
+    <div class="session"><i></i><span>LOCAL SESSION</span><span class="divider"></span><span>HOCKEY CLUB</span></div>
+    <nav aria-label="Game controls">
+      <button id="match-menu-btn" class="match-nav">Play match</button>
+      <button id="fan-view-btn">Fan view</button>
+      <button id="shop-btn" title="Fan phone (B)">Phone <i class="gold-puck"></i><b id="fan-balance">120</b></button>
+      <button id="look-btn" title="Lock mouse for continuous camera movement">Lock mouse</button>
+      <button id="sound-btn" aria-pressed="true" title="Toggle rink sounds">Sound on</button>
+      <button id="controls-btn" title="View and remap controls">
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="2.5" y="5.5" width="19" height="13" rx="3" stroke="currentColor" stroke-width="1.7"/><path d="M6 10h2m3 0h2m3 0h2M6 13h2m3 0h2m3 0h2m-8 3h5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+        Controls
+      </button>
+      <button id="pause-btn" title="Pause (Esc)">
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M9 6v12m6-12v12" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>
+        Pause
+      </button>
+    </nav>
+  </header>
+  <aside id="scoreboard" class="scoreboard hidden" aria-label="Match scoreboard">
+    <span class="score-home">HARBOR</span><strong id="score-line">0 – 0</strong><span class="score-away">EMBER</span>
+    <small id="match-clock">P1 · 3:00</small>
+  <small id="hits"></small></aside>
+  <div id="match-banner" class="match-banner hidden" role="status">
+    <small id="match-kicker">RINKSIDE LIVE</small><strong id="match-message"></strong>
+    <button id="rematch-btn" class="hidden">Play again</button>
+  </div>
+  <section class="intro" id="intro">
+    <div class="eyebrow"><span class="accent-line"></span> TRAINING FACILITY</div>
+    <h1 id="mode-title">Free skate</h1>
+    <p id="mode-sub">Find your stride. Explore the ice.</p>
+    <button id="exit-drill" class="hidden">Return to free skate</button>
+  </section>
+  <aside class="map-card" aria-label="Rink map">
+    <div class="map-heading"><span id="map-heading-text">RINK MAP</span><i></i></div>
+    <canvas id="rink-map" width="400" height="220" aria-hidden="true"></canvas>
+    <div id="map-caption" class="map-caption"><span class="map-dot"></span> YOU <span class="map-station">◆</span> STATIONS</div>
+  </aside>
+  <div id="prompt" class="prompt hidden"><kbd>E</kbd><span id="prompt-text">Activate station</span></div>
+  <div id="pass-target" class="pass-target-hud hidden"></div>
+  <aside id="physics-hud" class="physics-hud hidden" aria-label="Physics telemetry">
+    <strong>PHYSICS</strong><span id="physics-motion"></span><span id="physics-puck"></span>
+  </aside>
+  <section id="fan-banner" class="fan-banner hidden">
+    <div><strong id="fan-location">Harbor Park</strong><small id="fan-guide"></small></div>
+    <button id="tv-btn">T / Live TV</button><button id="cheer-btn">G / Cheer</button>
+    <button id="throw-btn">F / Throw</button><button id="rotate-btn">Q / Turn</button>
+  </section>
+  <div id="coin-pop" class="hidden"></div>
+  <div id="save-pop" class="hidden"><strong id="save-name"></strong><small id="save-info"></small></div>
+  <button id="poke-btn" class="poke-btn" title="Poke check (C)">C · Poke check</button>
+  <section class="telemetry" aria-label="Skating telemetry">
+    <div class="speed-block"><span class="micro">SKATING SPEED</span><div><strong id="speed">0</strong><span class="unit">MPH</span></div></div>
+    <div class="meter-block">
+      <div class="meter-head"><span class="micro">STAMINA</span><span id="stamina-value">100%</span></div>
+      <div class="track"><div id="stamina-fill"></div></div>
+      <div class="status"><i id="stride-dot"></i><span id="stride">READY</span></div>
+    </div>
+  </section>
+  <section class="quickkeys" aria-label="Quick controls">
+    <span><kbd>W A S D</kbd> Skate</span><span><kbd>LMB</kbd> Shoot</span><span><kbd>RMB</kbd> Pass</span><span><kbd>C</kbd> Poke</span><span><kbd>X</kbd> Check</span><span><kbd>E</kbd> Station</span><span><kbd>P</kbd> Physics</span>
+  </section>
+  <div id="impact-pop" aria-hidden="true"><strong id="impact-word"></strong></div>
+  <div id="reticle" aria-hidden="true"><b></b></div>
+  <div id="charge" class="charge hidden"><span>SLAPSHOT</span><div class="track"><div id="charge-fill"></div></div></div>
+  <div id="toast" role="status"></div>
+  <dialog id="fan-shop" class="fan-shop" aria-label="Rinkside phone">
+    <div class="panel-top"><div class="eyebrow">HARBOR PARK &nbsp; / &nbsp; FAN PHONE</div><button id="shop-close" aria-label="Close">×</button></div>
+    <div class="fan-wallet"><i class="gold-puck"></i><strong id="wallet-balance">120</strong> COINS <span id="earn-timer"></span></div>
+    <div id="phone-nav"><button id="live-tab">Live</button><button id="bag-tab">Bag</button><button id="coins-tab">Wallet</button><button id="stand-tab">Stand</button></div>
+    <h2 id="phone-title"></h2><p id="phone-desc"></p>
+    <div id="shop-items" class="shop-items"></div>
+    <p id="phone-note"></p>
+  </dialog>
+  <dialog id="panel">
+    <div class="panel-top">
+      <div class="eyebrow"><span class="accent-line"></span> RINKSIDE</div>
+      <button id="close-btn" aria-label="Close">×</button>
+    </div>
+    <h2 id="panel-title">Controls</h2>
+    <p id="panel-sub">Practice is paused.</p>
+    <div id="control-list"></div>
+    <div class="panel-actions"><button id="resume-btn" class="primary">Resume skating</button><button id="reset-btn">Reset position</button></div>
+    <p class="fine">Controller detected automatically. Press a button on your controller to connect.</p>
+  </dialog>
+  <dialog id="match-menu" class="match-menu" aria-label="Rinkside hockey">
+    <div class="homecard">
+      <div class="league">HARBOR PARK &nbsp; / &nbsp; SUNSET SERIES</div>
+      <div class="titlemark">RINKSIDE</div>
+      <div class="club">HOCKEY CLUB</div>
+      <div class="fixture"><span>HARBOR</span> <i>vs</i> <span>EMBER</span></div>
+      <p>3 on 3 &nbsp; • &nbsp; AI goalies &nbsp; • &nbsp; Three 3-minute periods</p>
+      <div class="choices">
+        <button id="continue-btn" class="hidden">Resume</button>
+        <button id="start-match-btn" class="primary">Start match &nbsp; ▶</button>
+        <button id="practice-btn">Practice</button>
+        <button id="spectate-btn">Spectate</button>
+      </div>
+    </div>
+    <div class="tips"><b>Space</b> Faceoff &nbsp; <b>WASD</b> Skate &nbsp; <b>Click</b> Shoot &nbsp; <b>Right-click</b> Pass &nbsp; <b>C</b> Poke &nbsp; <b>X</b> Check</div>
+  </dialog>
+  <div id="error" class="error hidden">WebGL is unavailable. Enable hardware acceleration in your browser and reload.</div>
+  <script type="module" src="./game.js"></script>
+</body>
+</html>

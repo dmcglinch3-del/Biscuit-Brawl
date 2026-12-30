@@ -1,0 +1,80 @@
+# Rinkside Hockey Club
+
+Local 3D hockey game with a 3-on-3 exhibition match, AI goalies, practice drills and a fan club.
+
+## Play
+
+Open the standalone HTML in a current browser with WebGL 2 support. Choose **Start match** for a game against AI or **Practice** for drills. No installation is needed.
+
+Matches have faceoffs, a running scoreboard, three 3-minute periods, sudden-death overtime and a shootout. Goals trigger a brief celebration and camera cut. Use **Play match** to restart or switch to practice.
+
+The original visual design uses a warm sunset, an open-air rink, colorful stands and team uniforms. Slugger Society screenshots informed the broad presentation direction.
+
+| Action | Control |
+| --- | --- |
+| Win the faceoff | Press Space, shoot or controller interact once when DRAW appears |
+| Skate | WASD |
+| Look | Mouse, or Lock mouse for continuous rotation |
+| Shoot | Click left mouse, or hold and release for a slapshot |
+| Pass | Right mouse |
+| Poke check | C or the Poke check button |
+| Body check | Tap X to bump or hold and release X for a charged hit |
+| Deke / switch stick side | Q / F |
+| Backward stance | Hold left Shift |
+| Activate station | E |
+| Fan view | V |
+| Fan phone | B |
+| Walk and rotate the view in fan mode | WASD and Q |
+| Order at a counter | E |
+| Throw a souvenir | F |
+| Toggle the puck camera | T |
+| Cheer in fan view | G |
+| Pause | Esc |
+| Physics telemetry | P |
+
+## Spectate
+
+Choose Spectate for an AI exhibition, or press V in a match to let a bot skate in your place. The game continues while you use the phone in fan mode. Press V again to take over. Use T for the broadcast, Q to rotate the walking camera and G to cheer. Follow the gold arrows through the gate to the plaza. The center stairs lead to the glass.
+
+From the starting spot, walk right to the purple Squid Shack. Press E in the gold circle. The red Snack Bar sells food and drinks. Buy at a stand, then open the phone bag with B or throw the selected item with F. A throw cuts to the puck camera. Squids and rats briefly stun a nearby skater or deflect a loose puck once. Confetti is cosmetic.
+
+You start with 120 coins. Earn 5 every 20 seconds of active game time, 8 per save and 20 per goal. The Live tab lets you pick the next scoring team for a 15-coin bonus with no entry fee. Wallet shows the last six transactions. Coins, inventory and your jersey choice are stored in the current browser when local storage is available.
+
+## Goalies
+
+Each goalie reacts to the shot height and angle, with kicks down low, glove sweeps and catches higher up. Every third save triggers a tornado spin. A goalie gets faster and reaches farther after three and six stops. Levels last for the current match or practice session. Try deking across the crease to open the far corner.
+
+The gold ring marks the selected passing target. A and D or the arrow keys can lead a pass or adjust a shot. Controls support keyboard, mouse and controller remapping.
+
+## Faceoffs and shooting
+
+Wait for the referee to release the puck. Press once on the green DRAW cue. Early presses and missed draws give the other center possession. A win displays your reaction time.
+
+With the net in view, the gold sight shows the intended shot placement. Aim with A/D or the left and right arrows and move the mouse vertically to pick the height. Click for a wrist shot, or hold to power up. A click just before receiving a pass also works. The goalie can still save the shot. While skating backward the camera automatically lifts to show the ice behind you. Speed is displayed in MPH.
+
+## Arcade controls
+
+Forward speed and coasting are unchanged. Steering eases into turns and the skater can keep sprinting on diagonals. Hold X while lining up a hit. Release near an opponent to drive through the check. Knockdowns count toward Your Hits in local matches. A short recovery window helps skaters get moving again. Harbor wears blue and Ember wears red throughout play.
+
+## Develop
+
+With Node.js 20 or later, run `npm start` and open http://127.0.0.1:5173. Run `npm run build` to regenerate the standalone HTML and `npm test` to run the tests.
+
+## Physics
+
+The simulation uses fixed 120 Hz steps. Skating resolves forward drive and lateral edge traction separately. Pucks use bounded stick assistance, swept blade and goal-frame tests, board rebounds with spin, and gravity in flight. Checking uses mass, approach direction and momentum. Goalies track shots and use separate pad, body, glove and blocker save regions.
+
+Snapshots and input replay are available through `prediction.js`. The build has no network transport or online matchmaking yet. Cross-browser bitwise determinism has not been established.
+
+The standalone build uses the custom solver. To compare a straight-board puck scenario with Rapier, install `@dimforge/rapier3d-compat` in a development copy and run `npm run bench:rapier`. The solvers use different contact models, so compare behavior as well as timing. Run `node rapier-benchmark.mjs --custom-only` for the custom baseline without installing anything.
+
+## Research
+
+- Slapshot: Rebound emphasizes physics-based 3v3 play and customization. https://store.steampowered.com/app/1173370/SLAPSHOT_Rebound/
+- EA NHL 26 describes goalie positioning and close-range saves. https://www.ea.com/games/nhl/nhl-26/features/nhl26-gameplay-with-iceq2
+- NHL documents Detroit's octopus tradition. https://www.nhl.com/news/this-date-in-nhl-history-april-15-280304050
+- On-ice biomechanics research informed the distinct push and recovery animation phases. https://pubmed.ncbi.nlm.nih.gov/32862791/
+
+## Scope
+
+This is a local game. Online matchmaking, synchronized spectators and server-authoritative currency are future work. Fan tokens have no real-money value. The skaters and effects are procedural models.

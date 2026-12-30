@@ -1,0 +1,181 @@
+import {add,sub,mul,norm,clamp,angleDelta} from './geometry.js';
+import {RINK} from './rink.js';
+
+import {resetKeeper} from './goalies.js';
+const flat=v=>[v[0],0,v[2]];
+const dist=(a,b)=>Math.hypot(a[0]-b[0],a[2]-b[2]);
+const positions=[
+  [-1.29,0,0],[-5,0,4],[-9,0,-4],
+  [1.29,0,0],[5,0,-4],[9,0,4]
+];
+function resetFaceoff(sim){
+  const all=[...sim.skaters].sort((a,b)=>a.team-b.team);
+  for(let i=0;i<all.length;i++){
+    const s=all[i];s.pos=[...positions[i]];s.home=[...positions[i]];
+    s.vel=[0,0,0];s.yaw=s.team===0?Math.PI/2:-Math.PI/2;
+    s.ragdoll=null;s.stun=0;s.possessCooldown=0;s.poke=0;s.check=0;s.action=0;
+    s.stamina=1;s.exhausted=false;s.sprint=false;
+    s.checkCooldown=s.recovery=s.steer=s.turnRate=s.strideWeight=s.aiHold=s.edge=s.deke=s.dekeReturn=0;
+    s.side=s.stickSide=1;s.quickRelease=null;s.drive=0;s.skid=false;
+  }
+  const m=sim.match;
+  m.draw={window:.36+sim.random()*.075,reaction:null,live:false};
+  if(m.phase==='faceoff')m.timer=1.08+sim.random()*.46+m.draw.window;
+  sim.viewYaw=sim.player.yaw;
+  sim.pucks=[{pos:[0,1.07,0],vel:[0,0,0],owner:null,lock:.3,life:0,lastTouch:null}];
+  sim.shootDown=false;sim.chargeTime=0;sim.shotCharge=0;
+  for(const g of sim.goalies){g.pos=[g.goalDir*(RINK.goal-.9),0,0];g.vel=[0,0,0];resetKeeper(g)}
+}
+export function beginMatch(sim){
+  sim.mode='match';
+  sim.match={phase:'faceoff',timer:2,period:1,clock:180,score:[0,0],pending:null,
+    hits:0,shootout:null,winner:null};
+  resetFaceoff(sim);
+}
+// Return false while play is stopped. Match time advances only during live play.
+export function advanceMatch(sim,dt,input={}){
+  const m=sim.match;if(!m)return false;
+  if(m.phase==='play'){
+    m.clock=Math.max(0,m.clock-dt);
+    if(m.clock>0)return true;
+    if(m.period<3){m.phase='intermission';m.timer=5}
+    else if(m.period===3&&m.score[0]===m.score[1]){
+      m.period=4;m.clock=60;m.phase='intermission';m.timer=4;
+    }else if(m.period===4&&m.score[0]===m.score[1]){
+      m.phase='shootout';m.shootout={attempts:[0,0],goals:[0,0],team:0,active:false};m.timer=2;
+    }else{m.phase='final';m.winner=m.score[0]>m.score[1]?0:1}
+    return false;
+  }
+  if(m.phase==='attempt')return true;
+  if(m.phase==='final')return false;
+  if(m.phase==='faceoff'){
+    const d=m.draw,puck=sim.pucks[0];
+    // Only the first press counts, measured against the last visible cue.
+    if(input.draw&&d.reaction===null)d.reaction=d.window-m.timer;
+    m.timer=Math.max(0,m.timer-dt);
+    const elapsed=Math.max(0,d.window-m.timer);
+    d.live=m.timer<=d.window;
+    puck.pos[1]=Math.max(.1,1.07-8.6*elapsed*elapsed);
+    if(m.timer>0)return false;
+    const won=d.reaction!==null&&d.reaction>=0;
+    const winner=won?sim.player:sim.bots.find(s=>s.team===1);
+    const loser=won?sim.bots.find(s=>s.team===1):sim.player;
+    Object.assign(puck,{pos:sim.blade(winner),owner:winner.id,lastTouch:winner.id,lock:0});
+    loser.possessCooldown=.4;loser.vel=[Math.sign(loser.pos[0])*1.8,0,0];
+    winner.action=.18;
+    m.phase='play';
+    sim.emit(won?'Draw won  /  '+Math.round(d.reaction*1000)+' ms':d.reaction===null?'Draw lost  /  Too late':'Draw lost  /  Too early');
+    return true;
+  }
+  m.timer=Math.max(0,m.timer-dt);
+  if(m.timer>0)return false;
+  if(m.phase==='goal'){
+    if(m.period===4){m.phase='final';m.winner=m.lastScorer;return false}
+    m.phase='faceoff';m.timer=2;resetFaceoff(sim);
+  }else if(m.phase==='intermission'){
+    if(m.period<4&&m.clock===0)m.period++;
+    if(m.period<=3)m.clock=180;
+    if(m.period===4&&m.clock===0){
+      // A tied overtime goes to a three-shot shootout.
+      m.phase='shootout';m.shootout={attempts:[0,0],goals:[0,0],team:0,active:false};m.timer=0;
+    }else{m.phase='faceoff';m.timer=2;resetFaceoff(sim)}
+  }else if(m.phase==='shootout'){
+    startShootoutAttempt(sim);return true;
+  }
+  return m.phase==='play';
+}
+function startShootoutAttempt(sim){
+  const m=sim.match,so=m.shootout,team=so.team;
+  resetFaceoff(sim);
+  const shooter=team===0?sim.player:sim.bots.find(b=>b.team===1);
+  const dir=team===0?1:-1;
+  shooter.pos=[dir*(RINK.goal-12),0,0];shooter.yaw=dir*Math.PI/2;
+  const p=sim.pucks[0];p.owner=shooter.id;p.lastTouch=shooter.id;p.pos=sim.blade(shooter);p.lock=0;
+  so.active=true;so.shooter=shooter.id;m.phase='attempt';m.timer=10;
+}
+export function finishShootoutAttempt(sim,scored){
+  const m=sim.match,so=m.shootout;if(!so?.active)return;
+  const t=so.team;so.attempts[t]++;if(scored)so.goals[t]++;
+  so.active=false;so.team=1-t;
+  const [a,b]=so.attempts,[x,y]=so.goals;
+  const decided=(a<=3&&b<=3&&(x>y+3-b||y>x+3-a))||(a>=3&&b>=3&&a===b&&x!==y);
+  if(decided){m.phase='final';m.winner=x>y?0:1}
+  else{m.phase='shootout';m.timer=2}
+}
+export function recordMatchGoal(sim,dir,scorer=null){
+  const m=sim.match;if(!m)return;
+  const team=dir===1?0:1;
+  if(m.phase==='attempt'){finishShootoutAttempt(sim,team===m.shootout.team);return}
+  if(m.phase!=='play')return;
+  m.score[team]++;m.lastScorer=team;m.scorerId=scorer;m.phase='goal';m.timer=3;
+  sim.emit('Goal!');
+}
+export function updateMatchBots(sim,dt){
+  const m=sim.match,all=sim.skaters,p=sim.pucks[0];
+  if(!p)return;
+  if(m.phase==='attempt'){
+    m.timer-=dt;
+    const so=m.shootout,sh=all.find(s=>s.id===so.shooter);
+    if((so.team===1||sim.spectating)&&sh&&p.owner===sh.id){
+      const sign=so.team===1?-1:1;
+      const lane=(so.attempts[so.team]+so.team)%2?1:-1;
+      sh.side=-lane*sign;
+      driveBot(sim,sh,[sign*(RINK.goal-2),0,lane*1.55],null,dt,6);
+      if(sh.pos[0]*sign>RINK.goal-4.3){
+        const corner=(sim.random()<.58?-lane:lane)*(.75+sim.random()*.22);
+        const aim=norm(flat(sub([sign*RINK.goal,0,corner],p.pos)));
+        const flight=(sign*RINK.goal-p.pos[0])/(aim[0]*31);
+        sim.shoot(sh,p,aim,31,1.1/flight+4.9*flight);
+      }
+    }
+    if(m.timer<=0||(!p.owner&&p.life>1.5))finishShootoutAttempt(sim,false);
+    return;
+  }
+  if(m.phase!=='play')return;
+  const owner=all.find(s=>s.id===p.owner);
+  const nearest=[0,1].map(team=>all.filter(s=>s.team===team&&!s.ragdoll)
+    .sort((a,b)=>dist(a.pos,p.pos)-dist(b.pos,p.pos))[0]);
+  for(const bot of sim.spectating?all:sim.bots){
+    if(bot.ragdoll||bot.stun>0)continue;
+    const dir=bot.team===0?1:-1,has=p.owner===bot.id;
+    let target,face=null,speed=8.2;
+    if(has){
+      target=[dir*(RINK.goal-3),0,clamp(bot.pos[2]*.55,-2.5,2.5)];
+      face=target;speed=9.4;
+      bot.aiHold=(bot.aiHold||0)+dt;
+      const receiver=all.filter(s=>s!==bot&&s.team===bot.team&&!s.ragdoll&&
+        (s.pos[0]-bot.pos[0])*dir>1&&dist(s.pos,bot.pos)<15)
+        .sort((a,b)=>dist(a.pos,bot.pos)-dist(b.pos,bot.pos))[0];
+      const pressure=all.some(s=>s.team!==bot.team&&!s.ragdoll&&dist(s.pos,bot.pos)<3.2);
+      if(receiver&&pressure&&bot.aiHold>.8){
+        const aim=add(receiver.pos,mul(receiver.vel,.35));
+        sim.shoot(bot,p,norm(flat(sub(aim,bot.pos))),clamp(dist(aim,bot.pos)*1.7,11,25),0);
+        p.passTarget=receiver.id;p.lock=.055;bot.aiHold=0;
+      }else if(dist(bot.pos,[dir*RINK.goal,0,0])<(bot.aiHold>1.15?5.8:9)&&bot.aiHold>.55){
+        const aim=[dir*RINK.goal,0,(sim.random()<.5?-1:1)*(.55+sim.random()*.4)];
+        sim.shoot(bot,p,norm(flat(sub(aim,p.pos))),28,sim.random()>.3?5.8:2.2);bot.aiHold=0;
+      }
+    }else if(!owner&&nearest[bot.team]===bot){
+      target=add(p.pos,mul(p.vel,.12));face=p.pos;speed=9.4;
+    }else if(owner&&owner.team!==bot.team&&nearest[bot.team]===bot){
+      target=add(owner.pos,mul(owner.vel,.22));face=owner.pos;speed=9.3;
+      if(dist(bot.pos,owner.pos)<2.2){sim.tryPoke(bot);if(Math.hypot(bot.vel[0],bot.vel[2])>5)sim.tryCheck(bot,.65)}
+    }else{
+      const teamBots=all.filter(s=>s.team===bot.team).sort((a,b)=>a.id.localeCompare(b.id));
+      const i=teamBots.indexOf(bot),z=[-5,5,0][i]??0;
+      target=[clamp(p.pos[0]+dir*(i===2?-7:3),-22,22),0,clamp(p.pos[2]*.25+z,-9,9)];
+      face=p.pos;
+    }
+    driveBot(sim,bot,target,face,dt,speed);
+  }
+}
+function driveBot(sim,b,target,face,dt,speed){
+  const d=flat(sub(target,b.pos)),length=Math.hypot(d[0],d[2]);
+  const desired=mul(norm(d),Math.min(speed,length*3));
+  const dv=sub(desired,b.vel),n=Math.hypot(dv[0],dv[2]);
+  b.vel=add(b.vel,mul(dv,Math.min(1,14*dt/(n||1))));
+  b.pos=add(b.pos,mul(b.vel,dt));sim.bound(b);
+  const f=face?flat(sub(face,b.pos)):b.vel;
+  if(Math.hypot(f[0],f[2])>.1)b.yaw+=angleDelta(b.yaw,Math.atan2(f[0],f[2]))*(1-Math.exp(-dt*8));
+  b.stride+=dt*(3+Math.hypot(b.vel[0],b.vel[2])*.85);
+}

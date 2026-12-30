@@ -1,0 +1,69 @@
+import {clamp} from './geometry.js';
+import {RINK} from './rink.js';
+
+export function resetKeeper(g,full=false){
+  if(full){g.stops=0;g.level=1}
+  Object.assign(g,{lastShot:null,reaction:0,butterfly:0,reach:0,saveSide:1,
+    saveFlash:0,saveKind:null,saveHeight:1,anticipate:0,saveAge:2,leveled:false});
+}
+export function updateGoalies(sim,dt){
+  for(const g of sim.goalies){
+    if(!g.level)resetKeeper(g,true);
+    const dir=g.goalDir,gx=dir*(RINK.goal-1.17),rank=g.level-1;
+    g.saveAge+=dt;g.saveFlash=Math.max(0,g.saveFlash-dt);
+    const threats=sim.pucks.filter(p=>!p.owner&&p.vel[0]*dir>3&&
+      (gx-p.pos[0])*dir>0).map(p=>({p,t:(gx-p.pos[0])/p.vel[0]}))
+      .filter(o=>o.t<1.25&&Math.abs(o.p.pos[2]+o.p.vel[2]*o.t)<2.5)
+      .sort((a,b)=>a.t-b.t);
+    const shot=threats[0];
+    const carrier=sim.skaters.filter(s=>s.team!==g.team&&sim.owned(s.id))
+      .sort((a,b)=>Math.abs(gx-a.pos[0])-Math.abs(gx-b.pos[0]))[0];
+    const z=shot?shot.p.pos[2]+shot.p.vel[2]*shot.t:carrier?carrier.pos[2]*(Math.abs(carrier.pos[0]-gx)<7?.82:.49):0;
+    const y=shot?Math.max(.1,shot.p.pos[1]+shot.p.vel[1]*shot.t-4.9*shot.t*shot.t):1;
+    g.reaction=Math.max(0,g.reaction-dt);
+    const key=shot?sim.pucks.indexOf(shot.p):null;
+    if(shot&&g.lastShot!==key)g.reaction=.128-rank*.019;
+    g.lastShot=key;
+    const target=clamp(z,-1.07,1.07),cap=4.65+.55*rank;
+    const desired=g.reaction>0?0:clamp((target-g.pos[2])*(7+rank),-cap,cap);
+    g.vel[2]+=(desired-g.vel[2])*(1-Math.exp(-dt*22));
+    g.pos[2]=clamp(g.pos[2]+g.vel[2]*dt,-1.1,1.1);
+    const active=shot&&shot.t<.34;
+    g.butterfly+=((active&&y<.78?1:.08)-g.butterfly)*(1-Math.exp(-dt*17));
+    g.reach+=((active?clamp(1-shot.t*3,0,1):0)-g.reach)*(1-Math.exp(-dt*27));
+    if(active||g.saveAge>.55){
+      if(active){g.saveSide=Math.sign(z-g.pos[2])||1;g.saveHeight=y}
+      g.anticipate=active?clamp((.28-shot.t)*4,0,1):0;
+    }
+  }
+}
+export function goalieSave(sim,p,prev){
+  for(const g of sim.goalies){
+    const dir=g.goalDir,plane=dir*(RINK.goal-1.17);
+    if(sim.mode==='targets'&&dir===1)continue;
+    if(p.vel[0]*dir<=0||(plane-prev[0])*dir<0||(p.pos[0]-plane)*dir<0)continue;
+    const t=(plane-prev[0])/(p.pos[0]-prev[0]),z=prev[2]+(p.pos[2]-prev[2])*t,y=prev[1]+(p.pos[1]-prev[1])*t;
+    const dz=z-g.pos[2],lateral=Math.abs(dz),rank=(g.level||1)-1;
+    const read=g.reach||0;
+    // Set pads cover the five-hole. A read buys extra reach, especially down low.
+    const pad=y<.69&&lateral<.65+read*.34+rank*.045;
+    const body=y<1.54&&lateral<.41+rank*.02;
+    const stretch=.64+read*.34+rank*.05;
+    const glove=y>=.51&&y<=1.49+rank*.055&&lateral<stretch;
+    const kind=pad?'pad':body?'body':glove?'glove':null;
+    if(!kind)continue;
+    p.pos=[plane-dir*.06,Math.max(.1,y),z];
+    g.stops=(g.stops||0)+1;
+    const level=Math.min(3,1+Math.floor(g.stops/3));
+    g.leveled=level>(g.level||1);g.level=level;
+    g.saveKind=g.stops%3===0?'Tornado':pad?'Kick':lateral>.35?'Swoop':'Snag';
+    g.saveAge=0;g.saveSide=Math.sign(dz)||g.saveSide||1;g.saveHeight=y;g.saveFlash=.85;
+    const kick=pad?.55:.34;
+    p.vel=[-p.vel[0]*kick,Math.max(.55,p.vel[1]*.24),p.vel[2]*.28+g.saveSide*(pad?6:3.5)];
+    p.spin=(p.spin||0)*-.5;p.lock=.25;p.passTarget=null;
+    if(p.lastTouch==='you')sim.savesFaced++;
+    sim.emit('Goalie save');
+    return true;
+  }
+  return false;
+}
