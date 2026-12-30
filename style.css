@@ -228,6 +228,8 @@ body.touch-ui{--tb:60px;-webkit-user-select:none;user-select:none;-webkit-touch-
 @media(max-height:520px){body.touch-ui{--tb:48px}}
 body.touch-ui #game{height:100dvh}
 body.touch-ui .touch-only{display:flex}
+.replay-skip .touch-word{display:none}
+body.touch-ui .replay-skip .touch-word{display:inline}body.touch-ui .replay-skip .no-touch{display:none}
 body.touch-ui:not(.touch-off) .quickkeys,body.touch-ui:not(.touch-off) .poke-btn,body.touch-ui:not(.touch-off) #look-btn,body.touch-ui:not(.touch-off) #controls-btn,body.touch-ui:not(.touch-off) .tips,body.touch-ui:not(.touch-off) .speed-block{display:none!important}
 body.touch-ui .topbar{height:calc(var(--tb) + env(safe-area-inset-top));padding:env(safe-area-inset-top) max(10px,env(safe-area-inset-right)) 0 max(10px,env(safe-area-inset-left));gap:8px;overflow-x:auto;scrollbar-width:none}
 body.touch-ui .topbar nav{gap:4px}
@@ -243,8 +245,9 @@ body.touch-ui.touch-fan .telemetry{display:none}
 body.touch-ui #toast{top:calc(var(--tb) + env(safe-area-inset-top) + 8px);right:auto;left:50%;transform:translateX(-50%);max-width:42vw;text-align:center;font-size:12px;padding:7px 11px}
 body.touch-ui #coin-pop{top:calc(var(--tb) + env(safe-area-inset-top) + 48px);right:auto;left:50%;transform:translateX(-50%) skew(-5deg)}
 body.touch-ui #save-pop{top:calc(var(--tb) + env(safe-area-inset-top) + 42px)}
-body.touch-ui .prompt{bottom:calc(env(safe-area-inset-bottom) + 58px)}
-body.touch-ui .pass-target-hud{bottom:calc(env(safe-area-inset-bottom) + 58px)}
+/* Above the stamina card (bottom 8px, about 62px tall), not on top of it. */
+body.touch-ui .prompt{bottom:calc(env(safe-area-inset-bottom) + 80px)}
+body.touch-ui .pass-target-hud{bottom:calc(env(safe-area-inset-bottom) + 80px)}
 body.touch-ui .fan-banner{bottom:calc(env(safe-area-inset-bottom) + 8px);max-width:calc(100vw - 2 * var(--touch-side,150px));flex-wrap:wrap;justify-content:center;gap:5px;padding:8px}
 body.touch-ui .fan-banner div{width:100%;text-align:center;margin:0}
 body.touch-ui .fan-banner button{padding:8px 10px}
@@ -313,3 +316,10 @@ body.slowmo #game{filter:saturate(.75) contrast(1.08)}
 body.slowmo::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:2;box-shadow:inset 0 0 160px 40px #2a0a14cc}
 body.touch-ui .fight-hud,body.touch-ui .fight-prompt{top:calc(var(--tb) + env(safe-area-inset-top) + 8px);min-width:0;max-width:46vw;font-size:10px}
 body.touch-ui .fight-prompt{white-space:normal;text-align:center;font-size:12px}
+/* Portrait phones: the controls are laid out for landscape, so ask for a turn first. */
+.rotate-hint{display:none;position:fixed;inset:0;z-index:30;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:28px;background:#0b1728f4;color:#fff2ca;text-align:center}
+.rotate-hint svg{width:64px;height:64px;color:#ffd479}
+.rotate-hint strong{font-size:22px;font-weight:950;text-transform:uppercase}
+.rotate-hint small{max-width:280px;color:#bcd6e8;font-size:13px;line-height:1.4}
+.rotate-hint button{margin-top:8px;padding:10px 18px;border:1px solid #59758c;border-radius:8px;background:#29455e;color:#e8f3fa;font:800 13px system-ui,sans-serif}
+@media (orientation:portrait) and (max-width:700px){body.touch-ui:not(.rotate-ok) .rotate-hint{display:flex}}

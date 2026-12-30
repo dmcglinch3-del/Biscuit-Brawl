@@ -32,6 +32,7 @@
         <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="2.5" y="5.5" width="19" height="13" rx="3" stroke="currentColor" stroke-width="1.7"/><path d="M6 10h2m3 0h2m3 0h2M6 13h2m3 0h2m3 0h2m-8 3h5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
         Controls
       </button>
+      <button id="replay-btn" class="touch-only" title="Instant replay (R)">Replay</button>
       <button id="pause-btn" title="Pause (Esc)">
         <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M9 6v12m6-12v12" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>
         Pause
@@ -92,10 +93,16 @@
   <div id="fight-prompt" class="fight-prompt hidden" role="status"></div>
   <div id="charge" class="charge hidden"><span>SLAPSHOT</span><div class="track"><div id="charge-fill"></div></div></div>
   <div id="toast" role="status"></div>
+  <div id="rotate-hint" class="rotate-hint" role="dialog" aria-label="Turn your phone sideways">
+    <svg viewBox="0 0 48 48" fill="none" aria-hidden="true"><rect x="15" y="6" width="18" height="30" rx="3" stroke="currentColor" stroke-width="2.4"/><path d="M38 30a14 14 0 0 1-10 12m0 0 1-5m-1 5 5 0" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>
+    <strong>Turn your phone sideways</strong>
+    <small>Biscuit Brawl plays in landscape. The game waits until you turn it.</small>
+    <button id="rotate-ok-btn">Play anyway</button>
+  </div>
   <div id="replay-overlay" class="replay-overlay hidden" aria-live="polite">
     <i class="letterbox top"></i><i class="letterbox bottom"></i>
     <div class="replay-bug"><b id="replay-speed">REPLAY</b><strong id="replay-label"></strong><span class="replay-track"><i id="replay-progress"></i></span></div>
-    <small class="replay-skip">Space, E or click to skip</small>
+    <small class="replay-skip"><span class="no-touch">Space, E, R or click to skip</span><span class="touch-word">Tap to skip</span></small>
   </div>
   <div id="jumbo-frame" class="jumbo-frame hidden" aria-hidden="true"><small id="jumbo-label">JUMBOTRON</small></div>
   <dialog id="fan-shop" class="fan-shop" aria-label="Biscuit Brawl phone">

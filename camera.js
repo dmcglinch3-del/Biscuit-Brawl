@@ -21,8 +21,14 @@ export function updateCamera(state,player,pitch=0,dt=1/60){
   const desired=clamp((backwards-REVERSE_START)/(REVERSE_FULL-REVERSE_START),0,1);
   state.reverse=(state.reverse||0)+(desired-(state.reverse||0))*(1-Math.exp(-step*(desired>state.reverse?2.6:4)));
   const lift=state.reverse;
+  // Juggling or carrying the puck up on the blade: slide the view out to the stick side so the
+  // skater's body doesn't hide the puck (with a left-handed stick it sat right behind them).
+  const handling=player.trick?.kind==='juggle'||player.trick?.kind==='cradle';
+  state.trickView=(state.trickView||0)+((handling?1:0)-(state.trickView||0))*(1-Math.exp(-step*5));
+  const stickSide=player.stickSide??player.side??1;
+  const sideOffset=1.05+((stickSide<0?-1.3:1.05)-1.05)*state.trickView;
   const follow=5.6+clamp(speed/13,0,1)*.35+2.6*lift;
-  const eye=add(state.focus,add(mul(f,-follow),add(mul(r,1.05),[0,3.5+3.4*lift+state.focusPitch*.4,0])));
+  const eye=add(state.focus,add(mul(f,-follow),add(mul(r,sideOffset),[0,3.5+3.4*lift+state.focusPitch*.4,0])));
   const dummy=[0,0,0];constrainPoint(eye,dummy,.55,0);
   // Raise the view near a board instead of snapping the camera through glass.
   const distance=Math.hypot(eye[0]-player.pos[0],eye[2]-player.pos[2]);

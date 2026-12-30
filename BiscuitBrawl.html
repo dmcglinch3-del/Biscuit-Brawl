@@ -158,7 +158,7 @@ dialog p { color: var(--muted); font-size: 13px; margin: 6px 0 14px; }
 .score-home{background:#245ca3}.score-away{background:#c94c3e}
 .scoreboard strong{padding:0 12px;font-size:23px;font-variant-numeric:tabular-nums;color:#ffda83}
 .scoreboard small{grid-column:1/-1;padding:4px 10px;background:#0e1c30;color:#e5effa;font-size:11px;letter-spacing:.12em}
-.match-banner{position:fixed;z-index:4;top:24%;left:50%;transform:translateX(-50%) skew(-5deg);display:flex;flex-direction:column;align-items:center;gap:5px;padding:13px 30px;background:linear-gradient(120deg,#173b68,#10233b);border-left:5px solid #f7c65d;border-bottom:3px solid #e48d48;box-shadow:0 8px 30px #10233b66;pointer-events:none}
+.match-banner{position:fixed;z-index:4;top:17%;left:50%;transform:translateX(-50%) skew(-5deg);display:flex;flex-direction:column;align-items:center;gap:5px;padding:13px 30px;background:linear-gradient(120deg,#173b68,#10233b);border-left:5px solid #f7c65d;border-bottom:3px solid #e48d48;box-shadow:0 8px 30px #10233b66;pointer-events:none}
 .match-banner small{color:#ffd479;font-size:10px;font-weight:900;letter-spacing:.2em}
 .match-banner strong{color:#fff2ca;font-size:clamp(24px,4vw,48px);font-weight:950;text-transform:uppercase;white-space:nowrap;text-shadow:2px 3px #0c1a30}
 .match-banner button{pointer-events:auto}
@@ -207,7 +207,8 @@ body:has(.scoreboard:not(.hidden)) .quickkeys span:nth-last-child(-n+2){display:
 .fan-shop p{line-height:1.45}
 #phone-nav{display:flex;gap:4px}
 #phone-nav button{flex:1;padding:8px 4px;font-size:12px;font-weight:800}
-#phone-nav .active,.shop-actions button:first-child:not(:disabled){background:#ffcd58;color:#1b2744;border-color:#ffdd7a}
+#phone-nav .active,.shop-actions:not(.choice) button:first-child:not(:disabled),.shop-actions.choice button.on{background:#ffcd58;color:#1b2744;border-color:#ffdd7a}
+.shop-actions.choice button.on:disabled{opacity:1}
 .shop-items{display:flex;flex-direction:column;gap:9px}
 .shop-item{padding:12px;background:#1b3459;gap:5px;border:1px solid #385581}
 .shop-item small{min-height:0;font-size:12px;color:#d2dfec}
@@ -235,6 +236,8 @@ body.touch-ui{--tb:60px;-webkit-user-select:none;user-select:none;-webkit-touch-
 @media(max-height:520px){body.touch-ui{--tb:48px}}
 body.touch-ui #game{height:100dvh}
 body.touch-ui .touch-only{display:flex}
+.replay-skip .touch-word{display:none}
+body.touch-ui .replay-skip .touch-word{display:inline}body.touch-ui .replay-skip .no-touch{display:none}
 body.touch-ui:not(.touch-off) .quickkeys,body.touch-ui:not(.touch-off) .poke-btn,body.touch-ui:not(.touch-off) #look-btn,body.touch-ui:not(.touch-off) #controls-btn,body.touch-ui:not(.touch-off) .tips,body.touch-ui:not(.touch-off) .speed-block{display:none!important}
 body.touch-ui .topbar{height:calc(var(--tb) + env(safe-area-inset-top));padding:env(safe-area-inset-top) max(10px,env(safe-area-inset-right)) 0 max(10px,env(safe-area-inset-left));gap:8px;overflow-x:auto;scrollbar-width:none}
 body.touch-ui .topbar nav{gap:4px}
@@ -250,8 +253,9 @@ body.touch-ui.touch-fan .telemetry{display:none}
 body.touch-ui #toast{top:calc(var(--tb) + env(safe-area-inset-top) + 8px);right:auto;left:50%;transform:translateX(-50%);max-width:42vw;text-align:center;font-size:12px;padding:7px 11px}
 body.touch-ui #coin-pop{top:calc(var(--tb) + env(safe-area-inset-top) + 48px);right:auto;left:50%;transform:translateX(-50%) skew(-5deg)}
 body.touch-ui #save-pop{top:calc(var(--tb) + env(safe-area-inset-top) + 42px)}
-body.touch-ui .prompt{bottom:calc(env(safe-area-inset-bottom) + 58px)}
-body.touch-ui .pass-target-hud{bottom:calc(env(safe-area-inset-bottom) + 58px)}
+/* Above the stamina card (bottom 8px, about 62px tall), not on top of it. */
+body.touch-ui .prompt{bottom:calc(env(safe-area-inset-bottom) + 80px)}
+body.touch-ui .pass-target-hud{bottom:calc(env(safe-area-inset-bottom) + 80px)}
 body.touch-ui .fan-banner{bottom:calc(env(safe-area-inset-bottom) + 8px);max-width:calc(100vw - 2 * var(--touch-side,150px));flex-wrap:wrap;justify-content:center;gap:5px;padding:8px}
 body.touch-ui .fan-banner div{width:100%;text-align:center;margin:0}
 body.touch-ui .fan-banner button{padding:8px 10px}
@@ -320,6 +324,13 @@ body.slowmo #game{filter:saturate(.75) contrast(1.08)}
 body.slowmo::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:2;box-shadow:inset 0 0 160px 40px #2a0a14cc}
 body.touch-ui .fight-hud,body.touch-ui .fight-prompt{top:calc(var(--tb) + env(safe-area-inset-top) + 8px);min-width:0;max-width:46vw;font-size:10px}
 body.touch-ui .fight-prompt{white-space:normal;text-align:center;font-size:12px}
+/* Portrait phones: the controls are laid out for landscape, so ask for a turn first. */
+.rotate-hint{display:none;position:fixed;inset:0;z-index:30;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:28px;background:#0b1728f4;color:#fff2ca;text-align:center}
+.rotate-hint svg{width:64px;height:64px;color:#ffd479}
+.rotate-hint strong{font-size:22px;font-weight:950;text-transform:uppercase}
+.rotate-hint small{max-width:280px;color:#bcd6e8;font-size:13px;line-height:1.4}
+.rotate-hint button{margin-top:8px;padding:10px 18px;border:1px solid #59758c;border-radius:8px;background:#29455e;color:#e8f3fa;font:800 13px system-ui,sans-serif}
+@media (orientation:portrait) and (max-width:700px){body.touch-ui:not(.rotate-ok) .rotate-hint{display:flex}}
 
 </style>
 </head>
@@ -348,6 +359,7 @@ body.touch-ui .fight-prompt{white-space:normal;text-align:center;font-size:12px}
         <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="2.5" y="5.5" width="19" height="13" rx="3" stroke="currentColor" stroke-width="1.7"/><path d="M6 10h2m3 0h2m3 0h2M6 13h2m3 0h2m3 0h2m-8 3h5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
         Controls
       </button>
+      <button id="replay-btn" class="touch-only" title="Instant replay (R)">Replay</button>
       <button id="pause-btn" title="Pause (Esc)">
         <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M9 6v12m6-12v12" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>
         Pause
@@ -408,10 +420,16 @@ body.touch-ui .fight-prompt{white-space:normal;text-align:center;font-size:12px}
   <div id="fight-prompt" class="fight-prompt hidden" role="status"></div>
   <div id="charge" class="charge hidden"><span>SLAPSHOT</span><div class="track"><div id="charge-fill"></div></div></div>
   <div id="toast" role="status"></div>
+  <div id="rotate-hint" class="rotate-hint" role="dialog" aria-label="Turn your phone sideways">
+    <svg viewBox="0 0 48 48" fill="none" aria-hidden="true"><rect x="15" y="6" width="18" height="30" rx="3" stroke="currentColor" stroke-width="2.4"/><path d="M38 30a14 14 0 0 1-10 12m0 0 1-5m-1 5 5 0" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>
+    <strong>Turn your phone sideways</strong>
+    <small>Biscuit Brawl plays in landscape. The game waits until you turn it.</small>
+    <button id="rotate-ok-btn">Play anyway</button>
+  </div>
   <div id="replay-overlay" class="replay-overlay hidden" aria-live="polite">
     <i class="letterbox top"></i><i class="letterbox bottom"></i>
     <div class="replay-bug"><b id="replay-speed">REPLAY</b><strong id="replay-label"></strong><span class="replay-track"><i id="replay-progress"></i></span></div>
-    <small class="replay-skip">Space, E or click to skip</small>
+    <small class="replay-skip"><span class="no-touch">Space, E, R or click to skip</span><span class="touch-word">Tap to skip</span></small>
   </div>
   <div id="jumbo-frame" class="jumbo-frame hidden" aria-hidden="true"><small id="jumbo-label">JUMBOTRON</small></div>
   <dialog id="fan-shop" class="fan-shop" aria-label="Biscuit Brawl phone">
@@ -542,7 +560,8 @@ function renderShop(){
   const {stall,atCounter}=nearestStall(fan),canBuy=fanView&&!fan.tv&&atCounter;
   for(const tab of ['live','bag','coins','stand'])$(tab+'-tab').classList.toggle('active',tab===page);
   const title=(a,b)=>{$('phone-title').textContent=a;$('phone-desc').textContent=b};
-  function card(name,description,category=''){
+  // choice: the buttons pick one option, and only the picked one is gold (not the first one).
+  function card(name,description,category='',choice=false){
     const row=document.createElement('article');row.className='shop-item';
     for(const [tag,txt] of [['span',category],['strong',name],['small',description]]){
       if(!txt)continue;
@@ -550,11 +569,12 @@ function renderShop(){
       if(tag==='span')el.className='shop-category';
       row.append(el);
     }
-    const actions=document.createElement('div');actions.className='shop-actions';
+    const actions=document.createElement('div');actions.className='shop-actions'+(choice?' choice':'');
     row.append(actions);root.append(row);
-    return (text,action,disabled=false)=>{
+    return (text,action,disabled=false,on=false)=>{
       const btn=document.createElement('button');btn.textContent=text;
       btn.disabled=disabled;btn.onclick=action;actions.append(btn);
+      if(choice){btn.classList.toggle('on',on);btn.setAttribute('aria-pressed',on?'true':'false')}
     };
   }
   const walk=()=>{closeShop();if(!fanView)setFanView(true);fan.tv=false};
@@ -565,13 +585,13 @@ function renderShop(){
     if(!fanView)tv('Walk the stadium',walk);
     if(sim.match){
       card(sim.goalies.map(g=>(g.team?'EMBER':'HARBOR')+' LV '+g.level).reverse().join('   /   '),'Each goalie gains speed and reach at 3 and 6 saves.','GOALIES');
-      const choices=card('Who scores next?',pick===null?'Call it right for 15 coins. No entry cost.':'Locked in for '+(pick?'Ember':'Harbor')+'.','FAN PICK');
-      for(const team of [0,1])choices(team?'Ember':'Harbor',()=>{pick=team;renderShop()},pick!==null||!['faceoff','play','intermission'].includes(sim.match.phase));
+      const choices=card('Who scores next?',pick===null?'Call it right for 15 coins. No entry cost.':'Locked in for '+(pick?'Ember':'Harbor')+'.','FAN PICK',true);
+      for(const team of [0,1])choices(team?'Ember':'Harbor',()=>{pick=team;renderShop()},pick!==null||!['faceoff','play','intermission'].includes(sim.match.phase),pick===team);
     }
-    const gear=card('Wear your colors','Choose your fan jersey.','LOCKER');
-    for(const t of [0,1])gear((t?'Ember':'Harbor')+(fans.team===t?' / On':''),()=>{fans.team=t;saveFans();renderShop()});
-    const party=card('Goal celebration','What #9 does after scoring. Now: '+celebrationName(celebrationPick)+'.','LOCKER');
-    for(const c of CELEBRATIONS)party(c.name+(c.id===celebrationPick?' / On':''),()=>{setCelebration(c.id);renderShop()});
+    const gear=card('Wear your colors','Choose your fan jersey.','LOCKER',true);
+    for(const t of [0,1])gear((t?'Ember':'Harbor')+(fans.team===t?' / On':''),()=>{fans.team=t;saveFans();renderShop()},false,fans.team===t);
+    const party=card('Goal celebration','What #9 does after scoring. Now: '+celebrationName(celebrationPick)+'.','LOCKER',true);
+    for(const c of CELEBRATIONS)party(c.name+(c.id===celebrationPick?' / On':''),()=>{setCelebration(c.id);renderShop()},false,c.id===celebrationPick);
     return;
   }
   if(page==='coins'){
@@ -664,6 +684,18 @@ function drawFrameActors(b,frame){
   for(const s of [frame.player,...frame.bots])if(s.ragdoll)drawRagdoll(b,s);else drawSkater(b,s,t,s.id==='you');
   for(const g of frame.goalies)if(g.ragdoll)drawRagdoll(b,g);else drawGoalie(b,g,t);
   for(const p of frame.pucks)drawPuck(b,p);
+}
+// Top of the Jumbotron inset: under the match banner or save callout when one is showing,
+// so neither covers the replay. Draw banners sit at the bottom of the screen and don't count.
+function insetTop(base){
+  let top=base;
+  for(const id of ['match-banner','save-pop']){
+    const el=$(id);
+    if(!el||el.classList.contains('hidden')||el.classList.contains('draw-banner'))continue;
+    const r=el.getBoundingClientRect();
+    if(r.height>0&&r.top<base+140)top=Math.max(top,Math.round(r.bottom+30));
+  }
+  return top;
 }
 const scorerName=id=>id==='you'?'#9  YOU':id||'';
 function startReplay(plan){
@@ -879,6 +911,15 @@ function togglePanel(open,kind='pause'){
 }
 $('controls-btn').onclick=()=>togglePanel(true,'controls');
 $('pause-btn').onclick=()=>togglePanel(true);
+// Portrait phones see a "turn sideways" card, and the game waits behind it.
+const portraitPhone=window.matchMedia?.('(orientation: portrait) and (max-width: 700px)');
+const rotateBlocked=()=>!!portraitPhone?.matches&&!!document.body?.classList?.contains('touch-ui')&&!document.body.classList.contains('rotate-ok');
+$('rotate-ok-btn').onclick=()=>document.body?.classList?.add('rotate-ok');
+// Touch screens have no R key: the top bar's Replay button does the same (and skips a replay that's playing).
+$('replay-btn').onclick=()=>{
+  if(paused||shopOpen||menuOpen)return;
+  if(fullReplay)endReplay();else instantReplay();
+};
 $('close-btn').onclick=$('resume-btn').onclick=()=>togglePanel(false);
 $('panel').addEventListener('cancel',e=>{e.preventDefault();togglePanel(false)});
 function setMode(mode){
@@ -1134,6 +1175,7 @@ function render(dt){
       const h=highlightFor(e);
       // Shootout goals have no celebration break, so they go up on the Jumbotron too.
       const fullscreen=h?.full&&sim.mode==='match'&&!(e.type==='goal'&&sim.match?.shootout);
+      if(e.type==='goal')jumbotron.supersede(e.who,e.t);
       if(h&&!fullscreen)jumbotron.notice(h,e.t);
     }
     if(match&&match.phase!==lastPhase&&match.phase==='stoppage')audio.whistle();
@@ -1184,8 +1226,9 @@ function render(dt){
       drawFrameActors(jb,frame);
       renderer.frame(matmul(perspective(1.0,screen.w/screen.h,.08,125),lookAt(cam.eye,cam.at)),cam.eye,solid,glass,jb,null,null,frameNets(frame),{target:screen});
       screens=JUMBO_QUADS.map(quad=>({tex:screen.tex,quad}));
-      if(!drawing&&(!fanView||fan.tv)){
-        const iw=Math.min(w*.26,340),ih=iw/2.745,x0=(w-iw)/2,y0=96;
+      // The inset waits out the goal celebration (the goal replay follows it) and sits below a banner.
+      if(!drawing&&(!fanView||fan.tv)&&match?.phase!=='goal'){
+        const iw=Math.min(w*.26,340),ih=iw/2.745,x0=(w-iw)/2,y0=insetTop(96);
         overlay={tex:screen.tex,rect:[x0/w*2-1,1-(y0+ih)/h*2,(x0+iw)/w*2-1,1-y0/h*2]};
         const fr=$('jumbo-frame');fr.classList.remove('hidden');
         Object.assign(fr.style,{left:(x0-5)+'px',top:(y0-21)+'px',width:(iw+10)+'px',height:(ih+26)+'px'});
@@ -1336,7 +1379,7 @@ function frame(now){
   const dt=last?Math.min(.1,(now-last)/1000):1/60;last=now;
   pollPad(dt);
   if(touch.visible)padMove=[padMove[0]+touch.move[0],padMove[1]+touch.move[1]];
-  if(!paused&&(!shopOpen||fanView)&&!menuOpen){
+  if(!paused&&(!shopOpen||fanView)&&!menuOpen&&!rotateBlocked()){
     if(fullReplay){
       // The game waits while a full-screen replay plays.
       fullReplay.elapsed+=dt;if(fullReplay.elapsed>=fullReplay.duration)endReplay();
@@ -3280,6 +3323,8 @@ function goalieSave(sim,p,prev){
   for(const g of sim.goalies){
     const dir=g.goalDir,plane=dir*(RINK.goal-1.17);
     if(sim.mode==='targets'&&dir===1||g.ragdoll)continue;
+    // A Michigan is stopped by the post hug in tricks.js or not at all.
+    if(p.trick==='Michigan')continue;
     if(p.vel[0]*dir<=0||(plane-prev[0])*dir<0||(p.pos[0]-plane)*dir<0)continue;
     const t=(plane-prev[0])/(p.pos[0]-prev[0]),z=prev[2]+(p.pos[2]-prev[2])*t,y=prev[1]+(p.pos[1]-prev[1])*t;
     const dz=z-g.pos[2],lateral=Math.abs(dz),rank=(g.level||1)-1;
@@ -3364,10 +3409,19 @@ function startTrick(sim,s,input={}){
   else if(still&&speed<4.5)trick={kind:'juggle',bounces:0,phase:0};
   if(!trick)return false;
   s.trick={...trick,t:0};
+  // Lifting with S shouldn't carry you backward out of Michigan range: drop the backward glide.
+  if(trick.kind==='cradle'&&!input.back){const a=dot(s.vel,f);if(a<0)s.vel=sub(s.vel,mul(f,a))}
   if(trick.kind==='cradle')sim.emit('Lacrosse lift');
   else if(trick.kind==='spin')sim.emit('Spin-o-rama!');
   else if(trick.kind==='juggle')sim.emit('Juggling');
   return true;
+}
+// While the puck is up on the blade, the S that started the lift doesn't skate you backward.
+// Backward stance (Shift) still skates backward as usual.
+function trickMove(s,input={}){
+  if(s?.trick?.kind!=='cradle'||input.back||!input.move)return input;
+  const f=forward(s.yaw),a=dot(input.move,f);
+  return a<0?{...input,move:sub(input.move,mul(f,a))}:input;
 }
 // Where the stick holds the puck during a trick, or null for normal stickhandling.
 function trickPuck(sim,s){
@@ -3484,7 +3538,10 @@ function trickShot(sim,s,release){
       const target=[attack*RINK.goal,1.25,side*.35],from=[...p.pos],power=19;
       const dir=norm([target[0]-from[0],0,target[2]-from[2]]);
       const ok=launch(sim,s,p,dir,power,loft(from,target,power),'Michigan');
-      if(ok&&attack*from[0]>RINK.goal-1.17)postSave(sim,keeperFor(sim,s),p,side);
+      // The tuck comes in around the post, so only a goalie already hugging that post can
+      // stop it, from either side of the net. goalieSave lets a Michigan through: its usual
+      // save plane read the near-side tuck as a shot into the glove, and that side never scored.
+      if(ok)postSave(sim,keeperFor(sim,s),p,side);
       return ok;
     }
     const {dir,target}=aimAt(sim,s,release),power=Math.min(release.power,32);
@@ -3500,7 +3557,7 @@ function trickShot(sim,s,release){
   return false;
 }
 
-return {TRICK_SHOTS,SPIN_TIME,trickRead,shielded,clearTrick,startTrick,trickPuck,updateTrick,michiganZone,trickShot};
+return {TRICK_SHOTS,SPIN_TIME,trickRead,shielded,clearTrick,startTrick,trickMove,trickPuck,updateTrick,michiganZone,trickShot};
 },
 "physics.js":function(requireModule){
 const {add,sub,mul,dot,clamp} = requireModule("geometry.js");
@@ -3817,7 +3874,7 @@ const {updateGoalies} = requireModule("goalies.js");
 const {captureState,restoreState} = requireModule("prediction.js");
 const {beginMatch,advanceMatch,updateMatchBots} = requireModule("match.js");
 const {initChaos,onKnockdown,onRecover,updateHits,repairArena,clearHitState} = requireModule("hits.js");
-const {startTrick,updateTrick,trickShot,clearTrick} = requireModule("tricks.js");
+const {startTrick,updateTrick,trickShot,clearTrick,trickMove} = requireModule("tricks.js");
 const {initFights,clearFights,noteBigHit,updateFights} = requireModule("fights.js");
 const {updatePenalties,clearPenalties} = requireModule("penalties.js");
 const DT=1/120;
@@ -3903,7 +3960,7 @@ class Simulation{
     const s=this.player;
     // In a fight or the penalty box, the normal controls are off (fights.js reads the fight buttons).
     const enabled=!s.ragdoll&&!(s.stun>0)&&!s.fight&&!s.boxed;
-    if(enabled&&!(this.spectating&&this.mode==='match'))updateSkating(this,dt,input);
+    if(enabled&&!(this.spectating&&this.mode==='match'))updateSkating(this,dt,trickMove(s,input));
     else if(!enabled&&!s.ragdoll&&!s.outside&&!s.boxed&&!s.fight){
       s.pos=add(s.pos,mul(s.vel,dt));s.vel=mul(s.vel,Math.exp(-3*dt));this.bound(s);
     }
@@ -4817,8 +4874,14 @@ function updateCamera(state,player,pitch=0,dt=1/60){
   const desired=clamp((backwards-REVERSE_START)/(REVERSE_FULL-REVERSE_START),0,1);
   state.reverse=(state.reverse||0)+(desired-(state.reverse||0))*(1-Math.exp(-step*(desired>state.reverse?2.6:4)));
   const lift=state.reverse;
+  // Juggling or carrying the puck up on the blade: slide the view out to the stick side so the
+  // skater's body doesn't hide the puck (with a left-handed stick it sat right behind them).
+  const handling=player.trick?.kind==='juggle'||player.trick?.kind==='cradle';
+  state.trickView=(state.trickView||0)+((handling?1:0)-(state.trickView||0))*(1-Math.exp(-step*5));
+  const stickSide=player.stickSide??player.side??1;
+  const sideOffset=1.05+((stickSide<0?-1.3:1.05)-1.05)*state.trickView;
   const follow=5.6+clamp(speed/13,0,1)*.35+2.6*lift;
-  const eye=add(state.focus,add(mul(f,-follow),add(mul(r,1.05),[0,3.5+3.4*lift+state.focusPitch*.4,0])));
+  const eye=add(state.focus,add(mul(f,-follow),add(mul(r,sideOffset),[0,3.5+3.4*lift+state.focusPitch*.4,0])));
   const dummy=[0,0,0];constrainPoint(eye,dummy,.55,0);
   // Raise the view near a board instead of snapping the camera through glass.
   const distance=Math.hypot(eye[0]-player.pos[0],eye[2]-player.pos[2]);
@@ -5379,7 +5442,7 @@ function touchLayout(w,h){
   const vmin=Math.min(w,h),short=h<=TOUCH_HUD.short;
   const clampSize=(v,lo,hi)=>Math.round(Math.max(lo,Math.min(hi,v)));
   const margin=clampSize(vmin*.035,10,26),gap=clampSize(vmin*.024,8,14);
-  const big=clampSize(vmin*.18,64,96),mid=clampSize(vmin*.125,46,66),small=clampSize(vmin*.105,40,54);
+  const big=clampSize(vmin*.18,64,96),mid=clampSize(vmin*.125,46,66),small=clampSize(vmin*.105,44,54);
   const top=short?TOUCH_HUD.topbar:TOUCH_HUD.topbarTall;
   const rects={};
   const put=(action,x,y,size)=>{rects[action]={x:Math.round(x),y:Math.round(y),w:size,h:size}};
@@ -5736,6 +5799,13 @@ class Jumbotron{
     this.queue.length=Math.min(this.queue.length,3);
   }
   clear(){this.queue.length=0;this.plan=null}
+  // A goal replaces the smaller moments that led to it: the trick that scored was
+  // going up on the screen during the celebration and then again in the goal replay.
+  supersede(subject,t,within=3){
+    const near=(who,at)=>who===subject&&Math.abs(at-t)<within;
+    this.queue=this.queue.filter(q=>!(q.h.kind!=='goal'&&near(q.h.subject,q.t)));
+    if(this.plan&&this.plan.kind!=='goal'&&near(this.plan.subject,this.plan.focus))this.plan=null;
+  }
   // Put a replay straight up on the screen (fans in the stands see match replays here).
   play(plan){if(!plan)return;plan.elapsed=0;plan.priority=plan.priority??9;this.queue.length=0;this.plan=plan}
   update(recorder,now,dt){

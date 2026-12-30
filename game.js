@@ -437,6 +437,15 @@ function togglePanel(open,kind='pause'){
 }
 $('controls-btn').onclick=()=>togglePanel(true,'controls');
 $('pause-btn').onclick=()=>togglePanel(true);
+// Portrait phones see a "turn sideways" card, and the game waits behind it.
+const portraitPhone=window.matchMedia?.('(orientation: portrait) and (max-width: 700px)');
+const rotateBlocked=()=>!!portraitPhone?.matches&&!!document.body?.classList?.contains('touch-ui')&&!document.body.classList.contains('rotate-ok');
+$('rotate-ok-btn').onclick=()=>document.body?.classList?.add('rotate-ok');
+// Touch screens have no R key: the top bar's Replay button does the same (and skips a replay that's playing).
+$('replay-btn').onclick=()=>{
+  if(paused||shopOpen||menuOpen)return;
+  if(fullReplay)endReplay();else instantReplay();
+};
 $('close-btn').onclick=$('resume-btn').onclick=()=>togglePanel(false);
 $('panel').addEventListener('cancel',e=>{e.preventDefault();togglePanel(false)});
 function setMode(mode){
@@ -896,7 +905,7 @@ function frame(now){
   const dt=last?Math.min(.1,(now-last)/1000):1/60;last=now;
   pollPad(dt);
   if(touch.visible)padMove=[padMove[0]+touch.move[0],padMove[1]+touch.move[1]];
-  if(!paused&&(!shopOpen||fanView)&&!menuOpen){
+  if(!paused&&(!shopOpen||fanView)&&!menuOpen&&!rotateBlocked()){
     if(fullReplay){
       // The game waits while a full-screen replay plays.
       fullReplay.elapsed+=dt;if(fullReplay.elapsed>=fullReplay.duration)endReplay();

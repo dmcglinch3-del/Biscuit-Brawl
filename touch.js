@@ -64,7 +64,7 @@ export function touchLayout(w,h){
   const vmin=Math.min(w,h),short=h<=TOUCH_HUD.short;
   const clampSize=(v,lo,hi)=>Math.round(Math.max(lo,Math.min(hi,v)));
   const margin=clampSize(vmin*.035,10,26),gap=clampSize(vmin*.024,8,14);
-  const big=clampSize(vmin*.18,64,96),mid=clampSize(vmin*.125,46,66),small=clampSize(vmin*.105,40,54);
+  const big=clampSize(vmin*.18,64,96),mid=clampSize(vmin*.125,46,66),small=clampSize(vmin*.105,44,54);
   const top=short?TOUCH_HUD.topbar:TOUCH_HUD.topbarTall;
   const rects={};
   const put=(action,x,y,size)=>{rects[action]={x:Math.round(x),y:Math.round(y),w:size,h:size}};
