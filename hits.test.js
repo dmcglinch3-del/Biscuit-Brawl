@@ -8,6 +8,7 @@ import {RINK,benchAt,BENCH_SIDE,STAND_FRONT,standFloor} from './rink.js';
 import {HIT,speedFactor,injuryLoad,glassBroken,panelAt,netOff,breakStick,loseHelmet,onKnockdown,benchTarget} from './hits.js';
 import {captureState,restoreState} from './prediction.js';
 
+// Glass lives at Harbor Park; the default backyard rink has snowbanks instead (arenas.test.js).
 // Line up the player for a hit on one opponent, driving toward +z or -z boards.
 function lineUp(sim,{x=0,z=RINK.halfWidth-1.5,toward=1,speed=12,check=true}={}){
   const p=sim.player,opp=sim.bots.find(b=>b.team===1);
@@ -62,7 +63,7 @@ test('the biggest hits can knock off a helmet and snap a stick',()=>{
   assert.deepEqual(sim.feed.map(e=>e.type).slice(0,3),['injury','helmet','stick']);
 });
 test('a charged hit into the side glass shatters a panel and sends the skater into the crowd',()=>{
-  const sim=new Simulation();const {opp}=lineUp(sim,{x:-16});
+  const sim=new Simulation('harbor');const {opp}=lineUp(sim,{x:-16});
   const side=1,index=panelAt(-16,RINK.halfWidth-1);
   resolveContacts(sim,DT);
   assert.ok(glassBroken(sim,side,index));assert.ok(opp.ragdoll.escape);
@@ -82,7 +83,7 @@ test('a moderate hit at the boards knocks down without breaking glass',()=>{
   assert.ok(opp.ragdoll);assert.equal(sim.chaos.glass.length,0);assert.ok(!opp.ragdoll.escape);
 });
 test('glass in a match stops play, then the next faceoff brings everyone back',()=>{
-  const sim=new Simulation();sim.startMatch();advanceMatch(sim,2);
+  const sim=new Simulation('harbor');sim.startMatch();advanceMatch(sim,2);
   const m=sim.match;assert.equal(m.phase,'play');
   const {opp}=lineUp(sim,{x:14});
   resolveContacts(sim,DT);
@@ -180,10 +181,10 @@ test('a bot with a broken stick heads to its own bench and comes back armed',()=
   assert.ok(reached);assert.equal(Math.sign(bot.pos[2]),BENCH_SIDE);
 });
 test('hit state survives a snapshot round trip',()=>{
-  const sim=new Simulation();const {opp}=lineUp(sim,{x:-16});
+  const sim=new Simulation('harbor');const {opp}=lineUp(sim,{x:-16});
   resolveContacts(sim,DT);loseHelmet(sim,sim.player,[0,0,1]);
   const state=captureState(sim);
-  const copy=new Simulation();restoreState(copy,state);
+  const copy=new Simulation('harbor');restoreState(copy,state);
   assert.equal(copy.chaos.glass.length,1);assert.ok(copy.player.helmetOff);
   assert.ok(copy.bots[0].ragdoll.escape);assert.equal(copy.feed.length,sim.feed.length);
   sim.step(DT,{});copy.step(DT,{});
@@ -221,7 +222,7 @@ test('hit visuals draw finite geometry: props, loose nets, fallen goalies, broke
 });
 
 test('through the glass in a match, the skater lands on a seat where the camera can see them',()=>{
-  const sim=new Simulation();sim.startMatch();advanceMatch(sim,2);
+  const sim=new Simulation('harbor');sim.startMatch();advanceMatch(sim,2);
   const {opp}=lineUp(sim,{x:6});
   resolveContacts(sim,DT);
   assert.ok(opp.ragdoll?.escape);
@@ -241,7 +242,7 @@ test('the stands floor steps up row by row and is flat ice in the walkway',()=>{
 // ---------- fixes from the automated review of PR 3 ----------
 
 test('an earlier whistle waits for a skater sent through the glass to land',()=>{
-  const sim=new Simulation();sim.startMatch();advanceMatch(sim,2);
+  const sim=new Simulation('harbor');sim.startMatch();advanceMatch(sim,2);
   const m=sim.match;const {opp}=lineUp(sim,{x:14});
   resolveContacts(sim,DT);
   assert.ok(opp.ragdoll?.escape);
@@ -290,7 +291,7 @@ test('crashing the goalie on a shootout attempt ends it with no goal',()=>{
   assert.ok(m.timer>0&&m.phase==='shootout','on to the next shooter');
 });
 test('restoring a snapshot drops queued glass effects and survives a snapshot with no arena state',()=>{
-  const sim=new Simulation();const before=captureState(sim);
+  const sim=new Simulation('harbor');const before=captureState(sim);
   lineUp(sim,{x:-16});resolveContacts(sim,DT);
   assert.equal(sim.shatters.length,1);
   restoreState(sim,before);

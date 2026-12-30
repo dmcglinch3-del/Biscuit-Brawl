@@ -12,7 +12,7 @@ const fragment=[
 '#version 300 es',
 'precision highp float;',
 'in vec3 vPos; in vec3 vNormal; in vec3 vColor;',
-'uniform vec3 uEye; uniform vec3 uFan; uniform float uAlpha;',
+'uniform vec3 uEye; uniform vec3 uFan; uniform float uAlpha; uniform vec3 uFog;',
 'out vec4 outColor;',
 'float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}',
 'void main(){',
@@ -49,7 +49,7 @@ const fragment=[
 '   }',
 ' }',
 ' float dist=length(uEye-vPos);float fog=smoothstep(28.0,80.0,dist)*0.58;',
-' lit=mix(lit,vec3(0.45,0.32,0.46),fog);',
+' lit=mix(lit,uFog,fog);',
 ' lit+=(hash(gl_FragCoord.xy)-0.5)*0.003;',
 ' outColor=vec4(lit,uAlpha);',
 '}'
@@ -95,7 +95,9 @@ export class Renderer{
     gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(p));
     this.program=p;gl.useProgram(p);
     this.vp=gl.getUniformLocation(p,'uVP');this.eye=gl.getUniformLocation(p,'uEye');this.alpha=gl.getUniformLocation(p,'uAlpha');
-    this.fan=gl.getUniformLocation(p,'uFan');this.dynamic=this.mesh();
+    this.fan=gl.getUniformLocation(p,'uFan');this.fogAt=gl.getUniformLocation(p,'uFog');this.dynamic=this.mesh();
+    // Each arena tints the distance its own way (Harbor Park's sunset purple by default).
+    this.fog=[.45,.32,.46];this.sky=[.47,.36,.52];
     gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.clearColor(0,0,0,0);
   }
   mesh(){
@@ -160,6 +162,7 @@ export class Renderer{
     gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),gl.DYNAMIC_DRAW);gl.drawArrays(gl.TRIANGLES,0,6);
     gl.bindVertexArray(null);gl.bindTexture(gl.TEXTURE_2D,null);gl.useProgram(this.program);
   }
+  setFog(fog,sky=fog){this.fog=[...fog];this.sky=[...sky]}
   staticMesh(batch){const m=this.mesh();this.upload(m,batch,this.gl.STATIC_DRAW);return m}
   updateMesh(m,batch){this.upload(m,batch,this.gl.STATIC_DRAW)}
   draw(mesh){
@@ -174,11 +177,11 @@ export class Renderer{
   frame(vp,eye,solid,glass,dynamic,cones=null,fan=null,extras=[],opts={}){
     const gl=this.gl,target=opts.target;
     gl.bindFramebuffer(gl.FRAMEBUFFER,target?target.fb:null);
-    if(target){gl.viewport(0,0,target.w,target.h);gl.clearColor(.47,.36,.52,1)}
+    if(target){gl.viewport(0,0,target.w,target.h);gl.clearColor(this.sky[0],this.sky[1],this.sky[2],1)}
     else{gl.viewport(0,0,this.canvas.width,this.canvas.height);gl.clearColor(0,0,0,0)}
     gl.useProgram(this.program);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
     gl.uniformMatrix4fv(this.vp,false,vp);gl.uniform3fv(this.eye,eye);gl.uniform1f(this.alpha,1);
-    gl.uniform3fv(this.fan,fan||[0,0,0]);
+    gl.uniform3fv(this.fan,fan||[0,0,0]);gl.uniform3fv(this.fogAt,this.fog);
     this.draw(solid);if(cones)this.draw(cones);
     for(const m of extras)this.draw(m);
     gl.uniform3fv(this.fan,[0,0,0]);

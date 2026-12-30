@@ -10,14 +10,22 @@ import {updateCamera} from './camera.js';
 import {RinkAudio} from './audio.js';
 import {IceEffects} from './effects.js';
 import {FanClub,fanItems} from './fans.js';
-import {buildPlaza,makeFan,moveFan,nearestStall,fanCamera,drawFans,stalls,floorAt} from './concourse.js';
+import {makeFan,moveFan,nearestStall,fanCamera,drawFans,stalls,floorAt} from './concourse.js';
+import {buildScene} from './backyard.js';
+import {ARENA_ORDER,ARENA_KEY,arenaById,chooseArena} from './arenas.js';
 import {createTouchControls} from './touch.js';
 import {ReplayRecorder,Jumbotron,planReplay,sampleClip,replayTime,playbackRate,replayCamera,highlightFor} from './replay.js';
 import {CELEBRATIONS,signatureFor,nextCelebration,celebrationName,celebrationPose,celebrationCamera} from './celebrations.js';
 import {fightPrompt} from './fights.js';
 import {BOXES,BOX_SIDE,boxTime} from './penalties.js';
 
-const $=id=>document.getElementById(id),canvas=$('game'),sim=new Simulation();
+const $=id=>document.getElementById(id),canvas=$('game');
+// Phase 7: the arena to open in. The backyard rink unless ?arena= or a saved pick says otherwise.
+let savedArena=null;try{savedArena=localStorage.getItem(ARENA_KEY)}catch{}
+const sim=new Simulation(chooseArena({search:typeof location!=='undefined'?location.search:'',stored:savedArena}));
+// Only Harbor Park has a concourse to walk; elsewhere fan view is the broadcast camera.
+const walkable=()=>sim.arena.concourse;
+const fanViewName=()=>walkable()?'Fan view':'TV view';
 const audio=new RinkAudio();
 const effects=new IceEffects();
 let fanSaved={};try{fanSaved=JSON.parse(localStorage.getItem('rinkside-fans')||'{}')}catch{}
@@ -40,11 +48,12 @@ function setFanView(on){
   if(on){
     if(document.pointerLockElement)document.exitPointerLock();
     Object.assign(fan,makeFan());
+    if(!walkable()){fan.tv=true;fan.cam=[...(sim.pucks[0]?.pos||[0,0,0])]}
   }else{
     cameraState.focus=null;cameraState.lookYaw=cameraState.yaw=camYaw=sim.player.yaw;
     cameraState.reverse=0;pitch=0;
   }
-  $('fan-view-btn').textContent=on?'Skater view':'Fan view';
+  $('fan-view-btn').textContent=on?'Skater view':fanViewName();
   $('look-btn').classList.toggle('hidden',on);
   $('fan-banner').classList.toggle('hidden',!on);
   $('poke-btn').classList.toggle('hidden',on);
@@ -52,6 +61,11 @@ function setFanView(on){
   if(on)$('toast').classList.remove('show');else toast('Skater view');
 }
 function toggleTV(){
+  if(!walkable()){
+    // No concourse here: the broadcast is all there is to watch from.
+    if(fanView)toast('Walk the stands at Harbor Park');else setFanView(true);
+    return;
+  }
   if(!fanView)setFanView(true);
   fan.tv=!fan.tv;
   if(fan.tv)fan.cam=[...(sim.pucks[0]?.pos||[0,0,0])];
@@ -60,7 +74,7 @@ function toggleTV(){
 function useItem(id){
   const item=fanItems.find(i=>i.id===id);
   if(!item||!fans.inventory[id])return false;
-  if(item.kind==='throw'&&!fanView)return false;
+  if(item.kind==='throw'&&(!fanView||!walkable()))return false;
   const target=sim.pucks[0];
   const lead=target?add(target.pos,mul(target.vel,.55)):[0,0,0];
   const landing=[clamp(lead[0],-25,25),.1,clamp(lead[2],-10,10)];
@@ -76,6 +90,7 @@ function useItem(id){
 }
 function pressThrow(){
   const item=fanItems.find(i=>i.id===selected&&fans.inventory[i.id])||fanItems.find(i=>i.kind==='throw'&&fans.inventory[i.id]);
+  if(!walkable()){toast('Throws are at Harbor Park');return}
   if(!item){openPhone('bag');return}
   if(!useItem(item.id))toast('Wait for the ice to clear');
 }
@@ -103,12 +118,13 @@ function renderShop(){
       if(choice){btn.classList.toggle('on',on);btn.setAttribute('aria-pressed',on?'true':'false')}
     };
   }
-  const walk=()=>{closeShop();if(!fanView)setFanView(true);fan.tv=false};
+  const walk=()=>{closeShop();if(!walkable())return;if(!fanView)setFanView(true);fan.tv=false};
   if(page==='live'){
-    title('Game night',sim.match?'Harbor  '+sim.match.score.join(' - ')+'  Ember':'Follow the puck or take a walk around Harbor Park.');
+    title('Game night',sim.match?'Harbor  '+sim.match.score.join(' - ')+'  Ember':walkable()?'Follow the puck or take a walk around Harbor Park.':'Follow the puck from above the backyard boards.');
     const tv=card(sim.match?'Harbor vs Ember':'Practice rink','Watch the action from above the boards.','BRAWL TV');
-    tv(fan.tv?'Back to plaza':'Watch live',()=>{closeShop();toggleTV()});
-    if(!fanView)tv('Walk the stadium',walk);
+    if(walkable())tv(fan.tv?'Back to plaza':'Watch live',()=>{closeShop();toggleTV()});
+    else tv(fanView?'Back to skating':'Watch live',()=>{closeShop();setFanView(!fanView)});
+    if(!fanView&&walkable())tv('Walk the stadium',walk);
     if(sim.match){
       card(sim.goalies.map(g=>(g.team?'EMBER':'HARBOR')+' LV '+g.level).reverse().join('   /   '),'Each goalie gains speed and reach at 3 and 6 saves.','GOALIES');
       const choices=card('Who scores next?',pick===null?'Call it right for 15 coins. No entry cost.':'Locked in for '+(pick?'Ember':'Harbor')+'.','FAN PICK',true);
@@ -123,6 +139,11 @@ function renderShop(){
   if(page==='coins'){
     title('Coin history','Earn 5 every 20 seconds, 8 per save, 20 per goal and 15 for a correct fan pick.');
     for(const entry of fans.ledger)card((entry.n>0?'+':'')+entry.n+'   /   '+entry.why);
+    return;
+  }
+  if(page==='stand'&&!walkable()){
+    title('No stands here','The Squid Shack and Snack Bar are at Harbor Park. Pick Harbor Park in the Play match menu to shop and throw.');
+    card('Harbor Park','Stands, a plaza, the Squid Shack and the Snack Bar.','ANOTHER ARENA');
     return;
   }
   if(page==='stand'&&!canBuy){
@@ -141,7 +162,8 @@ function renderShop(){
     if(buying)btn('Buy for '+item.price,()=>{
       if(nearestStall(fan).atCounter&&fans.buy(item.id)){selected=item.kind==='throw'?item.id:selected;renderShop();showCoins();audio.hit(.38)}
     },fans.balance<item.price);
-    else btn(item.kind==='throw'?'Throw now':'Enjoy',()=>{if(!fanView)setFanView(true);if(!useItem(item.id))toast('Wait for a free throw')});
+    else if(item.kind==='throw'&&!walkable())btn('Throw at Harbor Park',()=>{},true);
+    else btn(item.kind==='throw'?'Throw now':'Enjoy',()=>{if(!fanView&&walkable())setFanView(true);if(!useItem(item.id))toast('Wait for a free throw')});
   }
 }
 function closeShop(){
@@ -171,16 +193,36 @@ $('sound-btn').onclick=()=>{
 };
 let renderer;
 try{renderer=new Renderer(canvas)}catch(e){console.error(e);$('error').classList.remove('hidden');throw e}
-const arena=buildArena();buildPlaza(arena.solid);
-const solid=renderer.staticMesh(arena.solid),glass=renderer.staticMesh(arena.glass),cones=renderer.staticMesh(arena.cones);
-const netMeshes=arena.nets.map(n=>renderer.staticMesh(n));
+const scene=buildScene(sim.arena.id);
+const solid=renderer.staticMesh(scene.solid),glass=renderer.staticMesh(scene.glass),cones=renderer.staticMesh(scene.cones);
+const netMeshes=scene.nets.map(n=>renderer.staticMesh(n));
 let glassKey='',feedSeen=0,lastPhase=null;
 // Rebuild the glass when a pane breaks or is replaced; the nets swap to a loose copy while off.
 function arenaMeshes(){
   const key=sim.chaos.glass.map(g=>g.side+':'+g.index).sort().join(',');
-  if(key!==glassKey){glassKey=key;renderer.updateMesh(glass,buildGlass(sim.chaos.glass))}
+  if(key!==glassKey){glassKey=key;if(sim.arena.glass)renderer.updateMesh(glass,buildGlass(sim.chaos.glass))}
   return netMeshes.filter((_,i)=>!netOff(sim,i?1:-1));
 }
+// Phase 7: switching arenas rebuilds the scenery and relabels the menus. The ice is the same everywhere.
+// save: only a pick in the menu is remembered, so opening the game never overwrites a newer pick.
+function applyArena(id,{save=false}={}){
+  const was=sim.arena.id,a=sim.setArena(arenaById(id).id);
+  if(save)try{localStorage.setItem(ARENA_KEY,a.id)}catch{}
+  if(a.id!==was){const s=buildScene(a.id);renderer.updateMesh(solid,s.solid);renderer.updateMesh(glass,s.glass);glassKey=''}
+  renderer.setFog(a.fog,a.sky);
+  document.body?.classList?.toggle('arena-backyard',a.id==='backyard');
+  $('menu-league').textContent=a.league;
+  $('phone-eyebrow').textContent=a.name.toUpperCase()+'  /  FAN PHONE';
+  if(!fanView)$('fan-view-btn').textContent=fanViewName();
+  for(const b of ['tv-btn','throw-btn','cheer-btn'])$(b).classList.toggle('hidden',!a.concourse);
+  if(fanView&&!a.concourse)fan.tv=true;
+  for(const k of ARENA_ORDER){
+    const btn=$('arena-'+k+'-btn');btn.classList.toggle('on',k===a.id);btn.setAttribute('aria-pressed',k===a.id?'true':'false');
+  }
+  return a;
+}
+for(const k of ARENA_ORDER)$('arena-'+k+'-btn').onclick=()=>applyArena(k,{save:true});
+applyArena(sim.arena.id);
 // Phase 2: replays, the Jumbotron and goal celebrations.
 const recorder=new ReplayRecorder(),jumbotron=new Jumbotron(),replayBatch=new Batch();
 let fullReplay=null,goalMoment=null,watchPhase=null,jumboTarget;
@@ -204,7 +246,7 @@ const JUMBO_QUADS=[1,-1].map(side=>{
 const frameNets=frame=>netMeshes.filter((_,i)=>!frame.nets.find(n=>n.dir===(i?1:-1))?.off);
 function drawFrameActors(b,frame){
   const t=frame.t;
-  drawCrowdMotion(b,t,frame.hype>0);
+  if(sim.arena.crowd)drawCrowdMotion(b,t,frame.hype>0);
   for(const q of frame.props)drawProp(b,q);
   for(const net of frame.nets)if(net.off)drawLooseNet(b,net);
   for(const s of [frame.player,...frame.bots])if(s.ragdoll)drawRagdoll(b,s);else drawSkater(b,s,t,s.id==='you');
@@ -341,7 +383,7 @@ window.addEventListener('keydown',e=>{
     e.preventDefault();return;
   }
   if(!paused&&code==='KeyV'&&!e.repeat){setFanView(!fanView);return}
-  if(!paused&&fanView&&code==='KeyG'&&!e.repeat){$('cheer-btn').click();return}
+  if(!paused&&fanView&&code==='KeyG'&&!e.repeat){if(sim.arena.crowd)$('cheer-btn').click();return}
   if(!paused&&code==='KeyB'&&!e.repeat){$('shop-btn').click();return}
   if(!paused&&code==='KeyP'&&!e.repeat){
     showPhysics=!showPhysics;$('physics-hud').classList.toggle('hidden',!showPhysics);return;
@@ -719,7 +761,7 @@ function render(dt){
     b.ring(x,.043,0,r,r,.13,'#ff3c2f',32);
     b.ring(x,.044,0,r+.22,r+.22,.075,'#ffbb3e',32);
   }
-  drawCrowdMotion(b,sim.time,match?.phase==='goal'||sim.chaos.hype>0);
+  if(sim.arena.crowd)drawCrowdMotion(b,sim.time,match?.phase==='goal'||sim.chaos.hype>0);
   for(const q of sim.chaos.props)drawProp(b,q);
   for(const net of sim.chaos.nets)if(net.off)drawLooseNet(b,net);
   if(p.stickBroken&&!fanView){
@@ -740,7 +782,8 @@ function render(dt){
   if(sim.mode==='targets')drawTargets(b,sim.targetFlash);
   for(const puck of sim.pucks)drawPuck(b,puck);
   fans.draw(b);
-  if(fanView)drawFans(b,fan,fans.team,sim.time,fans.celebrate>0,!fan.tv);
+  // The walking fans live on Harbor Park's concourse.
+  if(fanView&&walkable())drawFans(b,fan,fans.team,sim.time,fans.celebrate>0,!fan.tv);
   const w=canvas.clientWidth,h=canvas.clientHeight;
   // The Jumbotron: render the replay into its own picture, then show it on the scoreboard and in an inset.
   const show=jumbotron.update(recorder,sim.time,paused?0:dt),screen=show&&jumbo();
@@ -751,14 +794,15 @@ function render(dt){
       const cam=replayCamera(show,frame,show.elapsed),jb=replayBatch;jb.used=0;
       drawFrameActors(jb,frame);
       renderer.frame(matmul(perspective(1.0,screen.w/screen.h,.08,125),lookAt(cam.eye,cam.at)),cam.eye,solid,glass,jb,null,null,frameNets(frame),{target:screen});
-      screens=JUMBO_QUADS.map(quad=>({tex:screen.tex,quad}));
+      // Harbor Park shows it on the center scoreboard; the backyard has only the inset.
+      screens=sim.arena.jumbotron?JUMBO_QUADS.map(quad=>({tex:screen.tex,quad})):[];
       // The inset waits out the goal celebration (the goal replay follows it) and sits below a banner.
       if(!drawing&&(!fanView||fan.tv)&&match?.phase!=='goal'){
         const iw=Math.min(w*.26,340),ih=iw/2.745,x0=(w-iw)/2,y0=insetTop(96);
         overlay={tex:screen.tex,rect:[x0/w*2-1,1-(y0+ih)/h*2,(x0+iw)/w*2-1,1-y0/h*2]};
         const fr=$('jumbo-frame');fr.classList.remove('hidden');
         Object.assign(fr.style,{left:(x0-5)+'px',top:(y0-21)+'px',width:(iw+10)+'px',height:(ih+26)+'px'});
-        $('jumbo-label').textContent='JUMBOTRON  /  '+show.label+(playbackRate(show,show.elapsed)<.5?'  /  SLOW MO':'');
+        $('jumbo-label').textContent=(sim.arena.jumbotron?'JUMBOTRON':'REPLAY')+'  /  '+show.label+(playbackRate(show,show.elapsed)<.5?'  /  SLOW MO':'');
       }
     }
   }
@@ -854,7 +898,7 @@ function render(dt){
     const {stall,dist,atCounter}=nearestStall(fan);
     const exterior=Math.abs(fan.z)>32||Math.abs(fan.x)>47;
     $('fan-location').textContent=fan.tv?'Brawl TV':atCounter?stall.name:exterior?'Harbor Plaza':Math.abs(fan.z)<22&&Math.abs(fan.x)<2?'Lower bowl':'Main concourse';
-    $('fan-guide').textContent=fan.tv?'Live puck camera  /  T to return':atCounter?'Press E to order  /  B for your bag':'WASD walk  /  B phone  /  '+stall.name+' '+Math.ceil(dist)+' m';
+    $('fan-guide').textContent=fan.tv?(walkable()?'Live puck camera  /  T to return':'Live puck camera  /  V for skater view'):atCounter?'Press E to order  /  B for your bag':'WASD walk  /  B phone  /  '+stall.name+' '+Math.ceil(dist)+' m';
     $('tv-btn').textContent=fan.tv?'T / Walk':'T / Live TV';
     $('rotate-btn').classList.toggle('hidden',fan.tv);
     $('throw-btn').textContent='F / Throw  '+fanItems.filter(i=>i.kind==='throw').reduce((n,i)=>n+fans.inventory[i.id],0);

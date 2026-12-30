@@ -3,7 +3,7 @@ import {RINK,STRAIGHT,BENCHES,BENCH_SIDE,benchAt} from './rink.js';
 import {PANELS,PANEL_WIDTH} from './hits.js';
 import {BOXES,BOX_SIDE} from './penalties.js';
 const rnd=i=>{const x=Math.sin(i*78.233+19.19)*43758.5453;return x-Math.floor(x)};
-function perimeter(hx,hz,r){
+export function perimeter(hx,hz,r){
   const out=[];
   for(let q=0;q<4;q++){
     const cx=(q===0||q===3)?hx-r:-hx+r,cz=(q<2)?hz-r:-hz+r;
@@ -11,13 +11,13 @@ function perimeter(hx,hz,r){
   }
   return out;
 }
-function strip(b,path,y0,y1,col){
+export function strip(b,path,y0,y1,col){
   for(let i=0;i<path.length;i++){
     const a=path[i],c=path[(i+1)%path.length];
     b.quad([a[0],y0,a[1]],[c[0],y0,c[1]],[c[0],y1,c[1]],[a[0],y1,a[1]],col);
   }
 }
-function rail(b,path,y,r,col){
+export function rail(b,path,y,r,col){
   for(let i=0;i<path.length;i++){const a=path[i],c=path[(i+1)%path.length];b.tube([a[0],y,a[1]],[c[0],y,c[1]],r,r,col,6)}
 }
 const glyph={
@@ -67,7 +67,7 @@ function arc(b,x,z,r,a0,a1,col,width,y=.018){
     b.line([x+r*Math.cos(a),y,z+r*Math.sin(a)],[x+r*Math.cos(c),y,z+r*Math.sin(c)],width,col);
   }
 }
-function crease(b,x,dir){
+export function crease(b,x,dir){
   // The entire goal and the ice behind it remain inside the boards.
   b.disc(x,.012,0,1.28,1.58,'#84c5df');
   arc(b,x,0,1.58,dir>0?Math.PI/2:-Math.PI/2,dir>0?Math.PI*1.5:Math.PI/2,'#c34b4d',.08);
@@ -131,7 +131,7 @@ export function drawCrowdMotion(b,time,goal=false){
     }
   }
 }
-function spectator(b,x,y,z,i,side){
+export function spectator(b,x,y,z,i,side){
   const coat=['#ff5945','#327eaf','#fdb344','#47aa89','#ac6298','#fff6cf'][Math.floor(rnd(i+12)*6)];
   const skin=['#b87c57','#e1a983','#87583f','#d1946c'][Math.floor(rnd(i*13)*4)];
   b.ellipsoid([x,y+.64,z],[.27,.34,.28],coat,6,4);
@@ -186,11 +186,11 @@ function penaltyBoxes(b){
     b.box([cx,1.17,z*(hz+.03)],[1.15,.05,.05],'#edbb56');
   }
 }
-export function buildArena(){
-  const b=new Batch();
+// The ice and its markings, shared by every arena (they all use the same surface).
+// crest: Harbor Park's shield at center ice; scratches: how worn the ice looks.
+export function iceSurface(b,{crest:withCrest=true,ice='#b9dce7',scratches=580}={}){
   const hx=RINK.halfLength,hz=RINK.halfWidth,path=perimeter(hx,hz,RINK.corner);
-  const ice='#b9dce7',white='#e6f2f4',navy='#18374f',steel='#365773',blue='#286a9b',red='#c34b4d',gold='#edbb56';
-  b.box([0,-.5,0],[94,.85,64],'#30475a');
+  const white='#e6f2f4',blue='#286a9b',red='#c34b4d';
   for(let i=0;i<path.length;i++){
     const a=path[i],c=path[(i+1)%path.length];
     b.tri([0,0,0],[a[0],0,a[1]],[c[0],0,c[1]],ice,[0,1,0],[0,1,0],[0,1,0]);
@@ -203,15 +203,17 @@ export function buildArena(){
     b.line([x,.01,-extent],[x,.01,extent],.1,red);
   }
   b.ring(0,.012,0,4.57,4.57,.10,blue);b.disc(0,.014,0,.22,.22,blue);
-  const crest=(u,v,y=.024)=>[v,y,u],shield=[[-1.45,1.55],[1.45,1.55],[1.32,-.55],[0,-1.85],[-1.32,-.55]];
-  for(let i=0;i<shield.length;i++){
-    const a=shield[i],c=shield[(i+1)%shield.length];
-    b.tri(crest(0,0),crest(...a),crest(...c),'#346785',[0,1,0],[0,1,0],[0,1,0]);
-    b.line(crest(...a,.028),crest(...c,.028),.10,'#d5ae64');
+  if(withCrest){
+    const crest=(u,v,y=.024)=>[v,y,u],shield=[[-1.45,1.55],[1.45,1.55],[1.32,-.55],[0,-1.85],[-1.32,-.55]];
+    for(let i=0;i<shield.length;i++){
+      const a=shield[i],c=shield[(i+1)%shield.length];
+      b.tri(crest(0,0),crest(...a),crest(...c),'#346785',[0,1,0],[0,1,0],[0,1,0]);
+      b.line(crest(...a,.028),crest(...c,.028),.10,'#d5ae64');
+    }
+    const rs=[[-.7,-.88],[-.7,.98],[.32,.98],[.68,.63],[.62,.14],[-.64,.14]];
+    for(let i=1;i<rs.length;i++)b.line(crest(...rs[i-1],.031),crest(...rs[i],.031),.22,white);
+    b.line(crest(-.04,.14,.031),crest(.77,-.89,.031),.23,white);
   }
-  const rs=[[-.7,-.88],[-.7,.98],[.32,.98],[.68,.63],[.62,.14],[-.64,.14]];
-  for(let i=1;i<rs.length;i++)b.line(crest(...rs[i-1],.031),crest(...rs[i],.031),.22,white);
-  b.line(crest(-.04,.14,.031),crest(.77,-.89,.031),.23,white);
   for(const x of [-RINK.faceX,RINK.faceX])for(const z of [-RINK.faceZ,RINK.faceZ]){
     b.ring(x,.015,z,4.57,4.57,.095,red);b.disc(x,.016,z,.22,.22,red);
     for(const sx of [-1,1])for(const sz of [-1,1]){
@@ -220,10 +222,32 @@ export function buildArena(){
     }
   }
   for(const x of [-5.64,5.64])for(const z of [-RINK.faceZ,RINK.faceZ])b.disc(x,.014,z,.22,.22,red);
-  for(let i=0;i<580;i++){
+  for(let i=0;i<scratches;i++){
     const x=(rnd(i*4+1)-.5)*54,z=(rnd(i*4+2)-.5)*23,a=rnd(i*4+3)*Math.PI,l=.12+rnd(i*4+4)*.9;
     b.line([x,.003,z],[x+Math.cos(a)*l,.003,z+Math.sin(a)*l],.012,'#c5e2e9');
   }
+}
+// The practice station markers on the ice.
+export function buildCones(){
+  const white='#e6f2f4';
+  const cones=new Batch();
+  for(const st of stations){
+    cones.ring(st.pos[0],.023,st.pos[2],1.32,1.32,.10,st.col);
+    cones.disc(st.pos[0],.02,st.pos[2],.28,.28,st.col);
+    for(const d of [-1,1]){
+      const x=st.pos[0]+d*1.55,z=st.pos[2];
+      cones.tube([x,.02,z],[x,.44,z],.15,.035,st.col,8);
+      cones.tube([x,.19,z],[x,.25,z],.1,.08,white,8);
+    }
+  }
+  return cones;
+}
+export function buildArena(){
+  const b=new Batch();
+  const hx=RINK.halfLength,hz=RINK.halfWidth,path=perimeter(hx,hz,RINK.corner);
+  const ice='#b9dce7',white='#e6f2f4',navy='#18374f',steel='#365773',blue='#286a9b',red='#c34b4d',gold='#edbb56';
+  b.box([0,-.5,0],[94,.85,64],'#30475a');
+  iceSurface(b);
   strip(b,path,0,.19,gold);strip(b,path,.19,1.18,white);
   strip(b,path,1.18,1.27,blue);rail(b,path,1.28,.055,blue);
   rail(b,path,3.04,.045,'#809dae');
@@ -324,16 +348,6 @@ export function buildArena(){
     b.box([0,8.8,side*1.57],[3.4,1.24,.035],'#0a2235');
     sign(b,'LIVE',[0,8.9,side*1.60],[side,0,0],[0,1,0],.12,'#9ce8f7');
   }
-  const cones=new Batch();
-  for(const st of stations){
-    cones.ring(st.pos[0],.023,st.pos[2],1.32,1.32,.10,st.col);
-    cones.disc(st.pos[0],.02,st.pos[2],.28,.28,st.col);
-    for(const d of [-1,1]){
-      const x=st.pos[0]+d*1.55,z=st.pos[2];
-      cones.tube([x,.02,z],[x,.44,z],.15,.035,st.col,8);
-      cones.tube([x,.19,z],[x,.25,z],.1,.08,white,8);
-    }
-  }
-  return {solid:b,glass:buildGlass(),nets:[buildNet(-1),buildNet(1)],cones};
+  return {solid:b,glass:buildGlass(),nets:[buildNet(-1),buildNet(1)],cones:buildCones()};
 }
 

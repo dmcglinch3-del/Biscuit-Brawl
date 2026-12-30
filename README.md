@@ -8,7 +8,7 @@ Open the standalone HTML in a current browser with WebGL 2 support. Choose **Sta
 
 Matches have faceoffs, a running scoreboard, three 3-minute periods, sudden-death overtime and a shootout. Goals trigger a brief celebration and camera cut. Use **Play match** to restart or switch to practice.
 
-The original visual design uses a warm sunset, an open-air rink, colorful stands and team uniforms. Slugger Society screenshots informed the broad presentation direction.
+The original visual design uses a warm sunset, an open-air rink, colorful stands and team uniforms (Harbor Park), and a snowy back yard at dusk (the backyard rink). Slugger Society screenshots informed the broad presentation direction.
 
 | Action | Control |
 | --- | --- |
@@ -23,19 +23,29 @@ The original visual design uses a warm sunset, an open-air rink, colorful stands
 | Backward stance | Hold left Shift |
 | Drop the gloves after a big hit, or accept a fight | G |
 | Activate station | E |
-| Fan view | V |
+| Fan view (the broadcast camera, TV view, outside Harbor Park) | V |
 | Fan phone | B |
-| Walk and rotate the view in fan mode | WASD and Q |
-| Order at a counter | E |
-| Throw a souvenir | F |
+| Walk and rotate the view in fan mode (Harbor Park) | WASD and Q |
+| Order at a counter (Harbor Park) | E |
+| Throw a souvenir (Harbor Park) | F |
 | Toggle the puck camera | T |
-| Cheer in fan view | G |
+| Cheer in fan view (Harbor Park) | G |
 | Pause | Esc |
 | Physics telemetry | P |
 
+## Arenas
+
+Pick the arena on the home card (**Play match** opens it). Your pick is saved in the browser, and `?arena=harbor` or `?arena=backyard` in the address opens a specific one.
+
+- **Backyard rink** (the default): the same ice in a snowy back yard at dusk. Painted plywood boards with nothing on top, snowbanks behind the side boards, floodlights and string lights, the house and its deck at one end, a fence and pine trees. Without glass, a hit that would shatter a pane at Harbor Park flips the skater over the boards into the snowbank instead; they climb back on and play goes on. In front of a sin bin there's no snow, so the skater lands in the lawn chairs. Benches, the sin bins (lawn chairs across from the benches) and broken-stick swaps work as usual. Fan view is the broadcast camera (TV view), replays play in the inset at the top of the screen, and there are no stands, counters or throws.
+- **Harbor Park**: the stadium, with glass, stands, the concourse and plaza, the Squid Shack and Snack Bar, the Jumbotron and fan mode.
+- **Frozen pond**: coming later.
+
+Every arena uses the same playing surface, so skating, faceoffs, goalies and the AI play the same everywhere.
+
 ## Spectate
 
-Choose Spectate for an AI exhibition, or press V in a match to let a bot skate in your place. The game continues while you use the phone in fan mode. Press V again to take over. Use T for the broadcast, Q to rotate the walking camera and G to cheer. Follow the gold arrows through the gate to the plaza. The center stairs lead to the glass.
+At Harbor Park, choose Spectate for an AI exhibition, or press V in a match to let a bot skate in your place. The game continues while you use the phone in fan mode. Press V again to take over. Use T for the broadcast, Q to rotate the walking camera and G to cheer. Follow the gold arrows through the gate to the plaza. The center stairs lead to the glass.
 
 From the starting spot, walk right to the purple Squid Shack. Press E in the gold circle. The red Snack Bar sells food and drinks. Buy at a stand, then open the phone bag with B or throw the selected item with F. A throw cuts to the puck camera. Squids and rats briefly stun a nearby skater or deflect a loose puck once. Confetti is cosmetic.
 
@@ -81,7 +91,7 @@ Forward speed and coasting are unchanged. Steering eases into turns and the skat
 
 Big hits now leave marks. A knocked-down skater gets back up shaken: slower for a few seconds, with a limp or circling stars after the hardest hits. The hardest checks can knock a helmet off.
 
-- **Glass:** drive a hard check (a strong closing hit or a charged check, about the BOOM level) into the side glass and the panel shatters. The skater flies into the front rows, the crowd erupts and the referee stops play while the panel is replaced. Outside a match the skater climbs back over and the pane is swapped after a few seconds.
+- **Glass (Harbor Park):** drive a hard check (a strong closing hit or a charged check, about the BOOM level) into the side glass and the panel shatters. The skater flies into the front rows, the crowd erupts and the referee stops play while the panel is replaced. Outside a match the skater climbs back over and the pane is swapped after a few seconds. At the backyard rink the same hit sends the skater into the snowbank behind the boards.
 - **Benches:** Harbor's and Ember's benches sit along the far boards with no glass. A solid hit there flips the skater onto the bench, and they climb back over the boards while play goes on.
 - **Goalie crashes:** skating hard into a goalie, or sliding into one after a hit, knocks the goalie down, sends the glove, blocker, stick and mask flying and pushes the net off its pegs. No goal counts while the net is off. In a match the whistle goes, and a deliberate crash by the attacking team is called goaltender interference (30 seconds in the penalty box).
 - **Broken sticks:** a full-power slapshot or a big hit can snap a stick. Without a stick you can't shoot, pass, poke check or pick up the puck. Skate to your bench gate (the gold ring, also marked on the map) for a new one. The next stoppage also hands everyone a new stick and their helmet.

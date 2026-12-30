@@ -11,6 +11,7 @@ import {initChaos,onKnockdown,onRecover,updateHits,repairArena,clearHitState} fr
 import {startTrick,updateTrick,trickShot,clearTrick,trickMove} from './tricks.js';
 import {initFights,clearFights,noteBigHit,updateFights} from './fights.js';
 import {updatePenalties,clearPenalties} from './penalties.js';
+import {arenaById,DEFAULT_ARENA} from './arenas.js';
 export const DT=1/120;
 export function makeSkater(id,team,position,yaw,kind='skater'){
   return {id,team,kind,pos:[...position],vel:[0,0,0],yaw,stamina:1,sprint:false,exhausted:false,side:1,
@@ -18,7 +19,9 @@ export function makeSkater(id,team,position,yaw,kind='skater'){
     stride:0,deke:0,poke:0,check:0,action:0,possessCooldown:0,stickSide:1,dekeReturn:0,home:[...position],think:0};
 }
 export class Simulation{
-  constructor(){this.reset()}
+  constructor(arena=DEFAULT_ARENA){this.arena=arenaById(arena);this.reset()}
+  // Phase 7: which arena the match is in. It decides whether hard hits break glass or end in a snowbank.
+  setArena(id){this.arena=arenaById(id);repairArena(this);return this.arena}
   reset(){
     this.match=null;this.spectating=false;
     this.player=makeSkater('you',0,[0,0,0],Math.PI/2);
