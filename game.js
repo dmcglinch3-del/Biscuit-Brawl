@@ -204,9 +204,10 @@ function arenaMeshes(){
   return netMeshes.filter((_,i)=>!netOff(sim,i?1:-1));
 }
 // Phase 7: switching arenas rebuilds the scenery and relabels the menus. The ice is the same everywhere.
-function applyArena(id){
+// save: only a pick in the menu is remembered, so opening the game never overwrites a newer pick.
+function applyArena(id,{save=false}={}){
   const was=sim.arena.id,a=sim.setArena(arenaById(id).id);
-  try{localStorage.setItem(ARENA_KEY,a.id)}catch{}
+  if(save)try{localStorage.setItem(ARENA_KEY,a.id)}catch{}
   if(a.id!==was){const s=buildScene(a.id);renderer.updateMesh(solid,s.solid);renderer.updateMesh(glass,s.glass);glassKey=''}
   renderer.setFog(a.fog,a.sky);
   document.body?.classList?.toggle('arena-backyard',a.id==='backyard');
@@ -220,7 +221,7 @@ function applyArena(id){
   }
   return a;
 }
-for(const k of ARENA_ORDER)$('arena-'+k+'-btn').onclick=()=>applyArena(k);
+for(const k of ARENA_ORDER)$('arena-'+k+'-btn').onclick=()=>applyArena(k,{save:true});
 applyArena(sim.arena.id);
 // Phase 2: replays, the Jumbotron and goal celebrations.
 const recorder=new ReplayRecorder(),jumbotron=new Jumbotron(),replayBatch=new Batch();

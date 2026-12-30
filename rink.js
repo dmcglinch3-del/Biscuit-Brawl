@@ -52,12 +52,14 @@ export function standFloor(az){
 }
 // Backyard rink: snowbanks pushed up behind the plywood side boards. Height of the snow at
 // distance az from center ice; the bank peaks about 1.7 m behind the boards. Flat where the
-// benches (bench side) and the penalty boxes (the other side, |x| < SNOW_GAP) sit.
-export const SNOW_PEAK=RINK.halfWidth+1.7,SNOW_HALF=1.6,SNOW_HEIGHT=.72,SNOW_GAP=7;
+// benches (bench side) and the penalty boxes (the other side) sit. SIN_BINS matches BOXES in
+// penalties.js, which can't be imported here (it imports this module).
+export const SNOW_PEAK=RINK.halfWidth+1.7,SNOW_HALF=1.6,SNOW_HEIGHT=.72;
+export const SIN_BINS=[{x0:-6.2,x1:-2.2},{x0:2.2,x1:6.2}];
+export const sinBinAt=(x,z)=>Math.sign(z)===-BENCH_SIDE&&SIN_BINS.some(b=>x>=b.x0&&x<=b.x1);
 export function snowTop(x,z){
   const az=Math.abs(z),d=(az-SNOW_PEAK)/SNOW_HALF;
-  if(Math.abs(d)>=1||Math.abs(x)>STRAIGHT)return 0;
-  if(Math.sign(z)===BENCH_SIDE?benchAt(x,z):Math.abs(x)<SNOW_GAP)return 0;
+  if(Math.abs(d)>=1||Math.abs(x)>STRAIGHT||benchAt(x,z)||sinBinAt(x,z))return 0;
   return SNOW_HEIGHT*(1-d*d);
 }
 export function benchAt(x,z){

@@ -23,13 +23,13 @@ The original visual design uses a warm sunset, an open-air rink, colorful stands
 | Backward stance | Hold left Shift |
 | Drop the gloves after a big hit, or accept a fight | G |
 | Activate station | E |
-| Fan view | V |
+| Fan view (the broadcast camera, TV view, outside Harbor Park) | V |
 | Fan phone | B |
-| Walk and rotate the view in fan mode | WASD and Q |
-| Order at a counter | E |
-| Throw a souvenir | F |
+| Walk and rotate the view in fan mode (Harbor Park) | WASD and Q |
+| Order at a counter (Harbor Park) | E |
+| Throw a souvenir (Harbor Park) | F |
 | Toggle the puck camera | T |
-| Cheer in fan view | G |
+| Cheer in fan view (Harbor Park) | G |
 | Pause | Esc |
 | Physics telemetry | P |
 
@@ -37,7 +37,7 @@ The original visual design uses a warm sunset, an open-air rink, colorful stands
 
 Pick the arena on the home card (**Play match** opens it). Your pick is saved in the browser, and `?arena=harbor` or `?arena=backyard` in the address opens a specific one.
 
-- **Backyard rink** (the default): the same ice in a snowy back yard at dusk. Painted plywood boards with nothing on top, snowbanks behind the side boards, floodlights and string lights, the house and its deck at one end, a fence and pine trees. Without glass, a hit that would shatter a pane at Harbor Park flips the skater over the boards into the snowbank instead; they climb back on and play goes on. Benches, the sin bins (lawn chairs across from the benches) and broken-stick swaps work as usual. Fan view is the broadcast camera (TV view), replays play in the inset at the top of the screen, and there are no stands, counters or throws.
+- **Backyard rink** (the default): the same ice in a snowy back yard at dusk. Painted plywood boards with nothing on top, snowbanks behind the side boards, floodlights and string lights, the house and its deck at one end, a fence and pine trees. Without glass, a hit that would shatter a pane at Harbor Park flips the skater over the boards into the snowbank instead; they climb back on and play goes on. In front of a sin bin there's no snow, so the skater lands in the lawn chairs. Benches, the sin bins (lawn chairs across from the benches) and broken-stick swaps work as usual. Fan view is the broadcast camera (TV view), replays play in the inset at the top of the screen, and there are no stands, counters or throws.
 - **Harbor Park**: the stadium, with glass, stands, the concourse and plaza, the Squid Shack and Snack Bar, the Jumbotron and fan mode.
 - **Frozen pond**: coming later.
 

@@ -4,9 +4,12 @@ import {Simulation,DT} from './simulation.js';
 import {tryCheck} from './puck.js';
 import {resolveContacts} from './ragdoll.js';
 import {advanceMatch} from './match.js';
-import {RINK,benchAt,snowTop,escapeBound,SNOW_PEAK,SNOW_HEIGHT,BENCH_SIDE} from './rink.js';
+import {RINK,benchAt,snowTop,escapeBound,SNOW_PEAK,SNOW_HEIGHT,BENCH_SIDE,SIN_BINS,sinBinAt} from './rink.js';
 import {panelAt} from './hits.js';
-import {boxSeat,BOX_SIDE} from './penalties.js';
+import {boxSeat,BOX_SIDE,BOXES} from './penalties.js';
+import {captureState,restoreState} from './prediction.js';
+import {readFileSync} from 'node:fs';
+import {declaredNames} from './build.js';
 import {ARENAS,ARENA_ORDER,COMING_SOON,DEFAULT_ARENA,arenaById,chooseArena} from './arenas.js';
 import {buildBackyard,buildScene} from './backyard.js';
 import {buildArena,canDraw} from './arena.js';
@@ -45,6 +48,10 @@ test('the address picks the arena first, then the saved pick, then the default',
   assert.equal(chooseArena({search:'?touch=1&arena=BACKYARD',stored:'harbor'}),'backyard');
   assert.equal(chooseArena({search:'?arena=pond',stored:'harbor'}),'harbor','the pond is not built yet');
   assert.equal(chooseArena({search:'?arena=moon',stored:'nonsense'}),'backyard');
+  // Names every object has are not arenas.
+  assert.equal(chooseArena({search:'?arena=constructor',stored:'toString'}),'backyard');
+  assert.equal(chooseArena({stored:'__proto__'}),'backyard');
+  assert.equal(arenaById('constructor').id,'backyard');
 });
 test('switching arenas clears broken glass',()=>{
   const sim=new Simulation('harbor');lineUp(sim,{x:-16});resolveContacts(sim,DT);
@@ -124,4 +131,38 @@ test('the backyard draws finite geometry with no glass, and Harbor Park keeps it
 test('a snowbank launch replays in the inset while play goes on',()=>{
   const h=highlightFor({type:'snowbank',who:'SHAW'});
   assert.equal(h.label,'SNOWBANKED');assert.ok(!h.full);assert.equal(h.subject,'SHAW');
+  assert.equal(h.kind,'glass','the glass-launch clip and framing');
+  const bin=highlightFor({type:'sinbin',who:'PARK'});
+  assert.equal(bin.kind,'hit');assert.equal(bin.label,'INTO THE SIN BIN');assert.ok(!bin.full);
+});
+
+test('in front of a sin bin, a big hit lands the skater in the lawn chairs instead of a snowbank',()=>{
+  assert.deepEqual(SIN_BINS,BOXES.map(b=>({x0:b.x0,x1:b.x1})),'the snow gaps match the penalty boxes');
+  const sim=new Simulation(),x=-4.2;
+  assert.ok(sinBinAt(x,BOX_SIDE*RINK.halfWidth));
+  const {opp}=lineUp(sim,{x,z:BOX_SIDE*(RINK.halfWidth-1.5),toward:BOX_SIDE});
+  resolveContacts(sim,DT);
+  assert.equal(opp.ragdoll?.escape?.kind,'bench');
+  assert.ok(sim.feed.some(e=>e.type==='sinbin'&&e.who===opp.id));
+  assert.equal(sim.lastEvent,'Into the sin bin!');
+  assert.ok(run(sim,8,()=>!opp.outside&&!opp.ragdoll&&Math.abs(opp.pos[2])<RINK.halfWidth),'climbs back on');
+  // Between the two sin bins there is snow again.
+  assert.ok(snowTop(0,BOX_SIDE*SNOW_PEAK)>0);
+});
+test('a snapshot carries its arena',()=>{
+  const sim=new Simulation('harbor'),state=captureState(sim);
+  assert.equal(state.arena,'harbor');
+  const copy=new Simulation();restoreState(copy,state);
+  assert.equal(copy.arena.id,'harbor');
+  delete state.arena;const other=new Simulation();restoreState(other,state);
+  assert.equal(other.arena.id,'backyard','an older snapshot keeps the receiver\'s arena');
+});
+test('the standalone bundle exports every name in a multi-name export',()=>{
+  assert.deepEqual(declaredNames('export const A=1,B={x:1,y:[2,3]},C=f(4,5);\nlet z=1,',13),['A','B','C']);
+  assert.deepEqual(declaredNames("const S='a,b',T=`c,d`;",6),['S','T']);
+  const html=readFileSync(new URL('./BiscuitBrawl.html',import.meta.url),'utf8');
+  const exportsOf=name=>new Set(html.split(JSON.stringify(name)+':function(requireModule){')[1].match(/return \{([A-Za-z_$,]*)\};\n\}/)[1].split(','));
+  const rink=exportsOf('rink.js');
+  for(const k of ['SNOW_PEAK','SNOW_HALF','SNOW_HEIGHT','BENCH_SEAT','STAND_ROW','SIN_BINS'])assert.ok(rink.has(k),k);
+  assert.ok(exportsOf('hits.js').has('PANEL_WIDTH'));
 });

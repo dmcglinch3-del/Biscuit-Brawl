@@ -1,5 +1,5 @@
 import {add,sub,mul,dot,norm,clamp} from './geometry.js';
-import {RINK,constrainPoint,STRAIGHT,BENCHES,BENCH_SIDE,BENCH_SEAT,STAND_FRONT,STAND_ROW,standFloor,benchAt,snowTop,SNOW_PEAK,SNOW_HALF} from './rink.js';
+import {RINK,constrainPoint,STRAIGHT,BENCHES,BENCH_SIDE,BENCH_SEAT,STAND_FRONT,STAND_ROW,standFloor,benchAt,snowTop,sinBinAt,SNOW_PEAK,SNOW_HALF} from './rink.js';
 import {createRagdoll,stepRagdoll} from './ragdoll.js';
 
 // Phase 1: bigger hits. Injuries, glass, bench launches, goalie crashes and broken sticks
@@ -88,7 +88,8 @@ function launchRagdoll(s,dv,flip=0){
     rag.prev[i]=sub(rag.prev[i],mul(add(dv,[0,lift,0]),dt));
   });
 }
-function launch(sim,s,kind,side,dir,power){
+// event: the feed entry's type, when it differs from the kind of landing (a sin-bin launch lands like a bench one).
+function launch(sim,s,kind,side,dir,power,event=kind){
   const rag=s.ragdoll;if(!rag)return;
   const glass=kind==='glass',snow=kind==='snowbank';
   // Glass sends the skater over the walkway into the first two rows of seats; the backyard
@@ -97,7 +98,7 @@ function launch(sim,s,kind,side,dir,power){
   rag.maxAge=glass?3.4:snow?3:2.8;
   const out=glass?6.2+clamp(power-HIT.glass,0,6)*.25:snow?5+clamp(power-HIT.glass,0,6)*.2:4.4;
   launchRagdoll(s,[dir[0]*1.2,glass?4.6:snow?4.2:3.6,side*out],glass?4.5:snow?4:3.2);
-  feed(sim,kind,{who:s.id,x:Math.round(s.pos[0]*10)/10});
+  feed(sim,event,{who:s.id,x:Math.round(s.pos[0]*10)/10});
 }
 export function shatterGlass(sim,side,index,pos,dir,power){
   const c=chaos(sim);
@@ -123,10 +124,12 @@ export function onKnockdown(sim,victim,hitter,power,dir){
   const index=panelAt(victim.pos[0],victim.pos[2]);
   if(index<0||power<HIT.glass)return;
   // An arena without glass (the backyard rink): over the boards and into the snow. Play goes on.
+  // In front of a sin bin there's no snow: the skater lands in the lawn chairs instead.
   if(sim.arena?.glass===false){
-    launch(sim,victim,'snowbank',side,dir,power);
+    const bin=sinBinAt(victim.pos[0],victim.pos[2]);
+    launch(sim,victim,bin?'bench':'snowbank',side,dir,power,bin?'sinbin':'snowbank');
     chaos(sim).hype=Math.max(chaos(sim).hype,3);
-    sim.emit('Into the snowbank!');
+    sim.emit(bin?'Into the sin bin!':'Into the snowbank!');
     return;
   }
   if(glassBroken(sim,side,index))return;

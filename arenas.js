@@ -18,11 +18,13 @@ export const ARENA_ORDER=['backyard','harbor'];
 export const COMING_SOON=[{id:'pond',name:'Frozen pond',blurb:'Coming soon'}];
 export const DEFAULT_ARENA='backyard';
 export const ARENA_KEY='biscuit-arena';
-export const arenaById=id=>ARENAS[id]||ARENAS[DEFAULT_ARENA];
+// Own names only, so something like 'constructor' never counts as an arena.
+export const isArena=id=>typeof id==='string'&&Object.hasOwn(ARENAS,id);
+export const arenaById=id=>isArena(id)?ARENAS[id]:ARENAS[DEFAULT_ARENA];
 // The arena to open with: ?arena= in the address, then the last pick saved in the browser,
 // then the default. Unknown names fall through to the next choice.
 export function chooseArena({search='',stored=null}={}){
   const fromUrl=/[?&]arena=([a-z]+)/i.exec(search||'')?.[1]?.toLowerCase();
-  for(const id of [fromUrl,stored])if(id&&ARENAS[id])return id;
+  for(const id of [fromUrl,stored])if(isArena(id))return id;
   return DEFAULT_ARENA;
 }

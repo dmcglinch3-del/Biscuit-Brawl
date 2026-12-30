@@ -1,5 +1,6 @@
 import {clamp} from './geometry.js';
 import {initChaos} from './hits.js';
+import {arenaById} from './arenas.js';
 
 const FIELDS=['time','spectating','mode','match','player','bots','goalies','pucks','rng','viewYaw','score','shots',
   'targetHits','targetFlash','savesFaced','stationTimer','shootDown','chargeTime','shotCharge',
@@ -9,6 +10,8 @@ const copy=v=>typeof structuredClone==='function'?structuredClone(v):JSON.parse(
 export function captureState(sim){
   const state={version:1};
   for(const key of FIELDS)if(sim[key]!==undefined)state[key]=sim[key];
+  // The arena decides what a hit at the boards does, so a snapshot carries it (by name).
+  if(sim.arena)state.arena=sim.arena.id;
   return copy(state);
 }
 export function restoreState(sim,state){
@@ -16,6 +19,8 @@ export function restoreState(sim,state){
     !Array.isArray(state.goalies)||!Array.isArray(state.pucks))throw Error('Invalid simulation snapshot');
   const next=copy(state);
   for(const key of FIELDS){if(key in next)sim[key]=next[key];else delete sim[key]}
+  // Snapshots from before arenas keep the receiver's arena.
+  if(next.arena)sim.arena=arenaById(next.arena);
   // Snapshots from before Phase 1 have no arena state; start from an intact arena
   // so the renderer never reads a missing sim.chaos.
   if(!sim.chaos){const feed=sim.feed;initChaos(sim);if(feed)sim.feed=feed}

@@ -700,9 +700,10 @@ function arenaMeshes(){
   return netMeshes.filter((_,i)=>!netOff(sim,i?1:-1));
 }
 // Phase 7: switching arenas rebuilds the scenery and relabels the menus. The ice is the same everywhere.
-function applyArena(id){
+// save: only a pick in the menu is remembered, so opening the game never overwrites a newer pick.
+function applyArena(id,{save=false}={}){
   const was=sim.arena.id,a=sim.setArena(arenaById(id).id);
-  try{localStorage.setItem(ARENA_KEY,a.id)}catch{}
+  if(save)try{localStorage.setItem(ARENA_KEY,a.id)}catch{}
   if(a.id!==was){const s=buildScene(a.id);renderer.updateMesh(solid,s.solid);renderer.updateMesh(glass,s.glass);glassKey=''}
   renderer.setFog(a.fog,a.sky);
   document.body?.classList?.toggle('arena-backyard',a.id==='backyard');
@@ -716,7 +717,7 @@ function applyArena(id){
   }
   return a;
 }
-for(const k of ARENA_ORDER)$('arena-'+k+'-btn').onclick=()=>applyArena(k);
+for(const k of ARENA_ORDER)$('arena-'+k+'-btn').onclick=()=>applyArena(k,{save:true});
 applyArena(sim.arena.id);
 // Phase 2: replays, the Jumbotron and goal celebrations.
 const recorder=new ReplayRecorder(),jumbotron=new Jumbotron(),replayBatch=new Batch();
@@ -1610,7 +1611,7 @@ class Batch{
 }
 
 
-return {add,sub,mul,dot,cross,norm,clamp,mix,forward,right,angleDelta,perspective,lookAt,matmul,project,color,Batch};
+return {perspective,lookAt,matmul,project,color,Batch,add,sub,mul,dot,cross,norm,clamp,mix,forward,right,angleDelta};
 },
 "arena.js":function(requireModule){
 const {Batch,add,mul,cross} = requireModule("geometry.js");
@@ -1967,7 +1968,7 @@ function buildArena(){
 }
 
 
-return {perimeter,strip,rail,canDraw,signWidth,fitScale,sign,crease,buildNet,drawLooseNet,stations,drawCrowdMotion,spectator,buildGlass,iceSurface,buildCones,buildArena};
+return {perimeter,strip,rail,sign,crease,buildNet,drawLooseNet,drawCrowdMotion,spectator,buildGlass,iceSurface,buildCones,buildArena,canDraw,signWidth,fitScale,stations};
 },
 "rink.js":function(requireModule){
 // Regulation NHL-size surface, in metres.
@@ -2024,12 +2025,14 @@ function standFloor(az){
 }
 // Backyard rink: snowbanks pushed up behind the plywood side boards. Height of the snow at
 // distance az from center ice; the bank peaks about 1.7 m behind the boards. Flat where the
-// benches (bench side) and the penalty boxes (the other side, |x| < SNOW_GAP) sit.
-const SNOW_PEAK=RINK.halfWidth+1.7,SNOW_HALF=1.6,SNOW_HEIGHT=.72,SNOW_GAP=7;
+// benches (bench side) and the penalty boxes (the other side) sit. SIN_BINS matches BOXES in
+// penalties.js, which can't be imported here (it imports this module).
+const SNOW_PEAK=RINK.halfWidth+1.7,SNOW_HALF=1.6,SNOW_HEIGHT=.72;
+const SIN_BINS=[{x0:-6.2,x1:-2.2},{x0:2.2,x1:6.2}];
+const sinBinAt=(x,z)=>Math.sign(z)===-BENCH_SIDE&&SIN_BINS.some(b=>x>=b.x0&&x<=b.x1);
 function snowTop(x,z){
   const az=Math.abs(z),d=(az-SNOW_PEAK)/SNOW_HALF;
-  if(Math.abs(d)>=1||Math.abs(x)>STRAIGHT)return 0;
-  if(Math.sign(z)===BENCH_SIDE?benchAt(x,z):Math.abs(x)<SNOW_GAP)return 0;
+  if(Math.abs(d)>=1||Math.abs(x)>STRAIGHT||benchAt(x,z)||sinBinAt(x,z))return 0;
   return SNOW_HEIGHT*(1-d*d);
 }
 function benchAt(x,z){
@@ -2048,11 +2051,11 @@ function escapeBound(p,v,radius,esc){
   if(esc.kind==='snowbank'){const floor=snowTop(p[0],p[2]);if(p[1]<floor+radius)p[1]=floor+radius}
 }
 
-return {RINK,LIMIT_X,LIMIT_Z,constrainPoint,constrainGoal,STRAIGHT,BENCHES,BENCH_SIDE,STAND_FRONT,standFloor,SNOW_PEAK,snowTop,benchAt,escapeBound};
+return {constrainPoint,constrainGoal,standFloor,snowTop,benchAt,escapeBound,RINK,LIMIT_X,LIMIT_Z,STRAIGHT,BENCHES,BENCH_SIDE,BENCH_SEAT,STANDS,STAND_FRONT,STAND_ROW,STAND_BACK,SNOW_PEAK,SNOW_HALF,SNOW_HEIGHT,SIN_BINS,sinBinAt};
 },
 "hits.js":function(requireModule){
 const {add,sub,mul,dot,norm,clamp} = requireModule("geometry.js");
-const {RINK,constrainPoint,STRAIGHT,BENCHES,BENCH_SIDE,BENCH_SEAT,STAND_FRONT,STAND_ROW,standFloor,benchAt,snowTop,SNOW_PEAK,SNOW_HALF} = requireModule("rink.js");
+const {RINK,constrainPoint,STRAIGHT,BENCHES,BENCH_SIDE,BENCH_SEAT,STAND_FRONT,STAND_ROW,standFloor,benchAt,snowTop,sinBinAt,SNOW_PEAK,SNOW_HALF} = requireModule("rink.js");
 const {createRagdoll,stepRagdoll} = requireModule("ragdoll.js");
 // Phase 1: bigger hits. Injuries, glass, bench launches, goalie crashes and broken sticks
 // all start from a knockdown, so they share one module and plain-data state on sim.chaos.
@@ -2140,7 +2143,8 @@ function launchRagdoll(s,dv,flip=0){
     rag.prev[i]=sub(rag.prev[i],mul(add(dv,[0,lift,0]),dt));
   });
 }
-function launch(sim,s,kind,side,dir,power){
+// event: the feed entry's type, when it differs from the kind of landing (a sin-bin launch lands like a bench one).
+function launch(sim,s,kind,side,dir,power,event=kind){
   const rag=s.ragdoll;if(!rag)return;
   const glass=kind==='glass',snow=kind==='snowbank';
   // Glass sends the skater over the walkway into the first two rows of seats; the backyard
@@ -2149,7 +2153,7 @@ function launch(sim,s,kind,side,dir,power){
   rag.maxAge=glass?3.4:snow?3:2.8;
   const out=glass?6.2+clamp(power-HIT.glass,0,6)*.25:snow?5+clamp(power-HIT.glass,0,6)*.2:4.4;
   launchRagdoll(s,[dir[0]*1.2,glass?4.6:snow?4.2:3.6,side*out],glass?4.5:snow?4:3.2);
-  feed(sim,kind,{who:s.id,x:Math.round(s.pos[0]*10)/10});
+  feed(sim,event,{who:s.id,x:Math.round(s.pos[0]*10)/10});
 }
 function shatterGlass(sim,side,index,pos,dir,power){
   const c=chaos(sim);
@@ -2175,10 +2179,12 @@ function onKnockdown(sim,victim,hitter,power,dir){
   const index=panelAt(victim.pos[0],victim.pos[2]);
   if(index<0||power<HIT.glass)return;
   // An arena without glass (the backyard rink): over the boards and into the snow. Play goes on.
+  // In front of a sin bin there's no snow: the skater lands in the lawn chairs instead.
   if(sim.arena?.glass===false){
-    launch(sim,victim,'snowbank',side,dir,power);
+    const bin=sinBinAt(victim.pos[0],victim.pos[2]);
+    launch(sim,victim,bin?'bench':'snowbank',side,dir,power,bin?'sinbin':'snowbank');
     chaos(sim).hype=Math.max(chaos(sim).hype,3);
-    sim.emit('Into the snowbank!');
+    sim.emit(bin?'Into the sin bin!':'Into the snowbank!');
     return;
   }
   if(glassBroken(sim,side,index))return;
@@ -2331,7 +2337,7 @@ function benchTarget(s){
   return [clamp(s.pos[0],b.x0+.8,b.x1-.8),0,BENCH_SIDE*(RINK.halfWidth-.9)];
 }
 
-return {HIT,PANELS,initChaos,chaos,feed,benchFor,panelAt,panelX,glassBroken,netOff,injuryLoad,speedFactor,dazed,limping,spawnProp,loseHelmet,breakStick,maybeSnapOnShot,shatterGlass,onKnockdown,onRecover,clearHitState,repairArena,updateHits,benchTarget};
+return {initChaos,chaos,feed,benchFor,panelAt,panelX,glassBroken,netOff,injuryLoad,speedFactor,spawnProp,loseHelmet,breakStick,maybeSnapOnShot,shatterGlass,onKnockdown,onRecover,clearHitState,repairArena,updateHits,benchTarget,HIT,PANELS,PANEL_WIDTH,dazed,limping};
 },
 "ragdoll.js":function(requireModule){
 const {add,sub,mul,dot,cross,norm,forward,right,clamp} = requireModule("geometry.js");
@@ -2464,7 +2470,7 @@ function resolveContacts(sim,dt){
 }
 
 
-return {createRagdoll,joint,stepRagdoll,knockDown,resolveContacts};
+return {createRagdoll,stepRagdoll,knockDown,resolveContacts,joint};
 },
 "penalties.js":function(requireModule){
 const {add,sub,mul,angleDelta} = requireModule("geometry.js");
@@ -2573,7 +2579,7 @@ function strength(sim){
 }
 const boxTime=s=>s?.boxed?Math.ceil(s.boxed.time):0;
 
-return {BOX_SIDE,BOXES,PENALTY,boxFor,boxDoor,boxSeat,boxed,seated,inPlay,callPenalty,sendToBox,clearPenalties,updatePenalties,faceoffCenter,strength,boxTime};
+return {boxDoor,boxSeat,callPenalty,sendToBox,clearPenalties,updatePenalties,faceoffCenter,strength,BOX_SIDE,BOXES,PENALTY,boxFor,boxed,seated,inPlay,boxTime};
 },
 "actors.js":function(requireModule){
 const {add,sub,mul,norm,forward,right,clamp,cross,color} = requireModule("geometry.js");
@@ -3085,7 +3091,7 @@ function armGear(b,s,shoulder,elbow,hand,axes){
   b.tube(add(hand,mul(sub(elbow,hand),.30)),add(hand,mul(sub(elbow,hand),.37)),.133,.131,k.stripe);
 }
 
-return {uniforms,kit,sweater,portrait,armGear};
+return {kit,sweater,portrait,armGear,uniforms};
 },
 "puck.js":function(requireModule){
 const {add,sub,mul,dot,norm,forward,right,clamp,angleDelta} = requireModule("geometry.js");
@@ -3459,7 +3465,7 @@ function goalieSave(sim,p,prev){
   return false;
 }
 
-return {resetKeeper,squareUp,SAVE_DEPTH,updateGoalies,goalieSave};
+return {resetKeeper,squareUp,updateGoalies,goalieSave,SAVE_DEPTH};
 },
 "tricks.js":function(requireModule){
 const {add,sub,mul,dot,norm,forward,right,clamp} = requireModule("geometry.js");
@@ -3658,7 +3664,7 @@ function trickShot(sim,s,release){
   return false;
 }
 
-return {TRICK_SHOTS,SPIN_TIME,trickRead,shielded,clearTrick,startTrick,trickMove,trickPuck,updateTrick,michiganZone,trickShot};
+return {trickRead,clearTrick,startTrick,trickMove,trickPuck,updateTrick,michiganZone,trickShot,TRICK_SHOTS,SPIN_TIME,TWEEN_WINDOW,CRADLE_TIME,JUGGLE_TIME,JUGGLE_PERIOD,shielded};
 },
 "physics.js":function(requireModule){
 const {add,sub,mul,dot,clamp} = requireModule("geometry.js");
@@ -3720,7 +3726,7 @@ function movePuckOnRink(p,dt){
   }
 }
 
-return {lengthXZ,limitVector,sweepCapsule,sweepMovingCapsule,movePuckOnRink};
+return {limitVector,sweepCapsule,sweepMovingCapsule,movePuckOnRink,lengthXZ};
 },
 "match.js":function(requireModule){
 const {add,sub,mul,norm,clamp,angleDelta} = requireModule("geometry.js");
@@ -3962,7 +3968,7 @@ function driveBot(sim,b,target,face,dt,speed){
   b.stride+=dt*(3+Math.hypot(b.vel[0],b.vel[2])*.85);
 }
 
-return {FACEOFF_GRACE,beginMatch,advanceMatch,finishShootoutAttempt,recordMatchGoal,updateMatchBots,steerAround};
+return {beginMatch,advanceMatch,finishShootoutAttempt,recordMatchGoal,updateMatchBots,steerAround,FACEOFF_GRACE};
 },
 "simulation.js":function(requireModule){
 const {add,mul,forward,right} = requireModule("geometry.js");
@@ -4111,7 +4117,7 @@ class Simulation{
 }
 
 
-return {DT,makeSkater,Simulation};
+return {makeSkater,Simulation,DT};
 },
 "skating.js":function(requireModule){
 const {add,sub,mul,dot,norm,forward,right,clamp,angleDelta,mix} = requireModule("geometry.js");
@@ -4384,6 +4390,7 @@ return {activateStation,updateBots};
 "prediction.js":function(requireModule){
 const {clamp} = requireModule("geometry.js");
 const {initChaos} = requireModule("hits.js");
+const {arenaById} = requireModule("arenas.js");
 const FIELDS=['time','spectating','mode','match','player','bots','goalies','pucks','rng','viewYaw','score','shots',
   'targetHits','targetFlash','savesFaced','stationTimer','shootDown','chargeTime','shotCharge',
   'lastEvent','eventTime','chaos','feed','feedCount','fights'];
@@ -4392,6 +4399,8 @@ const copy=v=>typeof structuredClone==='function'?structuredClone(v):JSON.parse(
 function captureState(sim){
   const state={version:1};
   for(const key of FIELDS)if(sim[key]!==undefined)state[key]=sim[key];
+  // The arena decides what a hit at the boards does, so a snapshot carries it (by name).
+  if(sim.arena)state.arena=sim.arena.id;
   return copy(state);
 }
 function restoreState(sim,state){
@@ -4399,6 +4408,8 @@ function restoreState(sim,state){
     !Array.isArray(state.goalies)||!Array.isArray(state.pucks))throw Error('Invalid simulation snapshot');
   const next=copy(state);
   for(const key of FIELDS){if(key in next)sim[key]=next[key];else delete sim[key]}
+  // Snapshots from before arenas keep the receiver's arena.
+  if(next.arena)sim.arena=arenaById(next.arena);
   // Snapshots from before Phase 1 have no arena state; start from an intact arena
   // so the renderer never reads a missing sim.chaos.
   if(!sim.chaos){const feed=sim.feed;initChaos(sim);if(feed)sim.feed=feed}
@@ -4433,6 +4444,40 @@ function interpolatePosition(a,b,alpha){
 }
 
 return {captureState,restoreState,PredictionBuffer,interpolatePosition};
+},
+"arenas.js":function(requireModule){
+// Phase 7: arenas. Each arena is plain data, so the simulation and the game can ask what an
+// arena has (glass, stands, a concourse, a Jumbotron) without knowing how it is drawn.
+// Every arena keeps the same playing surface (rink.js), so skating, goalies, faceoffs,
+// benches and penalty boxes play the same everywhere; only the surroundings change.
+const ARENAS={
+  backyard:{id:'backyard',name:'Backyard rink',league:'THE BACKYARD  /  PICKUP SERIES',
+    blurb:'Snowbanks, floodlights, no glass',
+    // Plywood boards with nothing on top: a big hit at the side boards flips the skater into a snowbank.
+    glass:false,snowbank:true,concourse:false,jumbotron:false,crowd:false,
+    fog:[.66,.72,.84],sky:[.52,.62,.8]},
+  harbor:{id:'harbor',name:'Harbor Park',league:'HARBOR PARK  /  SUNSET SERIES',
+    blurb:'Stands, plaza, fan mode',
+    glass:true,snowbank:false,concourse:true,jumbotron:true,crowd:true,
+    fog:[.45,.32,.46],sky:[.47,.36,.52]}
+};
+// The order the menu lists them in. The frozen pond is the third arena, still to be built.
+const ARENA_ORDER=['backyard','harbor'];
+const COMING_SOON=[{id:'pond',name:'Frozen pond',blurb:'Coming soon'}];
+const DEFAULT_ARENA='backyard';
+const ARENA_KEY='biscuit-arena';
+// Own names only, so something like 'constructor' never counts as an arena.
+const isArena=id=>typeof id==='string'&&Object.hasOwn(ARENAS,id);
+const arenaById=id=>isArena(id)?ARENAS[id]:ARENAS[DEFAULT_ARENA];
+// The arena to open with: ?arena= in the address, then the last pick saved in the browser,
+// then the default. Unknown names fall through to the next choice.
+function chooseArena({search='',stored=null}={}){
+  const fromUrl=/[?&]arena=([a-z]+)/i.exec(search||'')?.[1]?.toLowerCase();
+  for(const id of [fromUrl,stored])if(isArena(id))return id;
+  return DEFAULT_ARENA;
+}
+
+return {chooseArena,ARENAS,ARENA_ORDER,COMING_SOON,DEFAULT_ARENA,ARENA_KEY,isArena,arenaById};
 },
 "fights.js":function(requireModule){
 const {add,sub,mul,clamp,angleDelta} = requireModule("geometry.js");
@@ -4749,39 +4794,7 @@ function fightPrompt(sim){
   return null;
 }
 
-return {FIGHT,MOVES,DODGE,GRAB,initFights,fights,human,canFight,noteBigHit,rival,challenge,answer,startFight,boutFor,clearFights,knockout,act,updateFights,fightPrompt};
-},
-"arenas.js":function(requireModule){
-// Phase 7: arenas. Each arena is plain data, so the simulation and the game can ask what an
-// arena has (glass, stands, a concourse, a Jumbotron) without knowing how it is drawn.
-// Every arena keeps the same playing surface (rink.js), so skating, goalies, faceoffs,
-// benches and penalty boxes play the same everywhere; only the surroundings change.
-const ARENAS={
-  backyard:{id:'backyard',name:'Backyard rink',league:'THE BACKYARD  /  PICKUP SERIES',
-    blurb:'Snowbanks, floodlights, no glass',
-    // Plywood boards with nothing on top: a big hit at the side boards flips the skater into a snowbank.
-    glass:false,snowbank:true,concourse:false,jumbotron:false,crowd:false,
-    fog:[.66,.72,.84],sky:[.52,.62,.8]},
-  harbor:{id:'harbor',name:'Harbor Park',league:'HARBOR PARK  /  SUNSET SERIES',
-    blurb:'Stands, plaza, fan mode',
-    glass:true,snowbank:false,concourse:true,jumbotron:true,crowd:true,
-    fog:[.45,.32,.46],sky:[.47,.36,.52]}
-};
-// The order the menu lists them in. The frozen pond is the third arena, still to be built.
-const ARENA_ORDER=['backyard','harbor'];
-const COMING_SOON=[{id:'pond',name:'Frozen pond',blurb:'Coming soon'}];
-const DEFAULT_ARENA='backyard';
-const ARENA_KEY='biscuit-arena';
-const arenaById=id=>ARENAS[id]||ARENAS[DEFAULT_ARENA];
-// The arena to open with: ?arena= in the address, then the last pick saved in the browser,
-// then the default. Unknown names fall through to the next choice.
-function chooseArena({search='',stored=null}={}){
-  const fromUrl=/[?&]arena=([a-z]+)/i.exec(search||'')?.[1]?.toLowerCase();
-  for(const id of [fromUrl,stored])if(id&&ARENAS[id])return id;
-  return DEFAULT_ARENA;
-}
-
-return {ARENAS,ARENA_ORDER,COMING_SOON,DEFAULT_ARENA,ARENA_KEY,arenaById,chooseArena};
+return {initFights,fights,canFight,noteBigHit,rival,challenge,answer,startFight,boutFor,clearFights,knockout,act,updateFights,fightPrompt,FIGHT,MOVES,DODGE,GRAB,human};
 },
 "renderer.js":function(requireModule){
 const vertex=[
@@ -5032,7 +5045,7 @@ function updateCamera(state,player,pitch=0,dt=1/60){
 }
 
 
-return {REVERSE_START,updateCamera};
+return {updateCamera,REVERSE_START,REVERSE_FULL};
 },
 "audio.js":function(requireModule){
 // Small, synthesized rink effects. Audio starts only after a user gesture.
@@ -5325,7 +5338,7 @@ class FanClub{
   }
 }
 
-return {fanItems,FanClub};
+return {FanClub,fanItems};
 },
 "concourse.js":function(requireModule){
 const {add,mul,clamp,right,forward,angleDelta} = requireModule("geometry.js");
@@ -5512,11 +5525,11 @@ function buildPlaza(b){
   }
 }
 
-return {stalls,floorAt,walkable,makeFan,moveFan,nearestStall,fanCamera,drawWalker,drawFans,buildPlaza};
+return {walkable,makeFan,moveFan,nearestStall,fanCamera,drawWalker,drawFans,buildPlaza,stalls,floorAt};
 },
 "backyard.js":function(requireModule){
 const {Batch,norm,cross,add,mul} = requireModule("geometry.js");
-const {RINK,STRAIGHT,BENCHES,BENCH_SIDE,SNOW_PEAK,SNOW_HALF,SNOW_HEIGHT,SNOW_GAP,snowTop} = requireModule("rink.js");
+const {RINK,STRAIGHT,BENCHES,BENCH_SIDE,SNOW_PEAK,SNOW_HALF,SNOW_HEIGHT,snowTop} = requireModule("rink.js");
 const {BOXES,BOX_SIDE} = requireModule("penalties.js");
 const {buildArena,buildNet,buildCones,iceSurface,perimeter,strip,crease,sign,fitScale,spectator} = requireModule("arena.js");
 const {buildPlaza} = requireModule("concourse.js");
@@ -5672,7 +5685,6 @@ function sinBins(b){
     sign(b,'SIN BIN',[cx+1.8,1.84,z*(hz+2.05)],[-z,0,0],[0,1,0],.05,'#1e2228');
     sign(b,box.team?'EMBER':'HARBOR',[cx+1.8,1.6,z*(hz+2.05)],[-z,0,0],[0,1,0],.042,col);
   }
-  for(const x of [-SNOW_GAP+.2,SNOW_GAP-.2])b.ellipsoid([x,0,z*SNOW_PEAK],[.8,.5,1.2],SNOW,8,5);
 }
 // Floodlight poles at the corners with string lights strung between them along the sides.
 function lights(b){
@@ -5807,7 +5819,7 @@ function buildScene(id){
   return buildBackyard();
 }
 
-return {BOARD_TOP,buildBackyard,buildScene};
+return {buildBackyard,buildScene,BOARD_TOP};
 },
 "touch.js":function(requireModule){
 // On-screen controls for phones and tablets: a floating move stick on the left,
@@ -6083,7 +6095,7 @@ function createTouchControls(win,doc,canvas,{onButton=()=>{},onLook=()=>{},enabl
   return api;
 }
 
-return {TOUCH_BUTTONS,FIGHT_LABELS,touchOverride,isTouchDevice,stickVector,knobOffset,TOUCH_HUD,touchLayout,createTouchControls};
+return {touchOverride,isTouchDevice,stickVector,knobOffset,touchLayout,createTouchControls,TOUCH_BUTTONS,FIGHT_LABELS,TOUCH_HUD};
 },
 "replay.js":function(requireModule){
 const {add,sub,mul,clamp,angleDelta} = requireModule("geometry.js");
@@ -6217,6 +6229,7 @@ function highlightFor(e){
   if(e.type==='bench')return {kind:'hit',subject:e.who,priority:3,label:'BENCH LAUNCH'};
   // Backyard rink: over the boards into the snow. Play goes on, so it plays in the inset.
   if(e.type==='snowbank')return {kind:'glass',subject:e.who,priority:3,label:'SNOWBANKED'};
+  if(e.type==='sinbin')return {kind:'hit',subject:e.who,priority:3,label:'INTO THE SIN BIN'};
   if(e.type==='injury'&&(e.power>=9||e.power>=7.5&&(e.who==='you'||e.by==='you')))
     return {kind:'hit',subject:e.who,priority:3,label:e.power>=12?'KNOCKOUT':'BIG HIT'};
   if(e.type==='save'&&(e.trick||e.kind==='Tornado'||e.kind==='Post hug'))
@@ -6263,7 +6276,7 @@ class Jumbotron{
   }
 }
 
-return {REPLAY_RATE,captureFrame,ReplayRecorder,blend,sampleClip,CLIPS,SLOW,planReplay,replayTime,playbackRate,subjectPos,replayCamera,highlightFor,Jumbotron};
+return {captureFrame,ReplayRecorder,blend,sampleClip,planReplay,replayTime,subjectPos,replayCamera,highlightFor,Jumbotron,REPLAY_RATE,REPLAY_SECONDS,CLIPS,SLOW,LEAD_RATE,TAIL_RATE,playbackRate};
 },
 "celebrations.js":function(requireModule){
 const {add,sub,mul,norm,forward,right,clamp,angleDelta} = requireModule("geometry.js");
@@ -6355,7 +6368,7 @@ function celebrationCamera(kind,c,t){
   return {eye,at};
 }
 
-return {CELEBRATIONS,SIGNATURES,signatureFor,nextCelebration,celebrationName,wallSpot,celebrationPose,celebrationCamera};
+return {signatureFor,nextCelebration,wallSpot,celebrationPose,celebrationCamera,CELEBRATIONS,SIGNATURES,celebrationName};
 }};
 const cache={};
 function requireModule(name){if(cache[name])return cache[name];if(!factories[name])throw Error("Missing module "+name);return cache[name]=factories[name](requireModule)}

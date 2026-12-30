@@ -37,7 +37,8 @@ test('standalone bundle starts at the backyard rink, and Harbor Park fan control
   const up=code=>listeners.keyup.forEach(fn=>fn({code}));
   // Phase 7: the game opens at the backyard rink, where fan view is the broadcast camera
   // and the stands, counters and throws are Harbor Park's.
-  assert.equal(storage.get('biscuit-arena'),'backyard');
+  // Opening the game doesn't save anything; only a pick in the menu does.
+  assert.equal(storage.get('biscuit-arena'),undefined);
   assert.match(id('menu-league').textContent,/BACKYARD/);
   assert.equal(id('fan-view-btn').textContent,'TV view');
   id('spectate-btn').click();frame(now+=20);

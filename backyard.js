@@ -1,5 +1,5 @@
 import {Batch,norm,cross,add,mul} from './geometry.js';
-import {RINK,STRAIGHT,BENCHES,BENCH_SIDE,SNOW_PEAK,SNOW_HALF,SNOW_HEIGHT,SNOW_GAP,snowTop} from './rink.js';
+import {RINK,STRAIGHT,BENCHES,BENCH_SIDE,SNOW_PEAK,SNOW_HALF,SNOW_HEIGHT,snowTop} from './rink.js';
 import {BOXES,BOX_SIDE} from './penalties.js';
 import {buildArena,buildNet,buildCones,iceSurface,perimeter,strip,crease,sign,fitScale,spectator} from './arena.js';
 import {buildPlaza} from './concourse.js';
@@ -156,7 +156,6 @@ function sinBins(b){
     sign(b,'SIN BIN',[cx+1.8,1.84,z*(hz+2.05)],[-z,0,0],[0,1,0],.05,'#1e2228');
     sign(b,box.team?'EMBER':'HARBOR',[cx+1.8,1.6,z*(hz+2.05)],[-z,0,0],[0,1,0],.042,col);
   }
-  for(const x of [-SNOW_GAP+.2,SNOW_GAP-.2])b.ellipsoid([x,0,z*SNOW_PEAK],[.8,.5,1.2],SNOW,8,5);
 }
 // Floodlight poles at the corners with string lights strung between them along the sides.
 function lights(b){
