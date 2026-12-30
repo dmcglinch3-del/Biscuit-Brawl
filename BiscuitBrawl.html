@@ -1166,8 +1166,13 @@ const glyph={
   X:['10001','01010','00100','01010','10001'],
   '8':['11111','10001','11111','10001','11111']
 };
+const glyphs=txt=>[...txt].map(c=>glyph[c]||glyph[' ']);
+// Width of a sign in glyph cells, so callers can size text to its panel.
+const signWidth=txt=>glyphs(txt).reduce((a,g)=>a+g[0].length+1,0)-1;
+// Largest scale up to `scale` that keeps the text within `maxWidth`.
+const fitScale=(txt,maxWidth,scale)=>Math.min(scale,maxWidth/signWidth(txt));
 function sign(b,txt,center,u,v,scale,col){
-  const chars=[...txt].map(c=>glyph[c]||glyph[' ']),width=chars.reduce((a,g)=>a+g[0].length+1,0)-1;
+  const chars=glyphs(txt),width=signWidth(txt);
   let x=-width/2;const n=cross(u,v);
   for(const g of chars){
     for(let row=0;row<5;row++)for(let k=0;k<g[row].length;k++)if(g[row][k]==='1'){
@@ -1322,7 +1327,8 @@ function buildArena(){
     // The public plaza and its vendors are built alongside this mesh.
     for(let x=-20;x<=20;x+=8){
       b.box([x,.7,side*(hz-.025)],[5,.55,.025],x%16===0?'#22597a':'#52768a');
-      sign(b,x%16===0?'BISCUIT BRAWL':'HOCKEY',[x,.7,side*(hz-.05)],[-side,0,0],[0,1,0],.075,white);
+      const txt=x%16===0?'BISCUIT BRAWL':'HOCKEY';
+      sign(b,txt,[x,.7,side*(hz-.05)],[-side,0,0],[0,1,0],fitScale(txt,4.3,.075),white);
     }
     for(let row=0;row<4;row++){
       const x=side*(34+row*1.7),y=.18+row*.48;
@@ -1350,7 +1356,7 @@ function buildArena(){
     }
     b.box([side*46.6,5.45,0],[.14,2.55,19],navy);
     b.box([side*46.48,4.18,0],[.09,.11,19],blue);
-    sign(b,'BISCUIT BRAWL',[side*46.42,5.65,0],[0,0,side],[0,1,0],.36,'#c0eaf4');
+    sign(b,'BISCUIT BRAWL',[side*46.42,5.65,0],[0,0,side],[0,1,0],fitScale('BISCUIT BRAWL',16.5,.36),'#c0eaf4');
   }
   // Original skyline beyond the open-air rink, visible from either end.
   for(const side of [-1,1]){
@@ -1385,7 +1391,7 @@ function buildArena(){
 }
 
 
-return {sign,stations,drawCrowdMotion,buildArena};
+return {signWidth,fitScale,sign,stations,drawCrowdMotion,buildArena};
 },
 "rink.js":function(requireModule){
 // Regulation NHL-size surface, in metres.
@@ -3385,7 +3391,7 @@ return {fanItems,FanClub};
 },
 "concourse.js":function(requireModule){
 const {add,mul,clamp,right,forward,angleDelta} = requireModule("geometry.js");
-const {sign} = requireModule("arena.js");
+const {sign,fitScale} = requireModule("arena.js");
 const {sweater,portrait} = requireModule("kit.js");
 const stalls=[];
 for(const side of [-1,1])for(const d of [-1,1])for(const outside of [false,true]){
@@ -3509,7 +3515,10 @@ function buildPlaza(b){
     box(0,5.82,d*32,8.5,1.17,.47,blue);
     box(0,5.19,d*32,8.5,.13,.5,gold);
     box(d*47,5.52,0,.54,.45,8.5,gold);
-    for(const side of [-1,1])sign(b,side===d?'BISCUIT BRAWL':'PLAZA',[0,5.85,d*32+side*.26],[side,0,0],[0,1,0],.14,cream);
+    for(const side of [-1,1]){
+      const txt=side===d?'BISCUIT BRAWL':'PLAZA';
+      sign(b,txt,[0,5.85,d*32+side*.26],[side,0,0],[0,1,0],fitScale(txt,7.4,.14),cream);
+    }
     for(let j=-6;j<=6;j++){
       const x=j*8;
       box(x,2.05,d*43.7,7.86,.62,.55,blue);

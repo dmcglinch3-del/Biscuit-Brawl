@@ -37,8 +37,13 @@ const glyph={
   X:['10001','01010','00100','01010','10001'],
   '8':['11111','10001','11111','10001','11111']
 };
+const glyphs=txt=>[...txt].map(c=>glyph[c]||glyph[' ']);
+// Width of a sign in glyph cells, so callers can size text to its panel.
+export const signWidth=txt=>glyphs(txt).reduce((a,g)=>a+g[0].length+1,0)-1;
+// Largest scale up to `scale` that keeps the text within `maxWidth`.
+export const fitScale=(txt,maxWidth,scale)=>Math.min(scale,maxWidth/signWidth(txt));
 export function sign(b,txt,center,u,v,scale,col){
-  const chars=[...txt].map(c=>glyph[c]||glyph[' ']),width=chars.reduce((a,g)=>a+g[0].length+1,0)-1;
+  const chars=glyphs(txt),width=signWidth(txt);
   let x=-width/2;const n=cross(u,v);
   for(const g of chars){
     for(let row=0;row<5;row++)for(let k=0;k<g[row].length;k++)if(g[row][k]==='1'){
@@ -193,7 +198,8 @@ export function buildArena(){
     // The public plaza and its vendors are built alongside this mesh.
     for(let x=-20;x<=20;x+=8){
       b.box([x,.7,side*(hz-.025)],[5,.55,.025],x%16===0?'#22597a':'#52768a');
-      sign(b,x%16===0?'BISCUIT BRAWL':'HOCKEY',[x,.7,side*(hz-.05)],[-side,0,0],[0,1,0],.075,white);
+      const txt=x%16===0?'BISCUIT BRAWL':'HOCKEY';
+      sign(b,txt,[x,.7,side*(hz-.05)],[-side,0,0],[0,1,0],fitScale(txt,4.3,.075),white);
     }
     for(let row=0;row<4;row++){
       const x=side*(34+row*1.7),y=.18+row*.48;
@@ -221,7 +227,7 @@ export function buildArena(){
     }
     b.box([side*46.6,5.45,0],[.14,2.55,19],navy);
     b.box([side*46.48,4.18,0],[.09,.11,19],blue);
-    sign(b,'BISCUIT BRAWL',[side*46.42,5.65,0],[0,0,side],[0,1,0],.36,'#c0eaf4');
+    sign(b,'BISCUIT BRAWL',[side*46.42,5.65,0],[0,0,side],[0,1,0],fitScale('BISCUIT BRAWL',16.5,.36),'#c0eaf4');
   }
   // Original skyline beyond the open-air rink, visible from either end.
   for(const side of [-1,1]){
