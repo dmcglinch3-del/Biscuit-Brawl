@@ -2,6 +2,7 @@ import {Batch,add,mul,cross} from './geometry.js';
 import {RINK,STRAIGHT,BENCHES,BENCH_SIDE,benchAt} from './rink.js';
 import {PANELS,PANEL_WIDTH} from './hits.js';
 import {BOXES,BOX_SIDE} from './penalties.js';
+import {CENTER_HUNG,END_SCREEN,END_WING,SCREEN_ASPECT} from './screens.js';
 const rnd=i=>{const x=Math.sin(i*78.233+19.19)*43758.5453;return x-Math.floor(x)};
 export function perimeter(hx,hz,r){
   const out=[];
@@ -327,7 +328,14 @@ export function buildArena(){
     }
     b.box([side*46.6,5.45,0],[.14,2.55,19],navy);
     b.box([side*46.48,4.18,0],[.09,.11,19],blue);
-    sign(b,'BISCUIT BRAWL',[side*46.42,5.65,0],[0,0,side],[0,1,0],fitScale('BISCUIT BRAWL',16.5,.36),'#c0eaf4');
+    // The end screen sits in the middle of the banner, facing the ice (screens.js), with the
+    // name split either side of it. Between replays it shows LIVE.
+    const sx=side*(END_SCREEN.x+.07),sw=END_SCREEN.width,sh=sw/SCREEN_ASPECT;
+    b.box([sx,END_SCREEN.y,0],[.03,sh+.12,sw+.12],'#0a2235');
+    sign(b,'LIVE',[side*(END_SCREEN.x+.04),END_SCREEN.y,0],[0,0,side],[0,1,0],.2,'#9ce8f7');
+    for(const [txt,at] of [['BISCUIT',-1],['BRAWL',1]]){
+      sign(b,txt,[side*46.42,5.5,side*at*END_WING.center],[0,0,side],[0,1,0],fitScale(txt,END_WING.room,.36),'#c0eaf4');
+    }
   }
   // Original skyline beyond the open-air rink, visible from either end.
   for(const side of [-1,1]){
@@ -343,10 +351,13 @@ export function buildArena(){
       b.box([side*61,h/2-2,z],[5,h,5.5],i%2?'#555c78':'#786079');
     }
   }
-  b.box([0,8.8,0],[3.8,1.6,3.1],navy);b.box([0,9.66,0],[4.05,.14,3.35],blue);
-  for(const side of [-1,1]){
-    b.box([0,8.8,side*1.57],[3.4,1.24,.035],'#0a2235');
-    sign(b,'LIVE',[0,8.9,side*1.60],[side,0,0],[0,1,0],.12,'#9ce8f7');
+  // The center-hung scoreboard: a screen on all four faces (screens.js has where they hang).
+  const c=CENTER_HUNG,box=c.half*2,sh=c.screenWidth/SCREEN_ASPECT;
+  b.box([0,c.y,0],[box,c.height,box],navy);b.box([0,c.y+c.height/2+.07,0],[box+.25,.14,box+.25],blue);
+  for(const [nx,nz] of [[0,1],[0,-1],[1,0],[-1,0]]){
+    const along=[nz,0,-nx],thin=nx?[.035,sh+.1,c.screenWidth+.1]:[c.screenWidth+.1,sh+.1,.035];
+    b.box([nx*(c.half+.015),c.y,nz*(c.half+.015)],thin,'#0a2235');
+    sign(b,'LIVE',[nx*(c.half+.03),c.y,nz*(c.half+.03)],along,[0,1,0],.14,'#9ce8f7');
   }
   return {solid:b,glass:buildGlass(),nets:[buildNet(-1),buildNet(1)],cones:buildCones()};
 }

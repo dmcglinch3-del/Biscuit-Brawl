@@ -14,6 +14,7 @@ import {makeFan,moveFan,nearestStall,fanCamera,drawFans,stalls,floorAt} from './
 import {buildScene} from './backyard.js';
 import {ARENA_ORDER,ARENA_KEY,arenaById,chooseArena} from './arenas.js';
 import {createTouchControls} from './touch.js';
+import {jumbotronScreens,screenInView,insetSpot} from './screens.js';
 import {ReplayRecorder,Jumbotron,planReplay,sampleClip,replayTime,playbackRate,replayCamera,highlightFor} from './replay.js';
 import {CELEBRATIONS,signatureFor,nextCelebration,celebrationName,celebrationPose,celebrationCamera} from './celebrations.js';
 import {fightPrompt} from './fights.js';
@@ -254,13 +255,12 @@ function setOvertime(on){
 $('overtime-btn').onclick=()=>setOvertime(!chaosOT);
 setOvertime(chaosOT);
 const jumbo=()=>jumboTarget===undefined?(jumboTarget=renderer.target(560,204)):jumboTarget;
-// The center scoreboard's two faces. Each corner list runs bottom-left, bottom-right,
-// top-right, top-left as seen by someone looking at that face.
-const JUMBO_QUADS=[1,-1].map(side=>{
-  // Looking at the +z face from the +z side, screen right is +x; the other face is mirrored.
-  const z=side*1.615,l=-side*1.7,r=side*1.7;
-  return [[l,8.18,z],[r,8.18,z],[r,9.42,z],[l,9.42,z]];
-});
+// Harbor Park's screens: the center-hung box's four faces and one over each end (screens.js).
+const JUMBO_QUADS=jumbotronScreens();
+// HUD cards across the top that the replay inset must not slide under.
+const topCards=()=>[$('scoreboard'),document.querySelector('.map-card'),$('fight-hud')]
+  .filter(el=>el&&!el.classList.contains('hidden')).map(el=>{const r=el.getBoundingClientRect();return {x0:r.left,x1:r.right,y0:r.top,y1:r.bottom}})
+  .filter(r=>r.x1>r.x0&&r.y1>r.y0);
 const frameNets=frame=>netMeshes.filter((_,i)=>!frame.nets.find(n=>n.dir===(i?1:-1))?.off);
 function drawFrameActors(b,frame){
   const t=frame.t;
@@ -829,11 +829,19 @@ function render(dt){
       screens=sim.arena.jumbotron?JUMBO_QUADS.map(quad=>({tex:screen.tex,quad})):[];
       // The inset waits out the goal celebration (the goal replay follows it) and sits below a banner.
       if(insetAllowed({drawing,fanView,tv:fan.tv,phase:match?.phase,fight:fanView||paused?null:fightPrompt(sim)})){
-        const iw=Math.min(w*.26,340),ih=iw/2.745,x0=(w-iw)/2,y0=insetTop(96);
-        overlay={tex:screen.tex,rect:[x0/w*2-1,1-(y0+ih)/h*2,(x0+iw)/w*2-1,1-y0/h*2]};
-        const fr=$('jumbo-frame');fr.classList.remove('hidden');
-        Object.assign(fr.style,{left:(x0-5)+'px',top:(y0-21)+'px',width:(iw+10)+'px',height:(ih+26)+'px'});
-        $('jumbo-label').textContent=(sim.arena.jumbotron?'JUMBOTRON':'REPLAY')+'  /  '+show.label+(playbackRate(show,show.elapsed)<.5?'  /  SLOW MO':'');
+        const iw=Math.min(w*.26,340),ih=iw/2.745,y0=insetTop(96);
+        // Step aside from an arena screen that's in view, so the replay shows on both (its frame
+        // and label sit 21 px above it).
+        const header=document.querySelector('.topbar')?.getBoundingClientRect().bottom||0;
+        const inView=sim.arena.jumbotron&&screenInView(JUMBO_QUADS,vp,eye,w,h,header);
+        const spot=insetSpot({x0:(w-iw)/2,x1:(w+iw)/2,y0:y0-21,y1:y0+ih},inView,w,inView?topCards():[]);
+        if(spot){
+          const x0=spot.x0;
+          overlay={tex:screen.tex,rect:[x0/w*2-1,1-(y0+ih)/h*2,(x0+iw)/w*2-1,1-y0/h*2]};
+          const fr=$('jumbo-frame');fr.classList.remove('hidden');
+          Object.assign(fr.style,{left:(x0-5)+'px',top:(y0-21)+'px',width:(iw+10)+'px',height:(ih+26)+'px'});
+          $('jumbo-label').textContent=(sim.arena.jumbotron?'JUMBOTRON':'REPLAY')+'  /  '+show.label+(playbackRate(show,show.elapsed)<.5?'  /  SLOW MO':'');
+        }
       }
     }
   }

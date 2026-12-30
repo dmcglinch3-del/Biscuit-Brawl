@@ -1,12 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {sign,signWidth,fitScale,canDraw} from './arena.js';
+import {END_WING} from './screens.js';
 
 // Each name sign: text, the room left on its panel, its normal scale and the panel width.
 const panels=[
   ['dasher board ad','BISCUIT BRAWL',4.3,.075,5],
   ['dasher board ad','HOCKEY',4.3,.075,5],
-  ['end scoreboard banner','BISCUIT BRAWL',16.5,.36,19],
+  ['end banner, left of the screen','BISCUIT',END_WING.room,.36,END_WING.width],
+  ['end banner, right of the screen','BRAWL',END_WING.room,.36,END_WING.width],
   ['plaza gate','BISCUIT BRAWL',7.4,.14,8.5],
   ['plaza gate','PLAZA',7.4,.14,8.5],
 ];
