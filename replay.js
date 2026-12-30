@@ -101,8 +101,10 @@ export function replayCamera(plan,frame,elapsed){
   const t=replayTime(plan,elapsed),puck=frame.pucks[0]?.pos||[0,0,0];
   const who=subjectPos(frame,plan.subject);
   if(t<plan.focus-.75&&plan.kind!=='instant'||plan.kind==='instant'&&elapsed<plan.duration*.55){
-    const at=add(mul(add(puck,who),.5),[0,.6,0]);
-    const eye=[at[0]*.82,7.2,at[2]+(at[2]>4?-14:14)];
+    // Play goes on around a fight, so the puck is usually somewhere else: frame the fighters.
+    const fight=plan.kind==='fight';
+    const at=fight?add(who,[0,.6,0]):add(mul(add(puck,who),.5),[0,.6,0]);
+    const eye=fight?[at[0]*.92,4.6,at[2]+(at[2]>4?-9:9)]:[at[0]*.82,7.2,at[2]+(at[2]>4?-14:14)];
     return {eye,at,shot:'broadcast'};
   }
   if(plan.kind==='goal'&&plan.dir&&t<plan.focus+.2){

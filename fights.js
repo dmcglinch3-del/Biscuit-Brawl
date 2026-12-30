@@ -9,7 +9,7 @@ import {callPenalty,PENALTY} from './penalties.js';
 // winner goes straight back to play and the loser sits 30 seconds. Play goes on around
 // the fight. A dodge slows the fight down for both fighters; the rest of the rink keeps
 // normal speed. Everything is plain data on sim.fights and on each fighter's s.fight.
-export const FIGHT={bigHit:8,grudge:7,reach:7,answer:3.2,gap:1.24,cap:24,regen:.24,slowRate:.35,slowTime:.9};
+export const FIGHT={bigHit:8,grudge:7,reach:11,answer:3.2,gap:1.24,cap:24,regen:.24,slowRate:.35,slowTime:.9};
 export const MOVES={
   jab:{impact:.16,dur:.34,dmg:.075,extra:0,cost:.05},
   haymaker:{impact:.42,dur:.72,dmg:.13,extra:.17,cost:.12}
@@ -186,23 +186,29 @@ function land(sim,bout,att,def){
   if(df.balance<=0)knockout(sim,bout,def,att,n,move.kind==='haymaker'?move.power:.5);
 }
 // Computer fighters: read the opponent's wind-up, dodge some haymakers, mix jabs,
-// haymakers and grabs, and try to break a grab.
+// haymakers and grabs, and try to break a grab. Against you they go a little easier
+// (fewer haymakers, fewer dodges, a beat slower, and they hang on in a grab longer);
+// two computer skaters fight each other at full strength.
+export const AI={
+  full:{dodgeHay:.5,dodgeJab:.15,think:.3,thinkSpread:.4,grab:.14,haymaker:.42,breakFree:.45},
+  vsYou:{dodgeHay:.36,dodgeJab:.1,think:.4,thinkSpread:.45,grab:.1,haymaker:.3,breakFree:.25}
+};
 function brain(sim,s,o,bout,dt){
-  const f=s.fight,of=o.fight;
+  const f=s.fight,of=o.fight,ai=human(sim,o)?AI.vsYou:AI.full;
   f.circle=Math.sin(bout.t*.7+bout.seed+f.side)*.45;
   if(of.move&&!of.move.read&&!of.move.done){
     of.move.read=true;
-    const chance=(of.move.kind==='haymaker'?.5:.15)*(.6+.4*f.wind);
+    const chance=(of.move.kind==='haymaker'?ai.dodgeHay:ai.dodgeJab)*(.6+.4*f.wind);
     if(f.dodgeCd<=0&&!f.grabbedBy&&sim.random()<chance)f.dodgeAt=Math.max(0,of.move.impact-of.move.t-.13);
   }
   if(f.dodgeAt!==null){f.dodgeAt-=dt;if(f.dodgeAt<=0){f.dodgeAt=null;act(sim,s,'dodge')}}
   f.think-=dt;
   if(f.think>0||f.move||f.flinch>0||f.dodge>0)return;
-  f.think=.3+sim.random()*.4+(1-f.wind)*.35;
+  f.think=ai.think+sim.random()*ai.thinkSpread+(1-f.wind)*.35;
   const r=sim.random();
-  if(f.grabbedBy){if(r<.45)act(sim,s,'grab');else act(sim,s,'jab');return}
-  if(r<.14&&f.grabCd<=0)act(sim,s,'grab');
-  else if(r<.42)act(sim,s,'haymaker',.55+sim.random()*.45);
+  if(f.grabbedBy){if(r<ai.breakFree)act(sim,s,'grab');else act(sim,s,'jab');return}
+  if(r<ai.grab&&f.grabCd<=0)act(sim,s,'grab');
+  else if(r<ai.haymaker)act(sim,s,'haymaker',.55+sim.random()*.45);
   else act(sim,s,'jab');
 }
 // The player's buttons in a fight: shoot jabs, a held and released check is a haymaker,
@@ -267,6 +273,12 @@ export function updateFights(sim,dt,input={},isLive=live(sim)){
   }
   for(const bout of [...f.bouts])stepBout(sim,bout,dt,input);
   if(!isLive)return;
+  // A grudge's few seconds don't run while either skater is still down: a big hit slides
+  // the other skater a long way, and the chance to drop the gloves starts once both are up.
+  for(const g of f.grudges){
+    const h=byId(sim,g.hitter),v=byId(sim,g.victim);
+    if(h?.ragdoll||h?.outside||v?.ragdoll||v?.outside)g.until+=dt;
+  }
   f.grudges=f.grudges.filter(g=>g.until>sim.time);
   const me=sim.player;
   const c=f.challenge;

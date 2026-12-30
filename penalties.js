@@ -4,7 +4,7 @@ import {feed} from './hits.js';
 
 // Phase 3: the penalty box and the referee's calls. The boxes sit across the ice from
 // the benches, one per team. A penalized skater skates to their box door, sits out the
-// time (which only runs during live play) and comes back on through the same door.
+// time (which starts with the call and only runs during live play) and comes back on through the same door.
 export const BOX_SIDE=-BENCH_SIDE;
 export const BOXES=[{team:0,x0:-6.2,x1:-2.2},{team:1,x0:2.2,x1:6.2}];
 export const PENALTY={box:30,minor:10,fightLoser:30,interference:30};
@@ -76,6 +76,9 @@ export function updatePenalties(sim,dt,live){
   for(const s of sim.skaters){
     const b=s.boxed;if(!b)continue;
     if(b.phase==='going'){
+      // The box clock starts with the call: getting up and skating over count as time served.
+      if(live)b.time=Math.max(0,b.time-dt);
+      if(b.time<=0&&!s.ragdoll&&!s.outside){release(sim,s);continue}
       // Down on the ice: wait to get up. Play stopped: skip the skate over.
       if(s.ragdoll||s.outside)continue;
       if(!live){seat(sim,s);continue}
@@ -103,4 +106,6 @@ export function faceoffCenter(sim,team){
 export function strength(sim){
   return [0,1].map(t=>sim.skaters.filter(s=>s.team===t&&!s.boxed).length);
 }
+// Whether you take the draw yourself: in the box or in a fight, a teammate takes it.
+export const takesDraw=sim=>faceoffCenter(sim,0)===sim.player;
 export const boxTime=s=>s?.boxed?Math.ceil(s.boxed.time):0;
