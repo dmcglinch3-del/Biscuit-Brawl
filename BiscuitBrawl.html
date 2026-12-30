@@ -276,6 +276,20 @@ body.touch-ui .touch-controls.hidden{display:none}
 .touch-btn.down{transform:scale(.92);background:#2f6f92dd;border-color:#e3f8ff}
 .touch-btn.big.down{background:#a56a12ee}
 .touch-controls.fan .touch-btn:not(.fan-ok){display:none}
+/* Phase 2: full-screen replays and the Jumbotron inset. */
+.replay-overlay{position:fixed;inset:0;z-index:4;pointer-events:none}
+.replay-overlay .letterbox{position:absolute;left:0;right:0;height:9vh;background:#050b16;animation:letterbox .35s ease-out}
+.replay-overlay .letterbox.top{top:0}.replay-overlay .letterbox.bottom{bottom:0}
+@keyframes letterbox{from{height:0}}
+.replay-bug{position:absolute;left:28px;bottom:calc(9vh + 18px);display:grid;gap:3px;padding:9px 18px 10px;background:linear-gradient(120deg,#16265c,#7a1f3a);border-left:6px solid #ffd261;transform:skew(-6deg);box-shadow:0 4px 0 #09193677;min-width:220px}
+.replay-bug b{font-size:10px;letter-spacing:.2em;color:#ffd261}
+.replay-bug strong{font-size:clamp(18px,2.3vw,34px);line-height:1.05;font-weight:950;color:#f4fbff;text-shadow:2px 3px #08214c;letter-spacing:.02em}
+.replay-track{display:block;height:3px;background:#ffffff26;margin-top:4px}.replay-track i{display:block;height:100%;width:0;background:#ffd261}
+.replay-skip{position:absolute;right:28px;bottom:calc(9vh + 18px);font-size:11px;letter-spacing:.12em;color:#d5e5f2;background:#10253bcc;border:1px solid #628ba6;border-radius:6px;padding:7px 11px;text-transform:uppercase}
+body:has(#replay-overlay:not(.hidden)) :is(.telemetry,.quickkeys,.charge,#reticle,#match-banner,.pass-target-hud,.prompt,#impact-pop,#save-pop,#world-labels,.poke-btn,.intro,#coin-pop,#toast,.map-card,.jumbo-frame){display:none!important}
+.jumbo-frame{position:fixed;z-index:3;pointer-events:none;border:2px solid #edbd65;border-radius:6px;box-shadow:0 5px 18px #14243b88}
+.jumbo-frame small{position:absolute;left:0;right:0;top:0;height:19px;line-height:19px;background:#14253c;color:#ffda83;font-size:9px;font-weight:900;letter-spacing:.16em;text-align:center;white-space:nowrap;overflow:hidden}
+#celebration-btn{flex:1}
 
 </style>
 </head>
@@ -351,12 +365,18 @@ body.touch-ui .touch-controls.hidden{display:none}
     </div>
   </section>
   <section class="quickkeys" aria-label="Quick controls">
-    <span><kbd>W A S D</kbd> Skate</span><span><kbd>LMB</kbd> Shoot</span><span><kbd>RMB</kbd> Pass</span><span><kbd>C</kbd> Poke</span><span><kbd>X</kbd> Check</span><span><kbd>E</kbd> Station</span><span><kbd>P</kbd> Physics</span>
+    <span><kbd>W A S D</kbd> Skate</span><span><kbd>LMB</kbd> Shoot</span><span><kbd>RMB</kbd> Pass</span><span><kbd>C</kbd> Poke</span><span><kbd>X</kbd> Check</span><span><kbd>Q</kbd>+dir Trick</span><span><kbd>R</kbd> Replay</span><span><kbd>E</kbd> Station</span><span><kbd>P</kbd> Physics</span>
   </section>
   <div id="impact-pop" aria-hidden="true"><strong id="impact-word"></strong></div>
   <div id="reticle" aria-hidden="true"><b></b></div>
   <div id="charge" class="charge hidden"><span>SLAPSHOT</span><div class="track"><div id="charge-fill"></div></div></div>
   <div id="toast" role="status"></div>
+  <div id="replay-overlay" class="replay-overlay hidden" aria-live="polite">
+    <i class="letterbox top"></i><i class="letterbox bottom"></i>
+    <div class="replay-bug"><b id="replay-speed">REPLAY</b><strong id="replay-label"></strong><span class="replay-track"><i id="replay-progress"></i></span></div>
+    <small class="replay-skip">Space, E or click to skip</small>
+  </div>
+  <div id="jumbo-frame" class="jumbo-frame hidden" aria-hidden="true"><small id="jumbo-label">JUMBOTRON</small></div>
   <dialog id="fan-shop" class="fan-shop" aria-label="Biscuit Brawl phone">
     <div class="panel-top"><div class="eyebrow">HARBOR PARK &nbsp; / &nbsp; FAN PHONE</div><button id="shop-close" aria-label="Close">×</button></div>
     <div class="fan-wallet"><i class="gold-puck"></i><strong id="wallet-balance">120</strong> COINS <span id="earn-timer"></span></div>
@@ -374,6 +394,7 @@ body.touch-ui .touch-controls.hidden{display:none}
     <p id="panel-sub">Practice is paused.</p>
     <div id="control-list"></div>
     <div class="panel-actions"><button id="resume-btn" class="primary">Resume skating</button><button id="reset-btn">Reset position</button></div>
+    <div class="panel-actions"><button id="celebration-btn">Goal celebration: Knee slide</button></div>
     <p class="fine">Controller detected automatically. Press a button on your controller to connect.</p>
   </dialog>
   <dialog id="match-menu" class="match-menu" aria-label="Biscuit Brawl hockey">
@@ -390,7 +411,7 @@ body.touch-ui .touch-controls.hidden{display:none}
         <button id="spectate-btn">Spectate</button>
       </div>
     </div>
-    <div class="tips"><b>Space</b> Faceoff &nbsp; <b>WASD</b> Skate &nbsp; <b>Click</b> Shoot &nbsp; <b>Right-click</b> Pass &nbsp; <b>C</b> Poke &nbsp; <b>X</b> Check</div>
+    <div class="tips"><b>Space</b> Faceoff &nbsp; <b>WASD</b> Skate &nbsp; <b>Click</b> Shoot &nbsp; <b>Right-click</b> Pass &nbsp; <b>C</b> Poke &nbsp; <b>X</b> Check &nbsp; <b>Q</b> + direction Trick shot &nbsp; <b>R</b> Replay</div>
   </dialog>
   <div id="error" class="error hidden">WebGL is unavailable. Enable hardware acceleration in your browser and reload.</div>
   <script>
@@ -411,6 +432,8 @@ const {IceEffects} = requireModule("effects.js");
 const {FanClub,fanItems} = requireModule("fans.js");
 const {buildPlaza,makeFan,moveFan,nearestStall,fanCamera,drawFans,stalls,floorAt} = requireModule("concourse.js");
 const {createTouchControls} = requireModule("touch.js");
+const {ReplayRecorder,Jumbotron,planReplay,sampleClip,replayTime,playbackRate,replayCamera,highlightFor} = requireModule("replay.js");
+const {CELEBRATIONS,signatureFor,nextCelebration,celebrationName,celebrationPose,celebrationCamera} = requireModule("celebrations.js");
 const $=id=>document.getElementById(id),canvas=$('game'),sim=new Simulation();
 const audio=new RinkAudio();
 const effects=new IceEffects();
@@ -508,6 +531,8 @@ function renderShop(){
     }
     const gear=card('Wear your colors','Choose your fan jersey.','LOCKER');
     for(const t of [0,1])gear((t?'Ember':'Harbor')+(fans.team===t?' / On':''),()=>{fans.team=t;saveFans();renderShop()});
+    const party=card('Goal celebration','What #9 does after scoring. Now: '+celebrationName(celebrationPick)+'.','LOCKER');
+    for(const c of CELEBRATIONS)party(c.name+(c.id===celebrationPick?' / On':''),()=>{setCelebration(c.id);renderShop()});
     return;
   }
   if(page==='coins'){
@@ -571,6 +596,93 @@ function arenaMeshes(){
   if(key!==glassKey){glassKey=key;renderer.updateMesh(glass,buildGlass(sim.chaos.glass))}
   return netMeshes.filter((_,i)=>!netOff(sim,i?1:-1));
 }
+// Phase 2: replays, the Jumbotron and goal celebrations.
+const recorder=new ReplayRecorder(),jumbotron=new Jumbotron(),replayBatch=new Batch();
+let fullReplay=null,goalMoment=null,watchPhase=null,jumboTarget;
+let celebrationPick='knee-slide';
+try{celebrationPick=localStorage.getItem('rinkside-celebration')||celebrationPick}catch{}
+function setCelebration(id){
+  celebrationPick=signatureFor('you',id);
+  try{localStorage.setItem('rinkside-celebration',celebrationPick)}catch{}
+  $('celebration-btn').textContent='Goal celebration: '+celebrationName(celebrationPick);
+}
+$('celebration-btn').onclick=()=>setCelebration(nextCelebration(celebrationPick));
+setCelebration(celebrationPick);
+const jumbo=()=>jumboTarget===undefined?(jumboTarget=renderer.target(560,204)):jumboTarget;
+// The center scoreboard's two faces. Each corner list runs bottom-left, bottom-right,
+// top-right, top-left as seen by someone looking at that face.
+const JUMBO_QUADS=[1,-1].map(side=>{
+  // Looking at the +z face from the +z side, screen right is +x; the other face is mirrored.
+  const z=side*1.615,l=-side*1.7,r=side*1.7;
+  return [[l,8.18,z],[r,8.18,z],[r,9.42,z],[l,9.42,z]];
+});
+const frameNets=frame=>netMeshes.filter((_,i)=>!frame.nets.find(n=>n.dir===(i?1:-1))?.off);
+function drawFrameActors(b,frame){
+  const t=frame.t;
+  drawCrowdMotion(b,t,frame.hype>0);
+  for(const q of frame.props)drawProp(b,q);
+  for(const net of frame.nets)if(net.off)drawLooseNet(b,net);
+  for(const s of [frame.player,...frame.bots])if(s.ragdoll)drawRagdoll(b,s);else drawSkater(b,s,t,s.id==='you');
+  for(const g of frame.goalies)if(g.ragdoll)drawRagdoll(b,g);else drawGoalie(b,g,t);
+  for(const p of frame.pucks)drawPuck(b,p);
+}
+const scorerName=id=>id==='you'?'#9  YOU':id||'';
+function startReplay(plan){
+  if(!plan)return false;
+  // Walking the concourse, you catch the replay on the Jumbotron instead.
+  if(fanView&&!fan.tv){jumbotron.play(plan);return true}
+  fullReplay=plan;plan.elapsed=0;jumbotron.clear();clearInput();acc=0;
+  $('replay-label').textContent=plan.label;
+  $('replay-overlay').classList.remove('hidden');
+  return true;
+}
+function endReplay(){
+  fullReplay=null;clearInput();acc=0;
+  $('replay-label').textContent='';
+  $('replay-overlay').classList.add('hidden');
+}
+function instantReplay(){
+  const frames=recorder.frames;if(frames.length<30)return toast('Nothing to replay yet');
+  startReplay(planReplay('instant',frames,frames.at(-1).t,{uniform:.7,label:'INSTANT REPLAY',subject:'you'}));
+}
+const lastFeed=types=>[...(sim.feed||[])].reverse().find(e=>types.includes(e.type));
+// Match moments that take over the whole screen: the goal replay after the celebration,
+// and the hit that broke the glass or knocked the net off while play is stopped.
+function watchMoments(){
+  const m=sim.mode==='match'?sim.match:null,phase=m?.phase??null;
+  if(phase===watchPhase)return;
+  const was=watchPhase;watchPhase=phase;
+  if(phase==='goal'){
+    const s=sim.skaters.find(k=>k.id===m.scorerId);
+    goalMoment=s&&!s.ragdoll&&!s.outside?{who:s.id,kind:signatureFor(s.id,celebrationPick),
+      start:{pos:[...s.pos],yaw:s.yaw,vel:[...s.vel]}}:null;
+    if(goalMoment&&s.id==='you')toast(celebrationName(goalMoment.kind)+'!');
+    return;
+  }
+  if(was==='goal'){
+    goalMoment=null;
+    const e=lastFeed(['goal']),h=highlightFor(e);
+    if(h){
+      const label=(e.trick?e.trick.toUpperCase():'GOAL')+'  /  '+scorerName(e.who);
+      startReplay(planReplay('goal',recorder.frames,e.t,{...h,label}));
+    }
+    return;
+  }
+  if(phase==='stoppage'){
+    const e=lastFeed(['glass','goalie']),h=highlightFor(e);
+    if(h&&sim.time-e.t<4)startReplay(planReplay(h.kind,recorder.frames,e.t,{...h,label:h.label+'  /  '+scorerName(e.who)}));
+  }
+}
+// Draw a skater in their celebration pose while the goal is celebrated.
+function celebrating(match){
+  if(!goalMoment||match?.phase!=='goal')return null;
+  const t=3-match.timer-.45;if(t<=0)return null;
+  return {who:goalMoment.who,kind:goalMoment.kind,t,c:celebrationPose(goalMoment.kind,goalMoment.start,t)};
+}
+function posed(s,cel){
+  if(!cel||s.id!==cel.who)return s;
+  return {...s,pos:cel.c.pos,yaw:cel.c.yaw,vel:cel.c.vel,stride:cel.c.stride,pose:cel.c.pose,spinYaw:0,trickLift:0,trickTween:0};
+}
 const defaults={forward:'KeyW',backward:'KeyS',left:'KeyA',right:'KeyD',shoot:'Mouse0',pass:'Mouse2',deke:'KeyQ',switch:'KeyF',poke:'KeyC',check:'KeyX',back:'ShiftLeft',interact:'KeyE',aimUp:'PageUp',aimDown:'PageDown'};
 // Buttons 20–27 represent the negative/positive halves of the four stick axes.
 const padDefaults={forward:22,backward:23,left:20,right:21,shoot:7,pass:5,deke:2,switch:3,poke:4,check:1,back:6,interact:0,lookLeft:24,lookRight:25,aimUp:26,aimDown:27};
@@ -616,6 +728,9 @@ window.addEventListener('keydown',e=>{
   const code=keyCode(e);
   if(shopOpen&&code==='KeyB'&&!e.repeat){closeShop();return}
   if(shopOpen||menuOpen)return;
+  // Any of these skips a replay; R also starts an instant replay of the last few seconds.
+  if(fullReplay&&!paused&&['Space','Escape','Enter','KeyE','KeyR'].includes(code)){if(!e.repeat)endReplay();e.preventDefault?.();return}
+  if(!paused&&code==='KeyR'&&!e.repeat){instantReplay();return}
   if(fanView&&!paused&&code==='KeyT'&&!e.repeat){toggleTV();return}
   if(code==='Escape'){
     if(document.pointerLockElement){document.exitPointerLock();return}
@@ -635,6 +750,7 @@ window.addEventListener('keydown',e=>{
 });
 window.addEventListener('keyup',e=>up(keyCode(e)));
 canvas.addEventListener('pointerdown',e=>{
+  if(fullReplay&&!paused){endReplay();e.preventDefault();return}
   if(e.pointerType==='touch'||paused||shopOpen||fanView)return;
   e.preventDefault();canvas.focus();down('Mouse'+e.button);
 });
@@ -727,6 +843,7 @@ function setMode(mode){
     sim.startMatch();
   }else sim.startMode(mode);
   cameraState.reverse=0;effects.bursts=[];effects.chips=[];kick=0;
+  if(fullReplay)endReplay();recorder.clear();jumbotron.clear();goalMoment=null;watchPhase=null;
   camYaw=sim.player.yaw;cameraState.yaw=camYaw;cameraState.lookYaw=camYaw;
   cameraState.focus=null;cameraState.focusPitch=0;pitch=0;aimSide=0;clearInput();
   const labels={match:['Game night','Harbor vs Ember'],free:['Free skate','Find your stride. Explore the ice.'],targets:['Target shooting','Hit the corners of the net.'],goalie:['Goalie drill','Read the goalie and pick your spot.'],passing:['Passing drill','Find a teammate and move the puck.'],defense:['Defense drill','Protect the puck from active defenders.']};
@@ -869,7 +986,7 @@ function tick(dt){
   if(poke)audio.hit(.3);
   pitch=clamp(pitch+((held.has(binds.aimUp)?1:0)-(held.has(binds.aimDown)?1:0))*dt*.65,-.16,.42);
   sim.step(dt,{move,back:active('back'),shoot:shooting,pass:pressed('pass'),
-    deke:pressed('deke'),switch:pressed('switch'),poke,chargingCheck:checking,checkRelease:checkReleased,checkPower,
+    deke:pressed('deke'),dekeHeld:active('deke'),switch:pressed('switch'),poke,chargingCheck:checking,checkRelease:checkReleased,checkPower,
     side:aimSide,pitch,viewYaw:camYaw});
   if(sim.shots>shotsBefore)audio.hit(.55+powerBefore*.45);
   edges.clear();padEdges.clear();checkReleased=false;
@@ -897,8 +1014,10 @@ function render(dt){
   if(drawing&&!fanView){
     eye=[-.46,1.87,3.72];at=[0,.88,0];
   }
-  // Leave the goal mouth in frame for a beat before cutting to the scorer.
-  if(match?.phase==='goal'&&match.timer<2.52&&!fanView){
+  const cel=celebrating(match);
+  // Leave the goal mouth in frame for a beat before cutting to the scorer's celebration.
+  if(cel&&!fanView)({eye,at}=celebrationCamera(cel.kind,cel.c,cel.t));
+  else if(match?.phase==='goal'&&match.timer<2.52&&!fanView){
     const scorer=sim.skaters.find(s=>s.id===match.scorerId)||p;
     const orbit=Math.PI/2-scorer.yaw+(3-match.timer)*.32-.48;
     eye=add(scorer.pos,[Math.cos(orbit)*3.5,1.85,Math.sin(orbit)*3.5]);
@@ -925,6 +1044,18 @@ function render(dt){
     renderer.frame(matmul(perspective(1.03,aspect,.07,125),lookAt(eye,at)),eye,solid,glass,b,null,null,arenaMeshes());
     return;
   }
+  $('jumbo-frame').classList.add('hidden');
+  if(fullReplay){
+    const plan=fullReplay,frame=sampleClip(plan.frames,replayTime(plan,plan.elapsed));
+    if(!frame){endReplay();return}
+    const cam=replayCamera(plan,frame,plan.elapsed),b=dynamicBatch;b.used=0;
+    drawFrameActors(b,frame);
+    renderer.frame(matmul(perspective(Math.PI/3.3,aspect,.08,125),lookAt(cam.eye,cam.at)),cam.eye,solid,glass,b,null,null,frameNets(frame));
+    const slow=playbackRate(plan,plan.elapsed)<.5;
+    $('replay-speed').textContent=slow?'SLOW MOTION':'REPLAY';
+    $('replay-progress').style.width=Math.min(100,plan.elapsed/plan.duration*100)+'%';
+    return;
+  }
   if(!paused&&!fanView){
     for(const hit of sim.impacts)if(hit.hitter==='you'||hit.victim==='you')kick=Math.min(.115,hit.power*.008);
     if(kick>.001){
@@ -944,6 +1075,11 @@ function render(dt){
       else if(e.type==='bench')audio.roar(.8);
       else if(e.type==='goalie'){audio.slam(1.3);audio.roar(1.1)}
       else if(e.type==='stick')audio.snap();
+      // Match goals, glass and net crashes get the full screen; the rest go up on the Jumbotron.
+      const h=highlightFor(e);
+      // Shootout goals have no celebration break, so they go up on the Jumbotron too.
+      const fullscreen=h?.full&&sim.mode==='match'&&!(e.type==='goal'&&sim.match?.shootout);
+      if(h&&!fullscreen)jumbotron.notice(h,e.t);
     }
     if(match&&match.phase!==lastPhase&&match.phase==='stoppage')audio.whistle();
     lastPhase=match?.phase??null;
@@ -970,18 +1106,39 @@ function render(dt){
   const target=!fanView&&sim.owned('you')?selectPassTarget(sim,p,camYaw):null;
   for(const s of sim.bots){
     const d=Math.hypot(s.pos[0]-eye[0],s.pos[2]-eye[2]),lod=d<12?1:d<24?.75:.55;
-    if(s.ragdoll)drawRagdoll(b,s);else drawSkater(b,s,sim.time,false,0,0,lod,match?.phase==='goal'&&s.team===match.lastScorer?1:0);
+    const pose=posed(s,cel);
+    if(s.ragdoll)drawRagdoll(b,s);else drawSkater(b,pose,sim.time,false,0,0,lod,pose!==s?(pose.pose.arms||0):match?.phase==='goal'&&s.team===match.lastScorer?1:0);
   }
-  if(p.ragdoll)drawRagdoll(b,p);else drawSkater(b,p,sim.time,true,sim.shotCharge,clamp(checkHeld/1.1,0,1),1,match?.phase==='goal'&&p.team===match.lastScorer?1:0);
-  if(match&&!p.ragdoll&&!fanView)b.ring(p.pos[0],.032,p.pos[2],.55,.75,.045,'#ffd47b',24);
+  const me=posed(p,cel);
+  if(p.ragdoll)drawRagdoll(b,p);else drawSkater(b,me,sim.time,true,me===p?sim.shotCharge:0,me===p?clamp(checkHeld/1.1,0,1):0,1,me!==p?(me.pose.arms||0):match?.phase==='goal'&&p.team===match.lastScorer?1:0);
+  if(match&&!p.ragdoll&&!fanView)b.ring(me.pos[0],.032,me.pos[2],.55,.75,.045,'#ffd47b',24);
   if(target)b.ring(target.pos[0],.035,target.pos[2],.85,.85,.075,'#edbb56',32);
   for(const goalie of sim.goalies)if(goalie.ragdoll)drawRagdoll(b,goalie);else drawGoalie(b,goalie,sim.time);
   if(sim.mode==='targets')drawTargets(b,sim.targetFlash);
   for(const puck of sim.pucks)drawPuck(b,puck);
   fans.draw(b);
   if(fanView)drawFans(b,fan,fans.team,sim.time,fans.celebrate>0,!fan.tv);
-  renderer.frame(vp,eye,solid,glass,b,sim.mode==='free'?cones:null,fanView&&!fan.tv?[fan.x,floorAt(fan.z),fan.z]:null,arenaMeshes());
   const w=canvas.clientWidth,h=canvas.clientHeight;
+  // The Jumbotron: render the replay into its own picture, then show it on the scoreboard and in an inset.
+  const show=jumbotron.update(recorder,sim.time,paused?0:dt),screen=show&&jumbo();
+  let screens=[],overlay=null;
+  if(show&&screen){
+    const frame=sampleClip(show.frames,replayTime(show,show.elapsed));
+    if(frame){
+      const cam=replayCamera(show,frame,show.elapsed),jb=replayBatch;jb.used=0;
+      drawFrameActors(jb,frame);
+      renderer.frame(matmul(perspective(1.0,screen.w/screen.h,.08,125),lookAt(cam.eye,cam.at)),cam.eye,solid,glass,jb,null,null,frameNets(frame),{target:screen});
+      screens=JUMBO_QUADS.map(quad=>({tex:screen.tex,quad}));
+      if(!drawing&&(!fanView||fan.tv)){
+        const iw=Math.min(w*.26,340),ih=iw/2.745,x0=(w-iw)/2,y0=96;
+        overlay={tex:screen.tex,rect:[x0/w*2-1,1-(y0+ih)/h*2,(x0+iw)/w*2-1,1-y0/h*2]};
+        const fr=$('jumbo-frame');fr.classList.remove('hidden');
+        Object.assign(fr.style,{left:(x0-5)+'px',top:(y0-21)+'px',width:(iw+10)+'px',height:(ih+26)+'px'});
+        $('jumbo-label').textContent='JUMBOTRON  /  '+show.label+(playbackRate(show,show.elapsed)<.5?'  /  SLOW MO':'');
+      }
+    }
+  }
+  renderer.frame(vp,eye,solid,glass,b,sim.mode==='free'?cones:null,fanView&&!fan.tv?[fan.x,floorAt(fan.z),fan.z]:null,arenaMeshes(),{screens,overlay});
   const pop=$('impact-pop');
   pop.style.display='none';
   for(const burst of effects.bursts){
@@ -1039,6 +1196,7 @@ function render(dt){
       $('match-kicker').textContent=match.phase==='goal'?(match.scorerId==='you'?'#9  /  YOU':match.scorerId||'BISCUIT BRAWL LIVE'):match.phase==='final'?'FINAL  /  '+match.score.join(' - '):'BISCUIT BRAWL LIVE';
       if(drawing)$('match-kicker').textContent=match.draw.reaction!==null?'FACEOFF':touch.visible?'FACEOFF  /  TAP SHOOT':padSeen?'FACEOFF  /  SHOOT OR INTERACT':'FACEOFF  /  '+pretty(binds.shoot)+' OR SPACE';
       if(match.phase==='goal'&&match.goalSpeed)$('match-kicker').textContent+='  /  '+match.goalSpeed+' MPH';
+      if(match.phase==='goal'&&match.trick)$('match-kicker').textContent+='  /  '+match.trick.toUpperCase();
       if(match.phase==='stoppage'){
         const pen=match.stop?.penalty;
         $('match-kicker').textContent=match.stop?.reason==='glass'?'WHISTLE  /  NEW PANEL GOING IN':
@@ -1098,9 +1256,16 @@ function frame(now){
   pollPad(dt);
   if(touch.visible)padMove=[padMove[0]+touch.move[0],padMove[1]+touch.move[1]];
   if(!paused&&(!shopOpen||fanView)&&!menuOpen){
-    acc+=dt;let steps=0;
-    while(acc>=DT&&steps++<8){tick(DT);acc-=DT}
-    audio.update(sim,dt);
+    if(fullReplay){
+      // The game waits while a full-screen replay plays.
+      fullReplay.elapsed+=dt;if(fullReplay.elapsed>=fullReplay.duration)endReplay();
+      acc=0;edges.clear();padEdges.clear();
+    }else{
+      acc+=dt;let steps=0;
+      while(acc>=DT&&steps++<8){tick(DT);recorder.record(sim);acc-=DT}
+      audio.update(sim,dt);
+      watchMoments();
+    }
   }else{acc=0;edges.clear()}
   render(dt);requestAnimationFrame(frame);
 }
@@ -1646,11 +1811,12 @@ function speedFactor(s){return 1-.42*injuryLoad(s)}
 const dazed=s=>injuryLoad(s)>.32;
 const limping=s=>!!s.injury&&s.injury.time>0&&s.injury.limp;
 
-function injure(sim,s,power){
+function injure(sim,s,power,hitter=null){
   const severity=clamp((power-HIT.injury)/9,.12,1),dur=1.8+severity*4.2;
   const old=injuryLoad(s);
   if(severity>=old)s.injury={severity,time:dur,dur,limp:severity>.3,seed:sim.random()*6.28};
-  feed(sim,'injury',{who:s.id,severity:Math.round(severity*100)/100});
+  // Phase 2 replays read the hit's power and the hitter from this entry.
+  feed(sim,'injury',{who:s.id,severity:Math.round(severity*100)/100,by:hitter?.id??null,power:Math.round(power*10)/10});
 }
 function spawnProp(sim,kind,pos,vel,team=0){
   const props=chaos(sim).props;
@@ -1713,7 +1879,7 @@ function shatterGlass(sim,side,index,pos,dir,power){
 }
 // Called for every knockdown from a hit.
 function onKnockdown(sim,victim,hitter,power,dir){
-  injure(sim,victim,power);
+  injure(sim,victim,power,hitter);
   const sev=victim.injury?.severity||0;
   if(power>=HIT.helmet&&sim.random()<.35+.4*sev)loseHelmet(sim,victim,dir);
   if(power>=HIT.stick&&sim.random()<.3)breakStick(sim,victim,dir);
@@ -2053,7 +2219,10 @@ function actorBatch(batch,lod=1){
 }
 function drawSkater(b,s,time,isPlayer=false,charge=0,checkCharge=0,lod=1,celebrate=0){
   b=actorBatch(b,lod);
-  const f=forward(s.yaw),r=right(s.yaw),up=[0,1,0],v=Math.hypot(s.vel[0],s.vel[2]);
+  // Phase 2: a spin-o-rama turns the whole skater; a celebration pose kneels, rides the stick and so on.
+  const pose=s.pose||{},kneel=clamp(pose.kneel||0,0,1),ride=clamp(pose.ride||0,0,1);
+  const yaw=s.yaw+(s.spinYaw||0);
+  const f=forward(yaw),r=right(yaw),up=[0,1,0],v=Math.hypot(s.vel[0],s.vel[2]);
   const braced=s.check>0?Math.sin(s.check/.35*Math.PI)*(s.checkPower||0):0;
   const lean=clamp(v/13,0,1)*.23+checkCharge*.15+braced*.28,phase=s.stride,sw=Math.sin(phase),bob=Math.abs(Math.cos(phase))*.035*clamp(v/5,0,1);
   const pos=s.pos;
@@ -2076,9 +2245,16 @@ function drawSkater(b,s,time,isPlayer=false,charge=0,checkCharge=0,lod=1,celebra
     // A limping skater favours the left leg: short push, low lift.
     const limp=side<0&&limping(s)?.6:0;
     const lateral=.23+extension*.48*strideBlend*(1-limp),slide=(.23-extension*.65)*strideBlend*reverse*(1-limp*.5);
-    const hip=at(side*.18,.91-bob,0);
-    const ankle=at(side*lateral,.18+lift*.19*strideBlend*(1-limp),-.04+slide);
-    const knee=add(mul(add(hip,ankle),.5),add(mul(f,.18+lift*.06),mul(r,side*.035)));
+    let hip=at(side*.18,.91-bob,0);
+    let ankle=at(side*(lateral+ride*.1),.18+lift*.19*strideBlend*(1-limp),-.04+slide);
+    let knee=add(mul(add(hip,ankle),.5),add(mul(f,.18+lift*.06+ride*.1),mul(r,side*.035)));
+    if(kneel>0){
+      // Down on the left knee with the shin flat behind; the right foot planted in front.
+      const k=kneel,left=side<0;
+      hip=add(mul(hip,1-k),mul(at(side*.18,.55,0),k));
+      knee=add(mul(knee,1-k),mul(left?at(side*.2,.11,.06):at(side*.24,.55,.46),k));
+      ankle=add(mul(ankle,1-k),mul(left?at(side*.2,.13,-.42):at(side*.24,.16,.42),k));
+    }
     b.tube(hip,knee,.18,.15,dark,8);
     b.ellipsoid(knee,[.141,.131,.141],dark,10,6);
     const sock=add(knee,mul(sub(ankle,knee),.16));
@@ -2104,7 +2280,7 @@ function drawSkater(b,s,time,isPlayer=false,charge=0,checkCharge=0,lod=1,celebra
   const torsoUp=norm(add(up,add(mul(f,bodyLean),mul(r,leanSide))));
   const torsoR=norm(sub(r,mul(up,leanSide))),torsoF=norm(sub(f,mul(up,bodyLean)));
   const bodyAxes=[torsoR,torsoUp,torsoF];
-  const center=at(leanSide*.35,1.18-bob,bodyLean*.54);
+  const center=at(leanSide*.35,1.18-bob-kneel*.36,bodyLean*.54*(1-kneel));
   sweater(b,s,center,bodyAxes,lod);
   const head=add(center,mul(torsoUp,.55));
   portrait(b,s,head,axes,time,celebrate>.2,lod);
@@ -2116,20 +2292,44 @@ function drawSkater(b,s,time,isPlayer=false,charge=0,checkCharge=0,lod=1,celebra
     return;
   }
   const side=s.side||1,lateral=s.stickSide??side,wind=(s.action>0?Math.sin(s.action/.3*Math.PI)*.55:0)+(s.poke||0)*1.1;
-  const lift=isPlayer?clamp(charge,0,1):0;
+  const lift=Math.max(isPlayer?clamp(charge,0,1):0,s.trickLift||0);
   const cheer=clamp(celebrate,0,1);
   const shaftTop=at(lateral*.12,1.19+lift*.32,.295+wind-lift*.52);
-  const shaftEnd=at(lateral*(.52+lift*.25),.12+lift*1.65,.78+wind*.5-lift*1.30);
+  // Between the legs: the blade reaches back to the puck between the skates.
+  const tw=clamp(s.trickTween||0,0,1),toward=(p,q)=>tw>0?add(mul(p,1-tw),mul(q,tw)):p;
+  const shaftEnd=toward(at(lateral*(.52+lift*.25),.12+lift*1.65,.78+wind*.5-lift*1.30),at(lateral*.06,.14,-.12));
   const grip=t=>add(shaftTop,mul(sub(shaftEnd,shaftTop),t));
-  const hand1=cheer>.2?at(-.64,2.1,.1):grip(.14);
-  const hand2=cheer>.2?at(.64,2.1,.1):grip(.52);
+  const drop=kneel*.36;
+  let hand1=cheer>.2?at(-.64,2.1-drop,.1):grip(.14);
+  let hand2=cheer>.2?at(.64,2.1-drop,.1):grip(.52);
+  const pump=pose.pump??-1,bang=pose.bang??-1,wave=pose.wave||0;
+  if(pump>=0){
+    // Fist pump: the right arm drives up and down; the left keeps the stick low.
+    hand2=at(.38,1.5-drop+.62*pump,.28);hand1=at(-.3,1.0-drop,.35);
+  }else if(bang>=0){
+    // Pounding the glass with both fists.
+    hand1=at(-.24,1.55+.28*Math.max(0,Math.sin(bang)),.62);
+    hand2=at(.24,1.55+.28*Math.max(0,Math.sin(bang+Math.PI)),.62);
+  }
+  const rideTop=at(0,1.04,.5),rideBlade=at(0,.06,-1.05);
+  if(ride>.5){
+    // Riding the stick like a horse: blade dragging on the ice behind, hands up front.
+    hand1=add(rideTop,mul(sub(rideBlade,rideTop),.18));
+    hand2=wave>0?at(.5,2.0+.12*Math.sin(time*11),.12):rideTop;
+  }
   for(const arm of [-1,1]){
     const shoulder=add(center,add(mul(torsoR,arm*.354),mul(torsoUp,.158)));
     const elbow=at(arm*(.455+cheer*.14)+leanSide*.21,1.10-bob+cheer*.55,.155+wind*.4+bodyLean*.53);
-    const hand=cheer>.2?(arm===1?hand2:hand1):arm===side?hand2:hand1;
-    armGear(b,s,shoulder,elbow,hand,axes);
+    const posed=pump>=0||bang>=0||ride>.5;
+    const hand=cheer>.2||posed?(arm===1?hand2:hand1):arm===side?hand2:hand1;
+    armGear(b,s,shoulder,posed?add(mul(add(shoulder,hand),.5),mul(r,arm*.12)):elbow,hand,axes);
   }
-  if(cheer>.2)return;
+  if(ride>.5){
+    b.tube(rideTop,rideBlade,.028,.035,'#263647',6);
+    b.tube(rideBlade,add(rideBlade,add(mul(f,-.28),mul(r,.08))),.06,.05,'#1c3041',6);
+    return;
+  }
+  if(cheer>.2||pump>=0||bang>=0)return;
   if(s.stickBroken){
     // Only the top of a snapped stick is left in the hands.
     const stub=grip(.62);
@@ -2140,8 +2340,8 @@ function drawSkater(b,s,time,isPlayer=false,charge=0,checkCharge=0,lod=1,celebra
   }
   b.tube(shaftTop,shaftEnd,.028,.035,'#263647',6);
   b.tube(shaftTop,add(shaftTop,mul(norm(sub(shaftEnd,shaftTop)),.20)),.045,.045,trim,6);
-  const bladeMid=at(lateral*(.52+lift*.25),.09+lift*1.65,.98+wind*.5-lift*1.30);
-  const bladeTip=at(lateral*(.47+lift*.25),.09+lift*1.65,1.10+wind*.5-lift*1.30);
+  const bladeMid=toward(at(lateral*(.52+lift*.25),.09+lift*1.65,.98+wind*.5-lift*1.30),at(-lateral*.08,.09,.06));
+  const bladeTip=toward(at(lateral*(.47+lift*.25),.09+lift*1.65,1.10+wind*.5-lift*1.30),at(-lateral*.2,.09,.12));
   b.tube(shaftEnd,bladeMid,.06,.055,'#1c3041',6);
   b.tube(bladeMid,bladeTip,.055,.045,'#1c3041',6);
 }
@@ -2462,13 +2662,14 @@ const {RINK,constrainPoint} = requireModule("rink.js");
 const {goalieSave} = requireModule("goalies.js");
 const {lengthXZ,limitVector,sweepCapsule,sweepMovingCapsule,movePuckOnRink} = requireModule("physics.js");
 const {recordMatchGoal} = requireModule("match.js");
-const {maybeSnapOnShot,netOff} = requireModule("hits.js");
+const {maybeSnapOnShot,netOff,feed} = requireModule("hits.js");
+const {trickPuck,shielded} = requireModule("tricks.js");
 const flat=v=>[v[0],0,v[2]],speed=v=>Math.hypot(v[0],v[2]);
 const TARGETS=[[-.83,.43],[-.83,1.23],[.83,.43],[.83,1.23]];
 function shoot(sim,s,p,direction,power,height=0,guided=false){
   if(!p||p.owner!==s.id||s.stickBroken)return false;
   const dir=norm(flat(direction));if(speed(dir)<.5)return false;
-  p.owner=null;p.lastTouch=s.id;p.lock=.22;p.life=0;p.scored=0;p.passTarget=null;
+  p.owner=null;p.lastTouch=s.id;p.lock=.22;p.life=0;p.scored=0;p.passTarget=null;p.trick=null;
   if(!guided&&Math.hypot(...sub(p.pos,sim.blade(s)))>1.2)p.pos=sim.blade(s);
   p.pos[1]=.1;p.vel=guided?mul(dir,power+.3*dot(s.vel,dir)):add(mul(dir,power),mul(s.vel,.3));p.vel[1]=height;
   p.spin=clamp((s.stickSide||1)*power*.65,-40,40);p.pitchSpin=height>1?4:0;p.stickSlip=0;
@@ -2544,7 +2745,7 @@ function tryPoke(sim,s){
   const blade=sim.blade(s),start=sub(blade,mul(forward(s.yaw),1.1)),p=sim.pucks.find(p=>{
     if(!p.owner||p.owner===s.id)return false;
     const owner=sim.skaters.find(t=>t.id===p.owner);
-    return owner&&owner.team!==s.team&&p.pos[1]<.65&&
+    return owner&&owner.team!==s.team&&p.pos[1]<.65&&!shielded(owner)&&
       sweepMovingCapsule(start,blade,p.pos,p.pos,p.pos,p.pos,.72)!==null;
   });
   if(!p)return false;
@@ -2600,7 +2801,7 @@ function deflectBlade(p,prev,old,blade,axis,dt){
 }
 function receive(p,s){
   // The hands absorb most of the incoming velocity on a controlled catch.
-  p.owner=s.id;p.lastTouch=s.id;p.passTarget=null;p.scored=0;p.stickSlip=0;
+  p.owner=s.id;p.lastTouch=s.id;p.passTarget=null;p.scored=0;p.stickSlip=0;p.trick=null;
   p.vel=add(s.vel,mul(sub(p.vel,s.vel),.22));p.vel[1]=0;
 }
 function crossing(a,b,x,dir){
@@ -2620,8 +2821,10 @@ function goalCollision(sim,p,prev){
       }
     }
     p.scored=dir;
+    const goalSpeed=Math.round(Math.hypot(...p.vel)*2.23693629);
+    feed(sim,'goal',{who:p.lastTouch,dir,trick:p.trick||null,speed:goalSpeed});
     if(sim.mode==='match'){
-      sim.match.goalSpeed=Math.round(Math.hypot(...p.vel)*2.23693629);
+      sim.match.goalSpeed=goalSpeed;sim.match.trick=p.trick||null;
       recordMatchGoal(sim,dir,p.lastTouch);
     }
     else if(p.lastTouch==='you'&&dir===1){sim.score++;sim.emit('Goal!')}
@@ -2679,6 +2882,12 @@ function updatePucks(sim,dt){
     if(p.owner){
       const s=sim.skaters.find(t=>t.id===p.owner);
       if(!s||s.ragdoll){p.owner=null;continue}
+      const held=trickPuck(sim,s);
+      if(held){
+        // A trick holds the puck in a set spot: spinning, between the skates, lifted or juggled.
+        const prev=[...p.pos];p.pos=held;p.vel=[...s.vel];p.stickSlip=0;
+        goalArea(sim,p,prev,dt);continue;
+      }
       const prev=[...p.pos],blade=sim.blade(s),d=flat(sub(blade,p.pos));
       const bv=s.bladePrev?limitVector(mul(sub(blade,s.bladePrev),1/dt),22):s.vel;
       // A bounded damped spring gives the blade assistance while allowing slip.
@@ -2732,6 +2941,8 @@ return {shoot,selectPassTarget,shotDirection,shotHeight,passPuck,tryPoke,tryChec
 "goalies.js":function(requireModule){
 const {clamp} = requireModule("geometry.js");
 const {RINK} = requireModule("rink.js");
+const {feed} = requireModule("hits.js");
+const {trickRead} = requireModule("tricks.js");
 function resetKeeper(g,full=false){
   if(full){g.stops=0;g.level=1}
   Object.assign(g,{lastShot:null,reaction:0,butterfly:0,reach:0,saveSide:1,
@@ -2763,7 +2974,7 @@ function updateGoalies(sim,dt){
     const y=shot?Math.max(.1,shot.p.pos[1]+shot.p.vel[1]*shot.t-4.9*shot.t*shot.t):1;
     g.reaction=Math.max(0,g.reaction-dt);
     const key=shot?sim.pucks.indexOf(shot.p):null;
-    if(shot&&g.lastShot!==key)g.reaction=.128-rank*.019;
+    if(shot&&g.lastShot!==key)g.reaction=.128-rank*.019+trickRead(shot.p);
     g.lastShot=key;
     const target=clamp(z,-1.07,1.07),cap=4.65+.55*rank;
     const desired=g.reaction>0?0:clamp((target-g.pos[2])*(7+rank),-cap,cap);
@@ -2804,6 +3015,8 @@ function goalieSave(sim,p,prev){
     p.vel=[-p.vel[0]*kick,Math.max(.55,p.vel[1]*.24),p.vel[2]*.28+g.saveSide*(pad?6:3.5)];
     p.spin=(p.spin||0)*-.5;p.lock=.25;p.passTarget=null;
     if(p.lastTouch==='you')sim.savesFaced++;
+    feed(sim,'save',{goalie:g.id,kind:g.saveKind,shooter:p.lastTouch,trick:p.trick||null});
+    p.trick=null;
     sim.emit('Goalie save');
     return true;
   }
@@ -2811,6 +3024,193 @@ function goalieSave(sim,p,prev){
 }
 
 return {resetKeeper,squareUp,SAVE_DEPTH,updateGoalies,goalieSave};
+},
+"tricks.js":function(requireModule){
+const {add,sub,mul,dot,norm,forward,right,clamp} = requireModule("geometry.js");
+const {RINK} = requireModule("rink.js");
+const {feed} = requireModule("hits.js");
+// Phase 2: trick shots. Every trick starts from the deke key while you carry
+// the puck; the direction you hold picks which one.
+//   Deke + left or right, while skating: spin-o-rama. Shoot during the spin for a spinning backhand.
+//   Deke + forward, while skating: pull the puck between your skates. Shoot quickly for a between-the-legs shot.
+//   Deke + back (or deke in backward stance): lacrosse lift onto the blade. Shoot beside the net for a Michigan.
+//   Deke with no direction, gliding slowly, and keep holding it: juggle the puck. Shoot while it's up to bat it.
+// Trick state is plain data on the skater (s.trick) and the shot puck (p.trick), so
+// snapshots, prediction and replays carry it.
+const TRICK_SHOTS={
+  'Spinning backhand':{read:.03},
+  'Between the legs':{read:.07},
+  'Michigan':{read:.06},
+  'Lacrosse shot':{read:.025},
+  'Batted puck':{read:.03}
+};
+const SPIN_TIME=.62,TWEEN_WINDOW=.42,CRADLE_TIME=4,JUGGLE_TIME=6,JUGGLE_PERIOD=.52;
+const CRADLE_LIFT=.55,SPIN_RELEASE=.84;
+const smooth=t=>t*t*(3-2*t);
+const flatSpeed=v=>Math.hypot(v[0],v[2]);
+
+// Extra delay before a goalie reacts to a trick shot. Deception is the point of a trick.
+function trickRead(p){return TRICK_SHOTS[p?.trick]?.read||0}
+// A spinning carrier turns the puck away from poke checks.
+const shielded=s=>s?.trick?.kind==='spin';
+function endTrick(s){s.trick=null;s.spinYaw=0;s.trickLift=0;s.trickTween=0}
+function clearTrick(s){endTrick(s)}
+
+// Called on a deke press while carrying the puck. Returns true when a trick takes the press.
+function startTrick(sim,s,input={}){
+  const p=sim.owned(s.id);
+  if(!p||s.ragdoll||s.stickBroken||s.outside)return false;
+  if(s.trick){
+    // A second press sets a lifted or juggled puck back down.
+    if(s.trick.kind==='cradle'||s.trick.kind==='juggle'){endTrick(s);p.pos[1]=.1;return true}
+    return s.trick.kind==='spin';
+  }
+  const f=forward(s.yaw),r=right(s.yaw),move=input.move||[0,0,0];
+  const ahead=dot(move,f),side=dot(move,r),speed=flatSpeed(s.vel),still=Math.hypot(move[0],move[2])<.2;
+  let trick=null;
+  if(input.back||ahead<-.5)trick={kind:'cradle'};
+  else if(Math.abs(side)>.55&&speed>2.5)trick={kind:'spin',dir:Math.sign(side)};
+  else if(ahead>.5&&speed>2)trick={kind:'tween'};
+  else if(still&&speed<4.5)trick={kind:'juggle',bounces:0,phase:0};
+  if(!trick)return false;
+  s.trick={...trick,t:0};
+  if(trick.kind==='cradle')sim.emit('Lacrosse lift');
+  else if(trick.kind==='spin')sim.emit('Spin-o-rama!');
+  else if(trick.kind==='juggle')sim.emit('Juggling');
+  return true;
+}
+// Where the stick holds the puck during a trick, or null for normal stickhandling.
+function trickPuck(sim,s){
+  const t=s.trick;if(!t)return null;
+  const yaw=s.yaw+(s.spinYaw||0),f=forward(yaw),r=right(yaw),side=s.stickSide??s.side??1;
+  const at=(x,y,z)=>add(s.pos,add(mul(r,x),add([0,y,0],mul(f,z))));
+  if(t.kind==='spin')return at(side*.48,.1,.9);
+  if(t.kind==='tween')return at(0,.1,.04);
+  if(t.kind==='cradle'){
+    // Matches the raised blade drawn with a stick lift of trickLift.
+    const L=s.trickLift||0;
+    return at(side*(.48+L*.29),.1+L*1.67,.9-L*1.15);
+  }
+  if(t.kind==='juggle'){
+    const q=t.phase/JUGGLE_PERIOD;
+    return at(side*.48,.1+.85*4*q*(1-q),.88);
+  }
+  return null;
+}
+// One step of the active trick, after skating and before the pucks move.
+function updateTrick(sim,s,dt,input={}){
+  const t=s.trick;if(!t)return;
+  const p=sim.owned(s.id);
+  if(!p||s.ragdoll||s.stun>0||s.stickBroken||s.outside){
+    // Lose the puck mid-trick and it falls from wherever the stick had it.
+    endTrick(s);return;
+  }
+  t.t+=dt;
+  if(t.kind==='spin'){
+    const k=clamp(t.t/SPIN_TIME,0,1);
+    s.spinYaw=t.dir*Math.PI*2*smooth(k);
+    if(t.queued&&k>=SPIN_RELEASE){const q=t.queued;t.queued=null;fireSpin(sim,s,p,q);return}
+    if(k>=1)endTrick(s);
+  }else if(t.kind==='tween'){
+    s.trickTween=clamp(t.t/.12,0,1);
+    if(t.t>TWEEN_WINDOW)endTrick(s);
+  }else if(t.kind==='cradle'){
+    s.trickLift=CRADLE_LIFT*smooth(clamp(t.t/.3,0,1));
+    if(t.t>CRADLE_TIME){endTrick(s);p.pos[1]=.1}
+  }else if(t.kind==='juggle'){
+    const before=t.phase;t.phase=(t.phase+dt)%JUGGLE_PERIOD;
+    if(t.phase<before){
+      t.bounces++;
+      if(t.bounces>=3&&t.bounces%3===0&&s.id==='you')sim.emit('Juggling  x'+t.bounces);
+      // Let go of the deke key and the puck settles back on the blade at the next touch.
+      if(!input.dekeHeld||t.t>JUGGLE_TIME){endTrick(s);return}
+    }
+    const q=t.phase/JUGGLE_PERIOD;s.trickLift=.06*(1-Math.min(1,q*6));
+  }
+}
+function aimAt(sim,s,release){
+  const a=sim.shotDirection(release.side||0,release.pitch||0);
+  return {dir:a.dir,target:a.target||null};
+}
+// Vertical speed that carries the puck from its height to the target height.
+function loft(from,target,speed){
+  const d=Math.hypot(target[0]-from[0],target[2]-from[2]),time=clamp(d/speed,.05,1.6);
+  return clamp((target[1]-from[1])/time+4.9*time,-2,14);
+}
+function launch(sim,s,p,dir,power,height,name){
+  const from=[...p.pos];
+  if(!sim.shoot(s,p,dir,power,height,true))return false;
+  p.pos=from;p.trick=name;
+  endTrick(s);
+  feed(sim,'trick',{who:s.id,kind:name});
+  sim.emit(name+'!');
+  return true;
+}
+function fireSpin(sim,s,p,release){
+  const aim=aimAt(sim,s,release),power=Math.min(release.power,34)*.94;
+  // Coming out of a full turn the aim is rougher.
+  const wobble=(sim.random()-.5)*.5,target=aim.target&&[aim.target[0],aim.target[1],aim.target[2]+wobble];
+  const dir=target?norm([target[0]-p.pos[0],0,target[2]-p.pos[2]]):aim.dir;
+  const height=target?loft(p.pos,target,power):clamp(1.25+(release.pitch||0)*15,-.6,8);
+  // The backhand comes off the other side of the blade.
+  s.side=-(s.side||1);s.stickSide=s.side;
+  return launch(sim,s,p,dir,power,height,'Spinning backhand');
+}
+// The defending goalie: the one guarding the net this skater attacks.
+const keeperFor=(sim,s)=>sim.goalies.find(g=>g.goalDir===(s.team===0?1:-1));
+function michiganZone(s,pos){
+  const attack=s.team===0?1:-1,depth=(RINK.goal-pos[0]*attack);
+  return depth>.7&&depth<3.2&&Math.abs(pos[2])>.85&&Math.abs(pos[2])<3.4;
+}
+// A goalie already hugging the near post can still smother a Michigan.
+function postSave(sim,g,p,side){
+  if(!g||g.ragdoll||g.pos[2]*side<.72)return false;
+  if(sim.random()>=.42+.1*((g.level||1)-1))return false;
+  g.stops=(g.stops||0)+1;g.level=Math.min(3,1+Math.floor(g.stops/3));
+  g.saveKind='Post hug';g.saveAge=0;g.saveSide=side;g.saveHeight=p.pos[1];g.saveFlash=.85;
+  p.vel=[-g.goalDir*3,1.2,side*4];p.lock=.3;
+  feed(sim,'save',{goalie:g.id,kind:'Post hug',shooter:p.lastTouch,trick:'Michigan'});
+  if(p.lastTouch==='you')sim.savesFaced=(sim.savesFaced||0)+1;
+  sim.emit('Goalie save');
+  p.trick=null;
+  return true;
+}
+// A shot released during a trick. Returns true if the trick handled it.
+function trickShot(sim,s,release){
+  const t=s.trick,p=sim.owned(s.id);if(!t||!p)return false;
+  if(t.kind==='spin'){
+    if(clamp(t.t/SPIN_TIME,0,1)<SPIN_RELEASE){t.queued={...release};return true}
+    return fireSpin(sim,s,p,release);
+  }
+  if(t.kind==='tween'){
+    const {dir,target}=aimAt(sim,s,release),power=Math.min(release.power,33)*.86;
+    const height=target?loft(p.pos,target,power):clamp(.9+(release.pitch||0)*12,-.6,6);
+    return launch(sim,s,p,dir,power,height,'Between the legs');
+  }
+  if(t.kind==='cradle'){
+    if(michiganZone(s,p.pos)){
+      const attack=s.team===0?1:-1,side=Math.sign(p.pos[2])||1;
+      // Tuck it under the bar on the near side: cross the goal line just inside the post.
+      const target=[attack*RINK.goal,1.25,side*.35],from=[...p.pos],power=19;
+      const dir=norm([target[0]-from[0],0,target[2]-from[2]]);
+      const ok=launch(sim,s,p,dir,power,loft(from,target,power),'Michigan');
+      if(ok&&attack*from[0]>RINK.goal-1.17)postSave(sim,keeperFor(sim,s),p,side);
+      return ok;
+    }
+    const {dir,target}=aimAt(sim,s,release),power=Math.min(release.power,32);
+    const height=target?loft(p.pos,target,power):clamp(.6+(release.pitch||0)*12,-.6,6);
+    return launch(sim,s,p,dir,power,height,'Lacrosse shot');
+  }
+  if(t.kind==='juggle'){
+    if(p.pos[1]<.38)return false;
+    const {dir,target}=aimAt(sim,s,release),power=Math.min(44,release.power+6);
+    const height=target?loft(p.pos,target,power):clamp(.8+(release.pitch||0)*12,-.6,7);
+    return launch(sim,s,p,dir,power,height,'Batted puck');
+  }
+  return false;
+}
+
+return {TRICK_SHOTS,SPIN_TIME,trickRead,shielded,clearTrick,startTrick,trickPuck,updateTrick,michiganZone,trickShot};
 },
 "physics.js":function(requireModule){
 const {add,sub,mul,dot,clamp} = requireModule("geometry.js");
@@ -3112,6 +3512,7 @@ const {updateGoalies} = requireModule("goalies.js");
 const {captureState,restoreState} = requireModule("prediction.js");
 const {beginMatch,advanceMatch,updateMatchBots} = requireModule("match.js");
 const {initChaos,onKnockdown,onRecover,updateHits,repairArena,clearHitState} = requireModule("hits.js");
+const {startTrick,updateTrick,trickShot,clearTrick} = requireModule("tricks.js");
 const DT=1/120;
 function makeSkater(id,team,position,yaw,kind='skater'){
   return {id,team,kind,pos:[...position],vel:[0,0,0],yaw,stamina:1,sprint:false,exhausted:false,side:1,
@@ -3157,7 +3558,7 @@ class Simulation{
     if(!['free','targets','goalie','passing','defense'].includes(mode))return false;
     this.bots=this.bots.filter(b=>b.id!=='VALE');this.match=null;
     repairArena(this);this.chaos.props.length=0;
-    for(const s of [...this.skaters,...this.goalies]){clearHitState(s);s.injury=null;s.ragdoll=null}
+    for(const s of [...this.skaters,...this.goalies]){clearHitState(s);clearTrick(s);s.injury=null;s.ragdoll=null}
     const result=activateStation(this,mode);
     if(result){this.viewYaw=this.player.yaw;this.impacts.length=0}
     return result;
@@ -3170,7 +3571,7 @@ class Simulation{
   // Phase 1 hooks, called from the contact solver.
   onHit(victim,hitter,power,dir){onKnockdown(this,victim,hitter,power,dir)}
   onRecover(s,rag){onRecover(this,s,rag)}
-  shoot(s,p,d,power,height){return shoot(this,s,p,d,power,height)}
+  shoot(s,p,d,power,height,guided=false){return shoot(this,s,p,d,power,height,guided)}
   pass(s,side,move){return passPuck(this,s,side,move)}
   tryPoke(s){return tryPoke(this,s)}
   tryCheck(s,power=1){return tryCheck(this,s,power)}
@@ -3196,7 +3597,10 @@ class Simulation{
       s.pos=add(s.pos,mul(s.vel,dt));s.vel=mul(s.vel,Math.exp(-3*dt));this.bound(s);
     }
     if(s.dekeReturn&&s.deke<=.20){s.side=s.dekeReturn;s.dekeReturn=0}
-    if(enabled&&input.switch)s.side*=-1;
+    if(enabled&&input.switch&&!s.trick)s.side*=-1;
+    // Phase 2: with the puck, the deke key plus a direction starts a trick shot instead.
+    if(enabled&&input.deke&&this.owned(s.id)&&startTrick(this,s,input))input={...input,deke:false};
+    updateTrick(this,s,dt,input);
     if(enabled&&input.deke&&s.deke<=0){
       s.deke=.5;s.dekeReturn=s.side;s.side*=-1;
       const p=this.owned(s.id);
@@ -3216,6 +3620,7 @@ class Simulation{
     }
     // Accept a click just before a catch for a first-touch wrist shot.
     if(s.quickRelease&&s.quickRelease.expires<this.time)s.quickRelease=null;
+    if(s.quickRelease&&s.trick&&this.owned(s.id)&&trickShot(this,s,s.quickRelease))s.quickRelease=null;
     if(s.quickRelease&&this.owned(s.id)){
       const {side,pitch,power}=s.quickRelease,a=shotDirection(this,side,pitch);
       shoot(this,s,this.owned(s.id),a.dir,power,shotHeight(this,s,a.dir,pitch,power),true);
@@ -3608,6 +4013,31 @@ const fragment=[
 ' outColor=vec4(lit,uAlpha);',
 '}'
 ].join('\n');
+// Phase 2: the Jumbotron. Replays render into a texture that is shown on the center
+// scoreboard and in a small inset on screen.
+const screenVertex=[
+'#version 300 es',
+'layout(location=0) in vec3 aPosition;',
+'layout(location=1) in vec2 aUV;',
+'uniform mat4 uVP;',
+'out vec2 vUV;',
+'void main(){vUV=aUV;gl_Position=uVP*vec4(aPosition,1.0);}'
+].join('\n');
+const screenFragment=[
+'#version 300 es',
+'precision highp float;',
+'in vec2 vUV;',
+'uniform sampler2D uTex;',
+'out vec4 outColor;',
+'void main(){',
+' vec3 c=texture(uTex,vUV).rgb;',
+' vec2 e=abs(vUV-0.5)*2.0;',
+' float edge=smoothstep(0.93,1.0,max(e.x,e.y));',
+' float scan=0.95+0.05*sin(vUV.y*420.0);',
+' outColor=vec4(mix(c*scan*1.08,vec3(0.93,0.73,0.34),edge),1.0);',
+'}'
+].join('\n');
+const IDENTITY=new Float32Array([1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]);
 class Renderer{
   constructor(canvas){
     this.canvas=canvas;
@@ -3637,6 +4067,58 @@ class Renderer{
     const gl=this.gl;gl.bindBuffer(gl.ARRAY_BUFFER,mesh.buffer);
     gl.bufferData(gl.ARRAY_BUFFER,batch.data,usage);mesh.count=batch.data.length/9;
   }
+  // A program for textured screens, built only once a replay needs it.
+  screens(){
+    if(this.screen!==undefined)return this.screen;
+    const gl=this.gl;
+    try{
+      const shader=(type,source)=>{
+        const s=gl.createShader(type);gl.shaderSource(s,source);gl.compileShader(s);
+        if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(s));
+        return s;
+      };
+      const p=gl.createProgram();
+      gl.attachShader(p,shader(gl.VERTEX_SHADER,screenVertex));gl.attachShader(p,shader(gl.FRAGMENT_SHADER,screenFragment));
+      gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(p));
+      const vao=gl.createVertexArray(),buffer=gl.createBuffer();
+      gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
+      gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,3,gl.FLOAT,false,20,0);
+      gl.enableVertexAttribArray(1);gl.vertexAttribPointer(1,2,gl.FLOAT,false,20,12);
+      gl.bindVertexArray(null);
+      this.screen={program:p,vp:gl.getUniformLocation(p,'uVP'),tex:gl.getUniformLocation(p,'uTex'),vao,buffer};
+    }catch(e){console.warn('Jumbotron unavailable',e);this.screen=null}
+    gl.useProgram(this.program);
+    return this.screen;
+  }
+  // An offscreen picture to render a replay into. Null where the browser can't do it.
+  target(w,h){
+    const gl=this.gl;
+    try{
+      if(!this.screens())return null;
+      const tex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,tex);
+      gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,w,h,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
+      for(const [k,v] of [[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,k,v);
+      const fb=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,fb);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,tex,0);
+      const depth=gl.createRenderbuffer();gl.bindRenderbuffer(gl.RENDERBUFFER,depth);
+      gl.renderbufferStorage(gl.RENDERBUFFER,gl.DEPTH_COMPONENT16,w,h);
+      gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,depth);
+      const ok=gl.checkFramebufferStatus(gl.FRAMEBUFFER)===gl.FRAMEBUFFER_COMPLETE;
+      gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.bindTexture(gl.TEXTURE_2D,null);
+      return ok?{fb,tex,w,h}:null;
+    }catch(e){console.warn('Jumbotron unavailable',e);return null}
+  }
+  // quad: four [x,y,z] corners, bottom-left, bottom-right, top-right, top-left.
+  drawScreen(vp,tex,quad){
+    const s=this.screens();if(!s)return;
+    const gl=this.gl,uv=[[0,0],[1,0],[1,1],[0,1]],data=[];
+    for(const i of [0,1,2,0,2,3])data.push(...quad[i],...uv[i]);
+    gl.useProgram(s.program);gl.uniformMatrix4fv(s.vp,false,vp);
+    gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,tex);gl.uniform1i(s.tex,0);
+    gl.bindVertexArray(s.vao);gl.bindBuffer(gl.ARRAY_BUFFER,s.buffer);
+    gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),gl.DYNAMIC_DRAW);gl.drawArrays(gl.TRIANGLES,0,6);
+    gl.bindVertexArray(null);gl.bindTexture(gl.TEXTURE_2D,null);gl.useProgram(this.program);
+  }
   staticMesh(batch){const m=this.mesh();this.upload(m,batch,this.gl.STATIC_DRAW);return m}
   updateMesh(m,batch){this.upload(m,batch,this.gl.STATIC_DRAW)}
   draw(mesh){
@@ -3648,17 +4130,29 @@ class Renderer{
     if(this.canvas.width!==w||this.canvas.height!==h){this.canvas.width=w;this.canvas.height=h}
     this.gl.viewport(0,0,w,h);return w/h;
   }
-  frame(vp,eye,solid,glass,dynamic,cones=null,fan=null,extras=[]){
-    const gl=this.gl;gl.useProgram(this.program);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+  frame(vp,eye,solid,glass,dynamic,cones=null,fan=null,extras=[],opts={}){
+    const gl=this.gl,target=opts.target;
+    gl.bindFramebuffer(gl.FRAMEBUFFER,target?target.fb:null);
+    if(target){gl.viewport(0,0,target.w,target.h);gl.clearColor(.47,.36,.52,1)}
+    else{gl.viewport(0,0,this.canvas.width,this.canvas.height);gl.clearColor(0,0,0,0)}
+    gl.useProgram(this.program);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
     gl.uniformMatrix4fv(this.vp,false,vp);gl.uniform3fv(this.eye,eye);gl.uniform1f(this.alpha,1);
     gl.uniform3fv(this.fan,fan||[0,0,0]);
     this.draw(solid);if(cones)this.draw(cones);
     for(const m of extras)this.draw(m);
     gl.uniform3fv(this.fan,[0,0,0]);
     this.upload(this.dynamic,dynamic,gl.DYNAMIC_DRAW);this.draw(this.dynamic);
+    for(const s of opts.screens||[])this.drawScreen(vp,s.tex,s.quad);
     gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
     gl.uniform1f(this.alpha,.17);this.draw(glass);
     gl.depthMask(true);gl.disable(gl.BLEND);gl.bindVertexArray(null);
+    if(opts.overlay){
+      const [x0,y0,x1,y1]=opts.overlay.rect;
+      gl.disable(gl.DEPTH_TEST);
+      this.drawScreen(IDENTITY,opts.overlay.tex,[[x0,y0,0],[x1,y0,0],[x1,y1,0],[x0,y1,0]]);
+      gl.enable(gl.DEPTH_TEST);
+    }
+    if(target)gl.bindFramebuffer(gl.FRAMEBUFFER,null);
   }
 }
 
@@ -4428,6 +4922,266 @@ function createTouchControls(win,doc,canvas,{onButton=()=>{},onLook=()=>{},enabl
 }
 
 return {TOUCH_BUTTONS,isTouchDevice,stickVector,knobOffset,TOUCH_HUD,touchLayout,createTouchControls};
+},
+"replay.js":function(requireModule){
+const {add,sub,mul,clamp,angleDelta} = requireModule("geometry.js");
+const {RINK,constrainPoint} = requireModule("rink.js");
+// Phase 2: cinematic replays. A recorder keeps the last few seconds of play as plain
+// copies of what gets drawn. A plan picks a clip around one moment and a playback speed
+// for each part of it: real time going in, slow motion through the moment, then a quick tail.
+const REPLAY_RATE=60,REPLAY_SECONDS=8;
+const copy=v=>typeof structuredClone==='function'?structuredClone(v):JSON.parse(JSON.stringify(v));
+
+function captureFrame(sim){
+  return copy({t:sim.time,player:sim.player,bots:sim.bots,goalies:sim.goalies,pucks:sim.pucks,
+    props:sim.chaos?.props||[],nets:sim.chaos?.nets||[],hype:sim.chaos?.hype||0});
+}
+class ReplayRecorder{
+  constructor(seconds=REPLAY_SECONDS,rate=REPLAY_RATE){this.seconds=seconds;this.step=1/rate;this.frames=[];this.last=-Infinity}
+  clear(){this.frames.length=0;this.last=-Infinity}
+  record(sim){
+    const t=sim.time;
+    // The clock only runs backwards when a new match or drill starts.
+    if(this.frames.length&&t<this.frames.at(-1).t-1e-6)this.clear();
+    if(t-this.last<this.step-1e-9)return false;
+    this.last=t;this.frames.push(captureFrame(sim));
+    const cut=t-this.seconds;
+    while(this.frames.length&&this.frames[0].t<cut)this.frames.shift();
+    return true;
+  }
+  clip(from,to){return this.frames.filter(f=>f.t>=from-1e-6&&f.t<=to+1e-6)}
+}
+// Blend two frames field by field. Angles take the short way round; anything that
+// can't be blended (a ragdoll appearing, a prop added) switches at the halfway point.
+const ANGLES=new Set(['yaw','angle','look']);
+function blend(a,b,k,key=''){
+  if(typeof a==='number'&&typeof b==='number'){
+    return ANGLES.has(key)?a+angleDelta(a,b)*k:a+(b-a)*k;
+  }
+  if(Array.isArray(a)&&Array.isArray(b)){
+    if(a.length!==b.length)return k<.5?a:b;
+    return a.map((v,i)=>blend(v,b[i],k,key));
+  }
+  if(a&&b&&typeof a==='object'&&typeof b==='object'){
+    if(a.id!==b.id)return k<.5?a:b;
+    const out={};
+    for(const name in b)out[name]=name in a?blend(a[name],b[name],k,name):b[name];
+    return out;
+  }
+  return k<.5?a:b;
+}
+function sampleClip(frames,t){
+  if(!frames.length)return null;
+  if(t<=frames[0].t)return frames[0];
+  if(t>=frames.at(-1).t)return frames.at(-1);
+  let lo=0,hi=frames.length-1;
+  while(hi-lo>1){const mid=(lo+hi)>>1;if(frames[mid].t<=t)lo=mid;else hi=mid}
+  const a=frames[lo],b=frames[hi],k=(t-a.t)/((b.t-a.t)||1);
+  return blend(a,b,k);
+}
+// Seconds of play before and after the moment, for each kind of replay.
+const CLIPS={
+  goal:{lead:2.6,tail:.5},hit:{lead:1.4,tail:1.5},save:{lead:1.6,tail:.9},trick:{lead:1.8,tail:1.1},
+  glass:{lead:1.5,tail:2},goalie:{lead:1.5,tail:1.6},instant:{lead:5,tail:0}
+};
+const SLOW=.3,LEAD_RATE=.8,TAIL_RATE=.6;
+function planReplay(kind,frames,focus,opts={}){
+  if(!frames.length)return null;
+  const clip=CLIPS[kind]||CLIPS.hit;
+  const start=Math.max(frames[0].t,focus-clip.lead),end=Math.min(frames.at(-1).t,focus+clip.tail);
+  if(!(end-start>.2))return null;
+  const parts=opts.uniform?[[start,end,opts.uniform]]:[[start,focus-.7,LEAD_RATE],[focus-.7,focus+.35,SLOW],[focus+.35,end,TAIL_RATE]];
+  const segments=[];
+  for(const [a,b,rate] of parts){
+    const from=clamp(a,start,end),to=clamp(b,start,end);
+    if(to-from>1e-6)segments.push({from,to,rate,real:(to-from)/rate});
+  }
+  const duration=segments.reduce((n,s)=>n+s.real,0);
+  return {kind,frames:frames.filter(f=>f.t>=start-.02&&f.t<=end+.02),start,end,focus,segments,duration,
+    subject:opts.subject??null,label:opts.label||'',dir:opts.dir||0,elapsed:0};
+}
+// Play time to clip time, through the slow-motion segments.
+function replayTime(plan,elapsed){
+  let left=Math.max(0,elapsed);
+  for(const s of plan.segments){
+    if(left<=s.real)return s.from+left*s.rate;
+    left-=s.real;
+  }
+  return plan.end;
+}
+const playbackRate=(plan,elapsed)=>{
+  let left=Math.max(0,elapsed);
+  for(const s of plan.segments){if(left<=s.real)return s.rate;left-=s.real}
+  return plan.segments.at(-1)?.rate??1;
+};
+const actors=frame=>[frame.player,...frame.bots,...frame.goalies];
+function subjectPos(frame,id){
+  const s=id!=null&&actors(frame).find(a=>a?.id===id);
+  if(s)return s.ragdoll?.points?.[0]?[...s.ragdoll.points[0]]:[...s.pos];
+  return [...(frame.pucks[0]?.pos||[0,0,0])];
+}
+// Two shots: a high broadcast angle from the stands while the play builds, then a low
+// orbit around the subject through the slow-motion moment.
+function replayCamera(plan,frame,elapsed){
+  const t=replayTime(plan,elapsed),puck=frame.pucks[0]?.pos||[0,0,0];
+  const who=subjectPos(frame,plan.subject);
+  if(t<plan.focus-.75&&plan.kind!=='instant'||plan.kind==='instant'&&elapsed<plan.duration*.55){
+    const at=add(mul(add(puck,who),.5),[0,.6,0]);
+    const eye=[at[0]*.82,7.2,at[2]+(at[2]>4?-14:14)];
+    return {eye,at,shot:'broadcast'};
+  }
+  if(plan.kind==='goal'&&plan.dir&&t<plan.focus+.2){
+    // In the net: watch the puck come in from just behind the goal line.
+    const side=puck[2]>0?-1:1;
+    const eye=[plan.dir*(RINK.goal+2.3),1.45,side*1.6+puck[2]*.25];
+    return {eye,at:[puck[0],Math.max(.35,puck[1]),puck[2]],shot:'net'};
+  }
+  const spin=.35+elapsed*.16+(plan.kind==='goal'?Math.PI*.5:0);
+  const radius=plan.kind==='save'||plan.kind==='goal'?5.2:4.4;
+  const at=add(who,[0,1.05,0]);
+  const eye=add(at,[Math.cos(spin)*radius,.75,Math.sin(spin)*radius]);
+  constrainPoint(eye,[0,0,0],.6,0);
+  return {eye,at,shot:'orbit'};
+}
+// What a feed entry is worth replaying, and on which screen.
+function highlightFor(e){
+  if(!e)return null;
+  if(e.type==='goal')return {kind:'goal',subject:e.who,dir:e.dir,priority:5,label:e.trick?e.trick.toUpperCase():'GOAL',full:true};
+  if(e.type==='glass')return {kind:'glass',subject:e.who,priority:4,label:'GLASS DOWN',full:true};
+  if(e.type==='goalie')return {kind:'goalie',subject:e.who,priority:4,label:e.penalty?'GOALIE RUN':'GOALIE CRASH',full:true};
+  if(e.type==='bench')return {kind:'hit',subject:e.who,priority:3,label:'BENCH LAUNCH'};
+  if(e.type==='injury'&&(e.power>=9||e.power>=7.5&&(e.who==='you'||e.by==='you')))
+    return {kind:'hit',subject:e.who,priority:3,label:e.power>=12?'KNOCKOUT':'BIG HIT'};
+  if(e.type==='save'&&(e.trick||e.kind==='Tornado'||e.kind==='Post hug'))
+    return {kind:'save',subject:e.goalie,priority:2,label:e.trick?'ROBBED':'TORNADO SAVE'};
+  if(e.type==='trick')return {kind:'trick',subject:e.who,priority:2,label:e.kind.toUpperCase()};
+  return null;
+}
+// The Jumbotron queue: a highlight waits until its tail has been played and recorded,
+// then plays while the game goes on. A bigger moment takes over the screen.
+class Jumbotron{
+  constructor(){this.queue=[];this.plan=null}
+  notice(h,t){
+    if(!h)return;
+    if(this.queue.some(q=>q.h.kind===h.kind&&Math.abs(q.t-t)<.6&&q.h.subject===h.subject))return;
+    this.queue.push({h,t});this.queue.sort((a,b)=>b.h.priority-a.h.priority);
+    this.queue.length=Math.min(this.queue.length,3);
+  }
+  clear(){this.queue.length=0;this.plan=null}
+  // Put a replay straight up on the screen (fans in the stands see match replays here).
+  play(plan){if(!plan)return;plan.elapsed=0;plan.priority=plan.priority??9;this.queue.length=0;this.plan=plan}
+  update(recorder,now,dt){
+    if(this.plan){
+      this.plan.elapsed+=dt;
+      if(this.plan.elapsed>=this.plan.duration)this.plan=null;
+    }
+    const next=this.queue[0];
+    if(!next)return this.plan;
+    const ready=now>=next.t+(CLIPS[next.h.kind]||CLIPS.hit).tail;
+    if(ready&&(!this.plan||next.h.priority>this.plan.priority)){
+      this.queue.shift();
+      const plan=planReplay(next.h.kind,recorder.frames,next.t,next.h);
+      if(plan){plan.priority=next.h.priority;this.plan=plan}
+    }
+    // Moments that never made it to the screen go stale.
+    this.queue=this.queue.filter(q=>now-q.t<6);
+    return this.plan;
+  }
+}
+
+return {REPLAY_RATE,captureFrame,ReplayRecorder,blend,sampleClip,CLIPS,SLOW,planReplay,replayTime,playbackRate,subjectPos,replayCamera,highlightFor,Jumbotron};
+},
+"celebrations.js":function(requireModule){
+const {add,sub,mul,norm,forward,right,clamp,angleDelta} = requireModule("geometry.js");
+const {RINK,STRAIGHT,benchAt,constrainPoint,constrainGoal} = requireModule("rink.js");
+// Phase 2: signature celebrations. The match is frozen while a goal is celebrated, so
+// a celebration is a pose for the drawing only: where the scorer is, which way they face,
+// and what their arms, legs and stick are doing, from the moment the goal went in.
+const CELEBRATIONS=[
+  {id:'knee-slide',name:'Knee slide'},
+  {id:'stick-ride',name:'Ride the stick'},
+  {id:'glass-jump',name:'Jump into the glass'},
+  {id:'fans',name:'Celebrate with the fans'}
+];
+// Each skater on the ice has a signature. You pick yours.
+const SIGNATURES={MORGAN:'stick-ride',RIVERA:'knee-slide',PARK:'glass-jump',SHAW:'fans',VALE:'knee-slide'};
+function signatureFor(id,pick){
+  if(id==='you')return CELEBRATIONS.some(c=>c.id===pick)?pick:'knee-slide';
+  return SIGNATURES[id]||'knee-slide';
+}
+function nextCelebration(id){
+  const i=CELEBRATIONS.findIndex(c=>c.id===id);
+  return CELEBRATIONS[(i+1)%CELEBRATIONS.length].id;
+}
+const celebrationName=id=>CELEBRATIONS.find(c=>c.id===id)?.name||CELEBRATIONS[0].name;
+const smooth=t=>{t=clamp(t,0,1);return t*t*(3-2*t)};
+const flat=v=>Math.hypot(v[0],v[2]);
+const face=v=>Math.atan2(v[0],v[2]);
+// The glass the scorer heads for: the nearer side, unless that's an open bench.
+function wallSpot(pos){
+  let side=Math.sign(pos[2])||1;
+  const x=clamp(pos[0],-STRAIGHT+1.2,STRAIGHT-1.2);
+  if(benchAt(x,side*(RINK.halfWidth-.5)))side=-side;
+  return {side,spot:[x,0,side*(RINK.halfWidth-.62)]};
+}
+// start: {pos,yaw,vel} of the scorer when the puck went in. t: seconds since then.
+function celebrationPose(kind,start,t){
+  const speed=flat(start.vel||[0,0,0]);
+  const dir=speed>1.5?norm([start.vel[0],0,start.vel[2]]):forward(start.yaw);
+  const out={pos:[...start.pos],yaw:start.yaw,vel:[0,0,0],stride:t*4,pose:{},hype:false};
+  if(kind==='knee-slide'){
+    const v0=clamp(speed,5,9),stop=1.5,u=Math.min(t,stop),a=v0/stop;
+    out.pos=add(start.pos,mul(dir,v0*u-.5*a*u*u));
+    out.vel=mul(dir,Math.max(0,v0-a*u));
+    out.yaw=start.yaw+angleDelta(start.yaw,face(dir))*smooth(t/.3);
+    out.pose.kneel=smooth(t/.3);
+    if(t>.9)out.pose.pump=Math.abs(Math.sin((t-.9)*7));
+  }else if(kind==='stick-ride'){
+    const v0=clamp(speed,3,6.5),k=.6;
+    out.pos=add(start.pos,mul(dir,v0*(1-Math.exp(-k*t))/k));
+    out.pos[1]=.05*Math.abs(Math.sin(t*9));
+    out.vel=mul(dir,v0*Math.exp(-k*t));
+    out.yaw=start.yaw+angleDelta(start.yaw,face(dir))*smooth(t/.4);
+    out.pose.ride=smooth(t/.3);
+    if(t>.8)out.pose.wave=1;
+  }else{
+    // Glass jump and the fan celebration both head for the glass first.
+    const {side,spot}=wallSpot(start.pos),travel=1.1,k=smooth(t/travel);
+    const path=sub(spot,start.pos);
+    out.pos=add(start.pos,mul(path,k));
+    out.vel=t<travel?mul(path,1/travel):[0,0,0];
+    const toWall=flat(path)>.5?face(path):(side>0?0:Math.PI);
+    out.yaw=start.yaw+angleDelta(start.yaw,t<travel*.7?toWall:(side>0?0:Math.PI))*smooth(t/.5);
+    if(kind==='glass-jump'){
+      const air=smooth((t-travel)/.3)*(1-smooth((t-2.1)/.4)*.85);
+      out.pos[1]=.78*air;
+      out.pos[2]+=side*.22*air;
+      out.pose.arms=t>travel?1:0;
+    }else{
+      if(t>travel&&t<2)out.pose.bang=(t-travel)*14;
+      if(t>=2)out.pose.arms=1;
+      out.hype=t>travel;
+    }
+  }
+  constrainPoint(out.pos,[0,0,0],.5,0);constrainGoal(out.pos,[0,0,0],.4);
+  return out;
+}
+// A camera for each celebration, kept on the ice side of the glass.
+function celebrationCamera(kind,c,t){
+  const at=add(c.pos,[0,1.25-(c.pose.kneel||0)*.35,0]);
+  if(kind==='glass-jump'||kind==='fans'){
+    const side=Math.sign(c.pos[2])||1;
+    const eye=add(at,[2.2*Math.cos(t*.3),.65,-side*5.4]);
+    return {eye,at};
+  }
+  // Out in front, looking back at the scorer as they come toward the camera.
+  const f=forward(c.yaw),r=right(c.yaw);
+  const eye=add(at,add(mul(f,4.2),add(mul(r,1.6*Math.cos(t*.5)),[0,.35,0])));
+  constrainPoint(eye,[0,0,0],.6,0);
+  return {eye,at};
+}
+
+return {CELEBRATIONS,SIGNATURES,signatureFor,nextCelebration,celebrationName,wallSpot,celebrationPose,celebrationCamera};
 }};
 const cache={};
 function requireModule(name){if(cache[name])return cache[name];if(!factories[name])throw Error("Missing module "+name);return cache[name]=factories[name](requireModule)}

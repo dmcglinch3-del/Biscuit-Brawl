@@ -49,7 +49,10 @@ function actorBatch(batch,lod=1){
 }
 export function drawSkater(b,s,time,isPlayer=false,charge=0,checkCharge=0,lod=1,celebrate=0){
   b=actorBatch(b,lod);
-  const f=forward(s.yaw),r=right(s.yaw),up=[0,1,0],v=Math.hypot(s.vel[0],s.vel[2]);
+  // Phase 2: a spin-o-rama turns the whole skater; a celebration pose kneels, rides the stick and so on.
+  const pose=s.pose||{},kneel=clamp(pose.kneel||0,0,1),ride=clamp(pose.ride||0,0,1);
+  const yaw=s.yaw+(s.spinYaw||0);
+  const f=forward(yaw),r=right(yaw),up=[0,1,0],v=Math.hypot(s.vel[0],s.vel[2]);
   const braced=s.check>0?Math.sin(s.check/.35*Math.PI)*(s.checkPower||0):0;
   const lean=clamp(v/13,0,1)*.23+checkCharge*.15+braced*.28,phase=s.stride,sw=Math.sin(phase),bob=Math.abs(Math.cos(phase))*.035*clamp(v/5,0,1);
   const pos=s.pos;
@@ -72,9 +75,16 @@ export function drawSkater(b,s,time,isPlayer=false,charge=0,checkCharge=0,lod=1,
     // A limping skater favours the left leg: short push, low lift.
     const limp=side<0&&limping(s)?.6:0;
     const lateral=.23+extension*.48*strideBlend*(1-limp),slide=(.23-extension*.65)*strideBlend*reverse*(1-limp*.5);
-    const hip=at(side*.18,.91-bob,0);
-    const ankle=at(side*lateral,.18+lift*.19*strideBlend*(1-limp),-.04+slide);
-    const knee=add(mul(add(hip,ankle),.5),add(mul(f,.18+lift*.06),mul(r,side*.035)));
+    let hip=at(side*.18,.91-bob,0);
+    let ankle=at(side*(lateral+ride*.1),.18+lift*.19*strideBlend*(1-limp),-.04+slide);
+    let knee=add(mul(add(hip,ankle),.5),add(mul(f,.18+lift*.06+ride*.1),mul(r,side*.035)));
+    if(kneel>0){
+      // Down on the left knee with the shin flat behind; the right foot planted in front.
+      const k=kneel,left=side<0;
+      hip=add(mul(hip,1-k),mul(at(side*.18,.55,0),k));
+      knee=add(mul(knee,1-k),mul(left?at(side*.2,.11,.06):at(side*.24,.55,.46),k));
+      ankle=add(mul(ankle,1-k),mul(left?at(side*.2,.13,-.42):at(side*.24,.16,.42),k));
+    }
     b.tube(hip,knee,.18,.15,dark,8);
     b.ellipsoid(knee,[.141,.131,.141],dark,10,6);
     const sock=add(knee,mul(sub(ankle,knee),.16));
@@ -100,7 +110,7 @@ export function drawSkater(b,s,time,isPlayer=false,charge=0,checkCharge=0,lod=1,
   const torsoUp=norm(add(up,add(mul(f,bodyLean),mul(r,leanSide))));
   const torsoR=norm(sub(r,mul(up,leanSide))),torsoF=norm(sub(f,mul(up,bodyLean)));
   const bodyAxes=[torsoR,torsoUp,torsoF];
-  const center=at(leanSide*.35,1.18-bob,bodyLean*.54);
+  const center=at(leanSide*.35,1.18-bob-kneel*.36,bodyLean*.54*(1-kneel));
   sweater(b,s,center,bodyAxes,lod);
   const head=add(center,mul(torsoUp,.55));
   portrait(b,s,head,axes,time,celebrate>.2,lod);
@@ -112,20 +122,44 @@ export function drawSkater(b,s,time,isPlayer=false,charge=0,checkCharge=0,lod=1,
     return;
   }
   const side=s.side||1,lateral=s.stickSide??side,wind=(s.action>0?Math.sin(s.action/.3*Math.PI)*.55:0)+(s.poke||0)*1.1;
-  const lift=isPlayer?clamp(charge,0,1):0;
+  const lift=Math.max(isPlayer?clamp(charge,0,1):0,s.trickLift||0);
   const cheer=clamp(celebrate,0,1);
   const shaftTop=at(lateral*.12,1.19+lift*.32,.295+wind-lift*.52);
-  const shaftEnd=at(lateral*(.52+lift*.25),.12+lift*1.65,.78+wind*.5-lift*1.30);
+  // Between the legs: the blade reaches back to the puck between the skates.
+  const tw=clamp(s.trickTween||0,0,1),toward=(p,q)=>tw>0?add(mul(p,1-tw),mul(q,tw)):p;
+  const shaftEnd=toward(at(lateral*(.52+lift*.25),.12+lift*1.65,.78+wind*.5-lift*1.30),at(lateral*.06,.14,-.12));
   const grip=t=>add(shaftTop,mul(sub(shaftEnd,shaftTop),t));
-  const hand1=cheer>.2?at(-.64,2.1,.1):grip(.14);
-  const hand2=cheer>.2?at(.64,2.1,.1):grip(.52);
+  const drop=kneel*.36;
+  let hand1=cheer>.2?at(-.64,2.1-drop,.1):grip(.14);
+  let hand2=cheer>.2?at(.64,2.1-drop,.1):grip(.52);
+  const pump=pose.pump??-1,bang=pose.bang??-1,wave=pose.wave||0;
+  if(pump>=0){
+    // Fist pump: the right arm drives up and down; the left keeps the stick low.
+    hand2=at(.38,1.5-drop+.62*pump,.28);hand1=at(-.3,1.0-drop,.35);
+  }else if(bang>=0){
+    // Pounding the glass with both fists.
+    hand1=at(-.24,1.55+.28*Math.max(0,Math.sin(bang)),.62);
+    hand2=at(.24,1.55+.28*Math.max(0,Math.sin(bang+Math.PI)),.62);
+  }
+  const rideTop=at(0,1.04,.5),rideBlade=at(0,.06,-1.05);
+  if(ride>.5){
+    // Riding the stick like a horse: blade dragging on the ice behind, hands up front.
+    hand1=add(rideTop,mul(sub(rideBlade,rideTop),.18));
+    hand2=wave>0?at(.5,2.0+.12*Math.sin(time*11),.12):rideTop;
+  }
   for(const arm of [-1,1]){
     const shoulder=add(center,add(mul(torsoR,arm*.354),mul(torsoUp,.158)));
     const elbow=at(arm*(.455+cheer*.14)+leanSide*.21,1.10-bob+cheer*.55,.155+wind*.4+bodyLean*.53);
-    const hand=cheer>.2?(arm===1?hand2:hand1):arm===side?hand2:hand1;
-    armGear(b,s,shoulder,elbow,hand,axes);
+    const posed=pump>=0||bang>=0||ride>.5;
+    const hand=cheer>.2||posed?(arm===1?hand2:hand1):arm===side?hand2:hand1;
+    armGear(b,s,shoulder,posed?add(mul(add(shoulder,hand),.5),mul(r,arm*.12)):elbow,hand,axes);
   }
-  if(cheer>.2)return;
+  if(ride>.5){
+    b.tube(rideTop,rideBlade,.028,.035,'#263647',6);
+    b.tube(rideBlade,add(rideBlade,add(mul(f,-.28),mul(r,.08))),.06,.05,'#1c3041',6);
+    return;
+  }
+  if(cheer>.2||pump>=0||bang>=0)return;
   if(s.stickBroken){
     // Only the top of a snapped stick is left in the hands.
     const stub=grip(.62);
@@ -136,8 +170,8 @@ export function drawSkater(b,s,time,isPlayer=false,charge=0,checkCharge=0,lod=1,
   }
   b.tube(shaftTop,shaftEnd,.028,.035,'#263647',6);
   b.tube(shaftTop,add(shaftTop,mul(norm(sub(shaftEnd,shaftTop)),.20)),.045,.045,trim,6);
-  const bladeMid=at(lateral*(.52+lift*.25),.09+lift*1.65,.98+wind*.5-lift*1.30);
-  const bladeTip=at(lateral*(.47+lift*.25),.09+lift*1.65,1.10+wind*.5-lift*1.30);
+  const bladeMid=toward(at(lateral*(.52+lift*.25),.09+lift*1.65,.98+wind*.5-lift*1.30),at(-lateral*.08,.09,.06));
+  const bladeTip=toward(at(lateral*(.47+lift*.25),.09+lift*1.65,1.10+wind*.5-lift*1.30),at(-lateral*.2,.09,.12));
   b.tube(shaftEnd,bladeMid,.06,.055,'#1c3041',6);
   b.tube(bladeMid,bladeTip,.055,.045,'#1c3041',6);
 }

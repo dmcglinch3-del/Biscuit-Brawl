@@ -1,5 +1,7 @@
 import {clamp} from './geometry.js';
 import {RINK} from './rink.js';
+import {feed} from './hits.js';
+import {trickRead} from './tricks.js';
 
 export function resetKeeper(g,full=false){
   if(full){g.stops=0;g.level=1}
@@ -32,7 +34,7 @@ export function updateGoalies(sim,dt){
     const y=shot?Math.max(.1,shot.p.pos[1]+shot.p.vel[1]*shot.t-4.9*shot.t*shot.t):1;
     g.reaction=Math.max(0,g.reaction-dt);
     const key=shot?sim.pucks.indexOf(shot.p):null;
-    if(shot&&g.lastShot!==key)g.reaction=.128-rank*.019;
+    if(shot&&g.lastShot!==key)g.reaction=.128-rank*.019+trickRead(shot.p);
     g.lastShot=key;
     const target=clamp(z,-1.07,1.07),cap=4.65+.55*rank;
     const desired=g.reaction>0?0:clamp((target-g.pos[2])*(7+rank),-cap,cap);
@@ -73,6 +75,8 @@ export function goalieSave(sim,p,prev){
     p.vel=[-p.vel[0]*kick,Math.max(.55,p.vel[1]*.24),p.vel[2]*.28+g.saveSide*(pad?6:3.5)];
     p.spin=(p.spin||0)*-.5;p.lock=.25;p.passTarget=null;
     if(p.lastTouch==='you')sim.savesFaced++;
+    feed(sim,'save',{goalie:g.id,kind:g.saveKind,shooter:p.lastTouch,trick:p.trick||null});
+    p.trick=null;
     sim.emit('Goalie save');
     return true;
   }

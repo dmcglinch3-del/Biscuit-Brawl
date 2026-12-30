@@ -268,3 +268,17 @@ body.touch-ui .touch-controls.hidden{display:none}
 .touch-btn.down{transform:scale(.92);background:#2f6f92dd;border-color:#e3f8ff}
 .touch-btn.big.down{background:#a56a12ee}
 .touch-controls.fan .touch-btn:not(.fan-ok){display:none}
+/* Phase 2: full-screen replays and the Jumbotron inset. */
+.replay-overlay{position:fixed;inset:0;z-index:4;pointer-events:none}
+.replay-overlay .letterbox{position:absolute;left:0;right:0;height:9vh;background:#050b16;animation:letterbox .35s ease-out}
+.replay-overlay .letterbox.top{top:0}.replay-overlay .letterbox.bottom{bottom:0}
+@keyframes letterbox{from{height:0}}
+.replay-bug{position:absolute;left:28px;bottom:calc(9vh + 18px);display:grid;gap:3px;padding:9px 18px 10px;background:linear-gradient(120deg,#16265c,#7a1f3a);border-left:6px solid #ffd261;transform:skew(-6deg);box-shadow:0 4px 0 #09193677;min-width:220px}
+.replay-bug b{font-size:10px;letter-spacing:.2em;color:#ffd261}
+.replay-bug strong{font-size:clamp(18px,2.3vw,34px);line-height:1.05;font-weight:950;color:#f4fbff;text-shadow:2px 3px #08214c;letter-spacing:.02em}
+.replay-track{display:block;height:3px;background:#ffffff26;margin-top:4px}.replay-track i{display:block;height:100%;width:0;background:#ffd261}
+.replay-skip{position:absolute;right:28px;bottom:calc(9vh + 18px);font-size:11px;letter-spacing:.12em;color:#d5e5f2;background:#10253bcc;border:1px solid #628ba6;border-radius:6px;padding:7px 11px;text-transform:uppercase}
+body:has(#replay-overlay:not(.hidden)) :is(.telemetry,.quickkeys,.charge,#reticle,#match-banner,.pass-target-hud,.prompt,#impact-pop,#save-pop,#world-labels,.poke-btn,.intro,#coin-pop,#toast,.map-card,.jumbo-frame){display:none!important}
+.jumbo-frame{position:fixed;z-index:3;pointer-events:none;border:2px solid #edbd65;border-radius:6px;box-shadow:0 5px 18px #14243b88}
+.jumbo-frame small{position:absolute;left:0;right:0;top:0;height:19px;line-height:19px;background:#14253c;color:#ffda83;font-size:9px;font-weight:900;letter-spacing:.16em;text-align:center;white-space:nowrap;overflow:hidden}
+#celebration-btn{flex:1}
