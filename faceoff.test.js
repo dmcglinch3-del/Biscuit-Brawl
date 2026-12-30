@@ -107,3 +107,36 @@ test('a knockdown makes a single transient burst and leaves play running',()=>{
   for(let i=0;i<75;i++)fx.update(s,DT);
   assert.equal(fx.bursts.length,0);
 });
+test('you stay on your feet after the draw whether you win, lose or stand still',()=>{
+  // The other center used to check or skate through you after every faceoff.
+  for(const mode of ['win','late','early'])for(let seed=1;seed<=6;seed++){
+    const s=match();s.rng=seed*7919;const m=s.match;
+    while(m.phase==='faceoff'){
+      const draw=mode==='early'||(mode==='win'&&m.draw.live&&m.draw.reaction===null&&m.draw.window-m.timer>.2);
+      s.step(DT,{draw});
+    }
+    for(let i=0;i<120*3&&m.phase==='play';i++){s.step(DT);assert.equal(s.player.ragdoll,null,mode+' seed '+seed)}
+  }
+});
+test('the center who wins the draw skates around you instead of shoving you down the ice',()=>{
+  const s=match(),m=s.match;
+  while(m.phase==='faceoff')s.step(DT);
+  assert.notEqual(s.pucks[0].owner,'you');
+  const start=[...s.player.pos];
+  for(let i=0;i<120*2;i++)s.step(DT);
+  assert.ok(Math.hypot(s.player.pos[0]-start[0],s.player.pos[2]-start[2])<3,
+    'you were pushed '+Math.hypot(s.player.pos[0]-start[0],s.player.pos[2]-start[2]).toFixed(1)+' m');
+  assert.ok(s.pucks[0].pos[0]<start[0]-4,'the puck went past you');
+});
+test('a quick tap backward barely moves the camera, real backward skating still lifts it',()=>{
+  const p={pos:[0,0,0],yaw:Math.PI/2,vel:[0,0,0]},state={};
+  for(let i=0;i<30;i++)updateCamera(state,p,0,DT);
+  const rest=updateCamera(state,p,0,DT).eye[1];
+  // A short tap of S leaves the skater gliding backward at about 3.5 m/s.
+  p.vel=[-3.5,0,0];
+  let c;for(let i=0;i<120;i++)c=updateCamera(state,p,0,DT);
+  assert.ok(c.eye[1]-rest<.9,'rose '+(c.eye[1]-rest).toFixed(2)+' m');
+  p.vel=[-6.5,0,0];
+  for(let i=0;i<240;i++)c=updateCamera(state,p,0,DT);
+  assert.ok(c.eye[1]-rest>2.5);
+});

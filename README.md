@@ -42,15 +42,15 @@ You start with 120 coins. Earn 5 every 20 seconds of active game time, 8 per sav
 
 ## Goalies
 
-Each goalie reacts to the shot height and angle, with kicks down low, glove sweeps and catches higher up. Every third save triggers a tornado spin. A goalie gets faster and reaches farther after three and six stops. Levels last for the current match or practice session. Try deking across the crease to open the far corner.
+Each goalie squares up to the puck, standing on the line between the puck and the middle of the net, and reacts to the shot height and angle, with kicks down low, glove sweeps and catches higher up. Shots straight at the goalie get stopped. Aim tight to a post, or shoot hard from the slot, to score. Every third save triggers a tornado spin. A goalie gets faster and reaches farther after three and six stops. Levels last for the current match or practice session. Try deking across the crease to open the far corner.
 
 The gold ring marks the selected passing target. A and D or the arrow keys can lead a pass or adjust a shot. Controls support keyboard, mouse and controller remapping.
 
 ## Faceoffs and shooting
 
-Wait for the referee to release the puck. Press once on the green DRAW cue. Early presses and missed draws give the other center possession. A win displays your reaction time.
+Wait for the referee to release the puck. Press once on the green DRAW cue. Early presses and missed draws give the other center possession. A win displays your reaction time. For a moment after the draw nobody can be knocked down, so the centers can't flatten each other off the drop.
 
-With the net in view, the gold sight shows the intended shot placement. Aim with A/D or the left and right arrows and move the mouse vertically to pick the height. Click for a wrist shot, or hold to power up. A click just before receiving a pass also works. The goalie can still save the shot. While skating backward the camera automatically lifts to show the ice behind you. Speed is displayed in MPH.
+With the net in view, the gold sight shows the intended shot placement. Aim with A/D or the left and right arrows and move the mouse vertically to pick the height. Click for a wrist shot, or hold to power up. A click just before receiving a pass also works. The goalie can still save the shot. While skating backward at speed the camera lifts to show the ice behind you. A quick tap back or a bump doesn't move it. Speed is displayed in MPH.
 
 ## Arcade controls
 

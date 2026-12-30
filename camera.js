@@ -1,6 +1,7 @@
 import {add,sub,mul,forward,right,clamp,angleDelta} from './geometry.js';
 import {constrainPoint} from './rink.js';
 // The view follows the skater's position. Mouse / right stick own its heading.
+export const REVERSE_START=2.6,REVERSE_FULL=6.2;
 export function updateCamera(state,player,pitch=0,dt=1/60){
   const step=clamp(dt,0,.1);
   if(!Number.isFinite(state.lookYaw))state.lookYaw=player.yaw;
@@ -15,11 +16,13 @@ export function updateCamera(state,player,pitch=0,dt=1/60){
   state.focus=add(state.focus,mul(sub(target,state.focus),1-Math.exp(-step*18)));
   // Widen the visible lane behind the skater without rotating the control axes.
   const backwards=-(player.vel[0]*f[0]+player.vel[2]*f[2]);
-  const desired=clamp((backwards-.55)/4.5,0,1);
-  state.reverse=(state.reverse||0)+(desired-(state.reverse||0))*(1-Math.exp(-step*(desired>state.reverse?7:4)));
+  // Only real backward skating lifts the view. A tap of S, a bump or a bounce
+  // off the boards used to throw the camera up toward the stands.
+  const desired=clamp((backwards-REVERSE_START)/(REVERSE_FULL-REVERSE_START),0,1);
+  state.reverse=(state.reverse||0)+(desired-(state.reverse||0))*(1-Math.exp(-step*(desired>state.reverse?2.6:4)));
   const lift=state.reverse;
-  const follow=5.6+clamp(speed/13,0,1)*.35+4*lift;
-  const eye=add(state.focus,add(mul(f,-follow),add(mul(r,1.05),[0,3.5+5.8*lift+state.focusPitch*.4,0])));
+  const follow=5.6+clamp(speed/13,0,1)*.35+2.6*lift;
+  const eye=add(state.focus,add(mul(f,-follow),add(mul(r,1.05),[0,3.5+3.4*lift+state.focusPitch*.4,0])));
   const dummy=[0,0,0];constrainPoint(eye,dummy,.55,0);
   // Raise the view near a board instead of snapping the camera through glass.
   const distance=Math.hypot(eye[0]-player.pos[0],eye[2]-player.pos[2]);
