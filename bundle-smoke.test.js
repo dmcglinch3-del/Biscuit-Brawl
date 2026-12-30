@@ -62,4 +62,18 @@ test('standalone bundle starts and fan controls work with a mock canvas',()=>{
   for(let i=0;i<10;i++)frame(now+=50);
   assert.match(document.getElementById('toast').textContent,/Draw won/);
   assert.equal(document.getElementById('reticle').style.display,'block');
+  // Phase 2: R plays the last few seconds back full screen, and Space skips it.
+  for(let i=0;i<20;i++)frame(now+=50);
+  down('KeyR');up('KeyR');frame(now+=30);
+  assert.equal(id('replay-label').textContent,'INSTANT REPLAY');
+  for(let i=0;i<20;i++)frame(now+=50);
+  assert.match(id('replay-speed').textContent,/REPLAY|SLOW MOTION/);
+  assert.ok(parseFloat(id('replay-progress').style.width)>0);
+  down('Space');up('Space');frame(now+=30);
+  assert.equal(id('replay-label').textContent,'');
+  // Your goal celebration can be picked from the pause menu.
+  assert.equal(id('celebration-btn').textContent,'Goal celebration: Knee slide');
+  id('celebration-btn').click();
+  assert.equal(id('celebration-btn').textContent,'Goal celebration: Ride the stick');
+  assert.equal(storage.get('rinkside-celebration'),'stick-ride');
 });

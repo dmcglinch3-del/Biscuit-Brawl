@@ -39,11 +39,12 @@ export function speedFactor(s){return 1-.42*injuryLoad(s)}
 export const dazed=s=>injuryLoad(s)>.32;
 export const limping=s=>!!s.injury&&s.injury.time>0&&s.injury.limp;
 
-function injure(sim,s,power){
+function injure(sim,s,power,hitter=null){
   const severity=clamp((power-HIT.injury)/9,.12,1),dur=1.8+severity*4.2;
   const old=injuryLoad(s);
   if(severity>=old)s.injury={severity,time:dur,dur,limp:severity>.3,seed:sim.random()*6.28};
-  feed(sim,'injury',{who:s.id,severity:Math.round(severity*100)/100});
+  // Phase 2 replays read the hit's power and the hitter from this entry.
+  feed(sim,'injury',{who:s.id,severity:Math.round(severity*100)/100,by:hitter?.id??null,power:Math.round(power*10)/10});
 }
 function spawnProp(sim,kind,pos,vel,team=0){
   const props=chaos(sim).props;
@@ -106,7 +107,7 @@ export function shatterGlass(sim,side,index,pos,dir,power){
 }
 // Called for every knockdown from a hit.
 export function onKnockdown(sim,victim,hitter,power,dir){
-  injure(sim,victim,power);
+  injure(sim,victim,power,hitter);
   const sev=victim.injury?.severity||0;
   if(power>=HIT.helmet&&sim.random()<.35+.4*sev)loseHelmet(sim,victim,dir);
   if(power>=HIT.stick&&sim.random()<.3)breakStick(sim,victim,dir);

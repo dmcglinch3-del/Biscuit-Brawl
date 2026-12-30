@@ -12,6 +12,8 @@ import {IceEffects} from './effects.js';
 import {FanClub,fanItems} from './fans.js';
 import {buildPlaza,makeFan,moveFan,nearestStall,fanCamera,drawFans,stalls,floorAt} from './concourse.js';
 import {createTouchControls} from './touch.js';
+import {ReplayRecorder,Jumbotron,planReplay,sampleClip,replayTime,playbackRate,replayCamera,highlightFor} from './replay.js';
+import {CELEBRATIONS,signatureFor,nextCelebration,celebrationName,celebrationPose,celebrationCamera} from './celebrations.js';
 
 const $=id=>document.getElementById(id),canvas=$('game'),sim=new Simulation();
 const audio=new RinkAudio();
@@ -110,6 +112,8 @@ function renderShop(){
     }
     const gear=card('Wear your colors','Choose your fan jersey.','LOCKER');
     for(const t of [0,1])gear((t?'Ember':'Harbor')+(fans.team===t?' / On':''),()=>{fans.team=t;saveFans();renderShop()});
+    const party=card('Goal celebration','What #9 does after scoring. Now: '+celebrationName(celebrationPick)+'.','LOCKER');
+    for(const c of CELEBRATIONS)party(c.name+(c.id===celebrationPick?' / On':''),()=>{setCelebration(c.id);renderShop()});
     return;
   }
   if(page==='coins'){
@@ -173,6 +177,93 @@ function arenaMeshes(){
   if(key!==glassKey){glassKey=key;renderer.updateMesh(glass,buildGlass(sim.chaos.glass))}
   return netMeshes.filter((_,i)=>!netOff(sim,i?1:-1));
 }
+// Phase 2: replays, the Jumbotron and goal celebrations.
+const recorder=new ReplayRecorder(),jumbotron=new Jumbotron(),replayBatch=new Batch();
+let fullReplay=null,goalMoment=null,watchPhase=null,jumboTarget;
+let celebrationPick='knee-slide';
+try{celebrationPick=localStorage.getItem('rinkside-celebration')||celebrationPick}catch{}
+function setCelebration(id){
+  celebrationPick=signatureFor('you',id);
+  try{localStorage.setItem('rinkside-celebration',celebrationPick)}catch{}
+  $('celebration-btn').textContent='Goal celebration: '+celebrationName(celebrationPick);
+}
+$('celebration-btn').onclick=()=>setCelebration(nextCelebration(celebrationPick));
+setCelebration(celebrationPick);
+const jumbo=()=>jumboTarget===undefined?(jumboTarget=renderer.target(560,204)):jumboTarget;
+// The center scoreboard's two faces. Each corner list runs bottom-left, bottom-right,
+// top-right, top-left as seen by someone looking at that face.
+const JUMBO_QUADS=[1,-1].map(side=>{
+  // Looking at the +z face from the +z side, screen right is +x; the other face is mirrored.
+  const z=side*1.615,l=-side*1.7,r=side*1.7;
+  return [[l,8.18,z],[r,8.18,z],[r,9.42,z],[l,9.42,z]];
+});
+const frameNets=frame=>netMeshes.filter((_,i)=>!frame.nets.find(n=>n.dir===(i?1:-1))?.off);
+function drawFrameActors(b,frame){
+  const t=frame.t;
+  drawCrowdMotion(b,t,frame.hype>0);
+  for(const q of frame.props)drawProp(b,q);
+  for(const net of frame.nets)if(net.off)drawLooseNet(b,net);
+  for(const s of [frame.player,...frame.bots])if(s.ragdoll)drawRagdoll(b,s);else drawSkater(b,s,t,s.id==='you');
+  for(const g of frame.goalies)if(g.ragdoll)drawRagdoll(b,g);else drawGoalie(b,g,t);
+  for(const p of frame.pucks)drawPuck(b,p);
+}
+const scorerName=id=>id==='you'?'#9  YOU':id||'';
+function startReplay(plan){
+  if(!plan)return false;
+  // Walking the concourse, you catch the replay on the Jumbotron instead.
+  if(fanView&&!fan.tv){jumbotron.play(plan);return true}
+  fullReplay=plan;plan.elapsed=0;jumbotron.clear();clearInput();acc=0;
+  $('replay-label').textContent=plan.label;
+  $('replay-overlay').classList.remove('hidden');
+  return true;
+}
+function endReplay(){
+  fullReplay=null;clearInput();acc=0;
+  $('replay-label').textContent='';
+  $('replay-overlay').classList.add('hidden');
+}
+function instantReplay(){
+  const frames=recorder.frames;if(frames.length<30)return toast('Nothing to replay yet');
+  startReplay(planReplay('instant',frames,frames.at(-1).t,{uniform:.7,label:'INSTANT REPLAY',subject:'you'}));
+}
+const lastFeed=types=>[...(sim.feed||[])].reverse().find(e=>types.includes(e.type));
+// Match moments that take over the whole screen: the goal replay after the celebration,
+// and the hit that broke the glass or knocked the net off while play is stopped.
+function watchMoments(){
+  const m=sim.mode==='match'?sim.match:null,phase=m?.phase??null;
+  if(phase===watchPhase)return;
+  const was=watchPhase;watchPhase=phase;
+  if(phase==='goal'){
+    const s=sim.skaters.find(k=>k.id===m.scorerId);
+    goalMoment=s&&!s.ragdoll&&!s.outside?{who:s.id,kind:signatureFor(s.id,celebrationPick),
+      start:{pos:[...s.pos],yaw:s.yaw,vel:[...s.vel]}}:null;
+    if(goalMoment&&s.id==='you')toast(celebrationName(goalMoment.kind)+'!');
+    return;
+  }
+  if(was==='goal'){
+    goalMoment=null;
+    const e=lastFeed(['goal']),h=highlightFor(e);
+    if(h){
+      const label=(e.trick?e.trick.toUpperCase():'GOAL')+'  /  '+scorerName(e.who);
+      startReplay(planReplay('goal',recorder.frames,e.t,{...h,label}));
+    }
+    return;
+  }
+  if(phase==='stoppage'){
+    const e=lastFeed(['glass','goalie']),h=highlightFor(e);
+    if(h&&sim.time-e.t<4)startReplay(planReplay(h.kind,recorder.frames,e.t,{...h,label:h.label+'  /  '+scorerName(e.who)}));
+  }
+}
+// Draw a skater in their celebration pose while the goal is celebrated.
+function celebrating(match){
+  if(!goalMoment||match?.phase!=='goal')return null;
+  const t=3-match.timer-.45;if(t<=0)return null;
+  return {who:goalMoment.who,kind:goalMoment.kind,t,c:celebrationPose(goalMoment.kind,goalMoment.start,t)};
+}
+function posed(s,cel){
+  if(!cel||s.id!==cel.who)return s;
+  return {...s,pos:cel.c.pos,yaw:cel.c.yaw,vel:cel.c.vel,stride:cel.c.stride,pose:cel.c.pose,spinYaw:0,trickLift:0,trickTween:0};
+}
 const defaults={forward:'KeyW',backward:'KeyS',left:'KeyA',right:'KeyD',shoot:'Mouse0',pass:'Mouse2',deke:'KeyQ',switch:'KeyF',poke:'KeyC',check:'KeyX',back:'ShiftLeft',interact:'KeyE',aimUp:'PageUp',aimDown:'PageDown'};
 // Buttons 20–27 represent the negative/positive halves of the four stick axes.
 const padDefaults={forward:22,backward:23,left:20,right:21,shoot:7,pass:5,deke:2,switch:3,poke:4,check:1,back:6,interact:0,lookLeft:24,lookRight:25,aimUp:26,aimDown:27};
@@ -218,6 +309,9 @@ window.addEventListener('keydown',e=>{
   const code=keyCode(e);
   if(shopOpen&&code==='KeyB'&&!e.repeat){closeShop();return}
   if(shopOpen||menuOpen)return;
+  // Any of these skips a replay; R also starts an instant replay of the last few seconds.
+  if(fullReplay&&!paused&&['Space','Escape','Enter','KeyE','KeyR'].includes(code)){if(!e.repeat)endReplay();e.preventDefault?.();return}
+  if(!paused&&code==='KeyR'&&!e.repeat){instantReplay();return}
   if(fanView&&!paused&&code==='KeyT'&&!e.repeat){toggleTV();return}
   if(code==='Escape'){
     if(document.pointerLockElement){document.exitPointerLock();return}
@@ -237,6 +331,7 @@ window.addEventListener('keydown',e=>{
 });
 window.addEventListener('keyup',e=>up(keyCode(e)));
 canvas.addEventListener('pointerdown',e=>{
+  if(fullReplay&&!paused){endReplay();e.preventDefault();return}
   if(e.pointerType==='touch'||paused||shopOpen||fanView)return;
   e.preventDefault();canvas.focus();down('Mouse'+e.button);
 });
@@ -329,6 +424,7 @@ function setMode(mode){
     sim.startMatch();
   }else sim.startMode(mode);
   cameraState.reverse=0;effects.bursts=[];effects.chips=[];kick=0;
+  if(fullReplay)endReplay();recorder.clear();jumbotron.clear();goalMoment=null;watchPhase=null;
   camYaw=sim.player.yaw;cameraState.yaw=camYaw;cameraState.lookYaw=camYaw;
   cameraState.focus=null;cameraState.focusPitch=0;pitch=0;aimSide=0;clearInput();
   const labels={match:['Game night','Harbor vs Ember'],free:['Free skate','Find your stride. Explore the ice.'],targets:['Target shooting','Hit the corners of the net.'],goalie:['Goalie drill','Read the goalie and pick your spot.'],passing:['Passing drill','Find a teammate and move the puck.'],defense:['Defense drill','Protect the puck from active defenders.']};
@@ -471,7 +567,7 @@ function tick(dt){
   if(poke)audio.hit(.3);
   pitch=clamp(pitch+((held.has(binds.aimUp)?1:0)-(held.has(binds.aimDown)?1:0))*dt*.65,-.16,.42);
   sim.step(dt,{move,back:active('back'),shoot:shooting,pass:pressed('pass'),
-    deke:pressed('deke'),switch:pressed('switch'),poke,chargingCheck:checking,checkRelease:checkReleased,checkPower,
+    deke:pressed('deke'),dekeHeld:active('deke'),switch:pressed('switch'),poke,chargingCheck:checking,checkRelease:checkReleased,checkPower,
     side:aimSide,pitch,viewYaw:camYaw});
   if(sim.shots>shotsBefore)audio.hit(.55+powerBefore*.45);
   edges.clear();padEdges.clear();checkReleased=false;
@@ -499,8 +595,10 @@ function render(dt){
   if(drawing&&!fanView){
     eye=[-.46,1.87,3.72];at=[0,.88,0];
   }
-  // Leave the goal mouth in frame for a beat before cutting to the scorer.
-  if(match?.phase==='goal'&&match.timer<2.52&&!fanView){
+  const cel=celebrating(match);
+  // Leave the goal mouth in frame for a beat before cutting to the scorer's celebration.
+  if(cel&&!fanView)({eye,at}=celebrationCamera(cel.kind,cel.c,cel.t));
+  else if(match?.phase==='goal'&&match.timer<2.52&&!fanView){
     const scorer=sim.skaters.find(s=>s.id===match.scorerId)||p;
     const orbit=Math.PI/2-scorer.yaw+(3-match.timer)*.32-.48;
     eye=add(scorer.pos,[Math.cos(orbit)*3.5,1.85,Math.sin(orbit)*3.5]);
@@ -527,6 +625,18 @@ function render(dt){
     renderer.frame(matmul(perspective(1.03,aspect,.07,125),lookAt(eye,at)),eye,solid,glass,b,null,null,arenaMeshes());
     return;
   }
+  $('jumbo-frame').classList.add('hidden');
+  if(fullReplay){
+    const plan=fullReplay,frame=sampleClip(plan.frames,replayTime(plan,plan.elapsed));
+    if(!frame){endReplay();return}
+    const cam=replayCamera(plan,frame,plan.elapsed),b=dynamicBatch;b.used=0;
+    drawFrameActors(b,frame);
+    renderer.frame(matmul(perspective(Math.PI/3.3,aspect,.08,125),lookAt(cam.eye,cam.at)),cam.eye,solid,glass,b,null,null,frameNets(frame));
+    const slow=playbackRate(plan,plan.elapsed)<.5;
+    $('replay-speed').textContent=slow?'SLOW MOTION':'REPLAY';
+    $('replay-progress').style.width=Math.min(100,plan.elapsed/plan.duration*100)+'%';
+    return;
+  }
   if(!paused&&!fanView){
     for(const hit of sim.impacts)if(hit.hitter==='you'||hit.victim==='you')kick=Math.min(.115,hit.power*.008);
     if(kick>.001){
@@ -546,6 +656,11 @@ function render(dt){
       else if(e.type==='bench')audio.roar(.8);
       else if(e.type==='goalie'){audio.slam(1.3);audio.roar(1.1)}
       else if(e.type==='stick')audio.snap();
+      // Match goals, glass and net crashes get the full screen; the rest go up on the Jumbotron.
+      const h=highlightFor(e);
+      // Shootout goals have no celebration break, so they go up on the Jumbotron too.
+      const fullscreen=h?.full&&sim.mode==='match'&&!(e.type==='goal'&&sim.match?.shootout);
+      if(h&&!fullscreen)jumbotron.notice(h,e.t);
     }
     if(match&&match.phase!==lastPhase&&match.phase==='stoppage')audio.whistle();
     lastPhase=match?.phase??null;
@@ -572,18 +687,39 @@ function render(dt){
   const target=!fanView&&sim.owned('you')?selectPassTarget(sim,p,camYaw):null;
   for(const s of sim.bots){
     const d=Math.hypot(s.pos[0]-eye[0],s.pos[2]-eye[2]),lod=d<12?1:d<24?.75:.55;
-    if(s.ragdoll)drawRagdoll(b,s);else drawSkater(b,s,sim.time,false,0,0,lod,match?.phase==='goal'&&s.team===match.lastScorer?1:0);
+    const pose=posed(s,cel);
+    if(s.ragdoll)drawRagdoll(b,s);else drawSkater(b,pose,sim.time,false,0,0,lod,pose!==s?(pose.pose.arms||0):match?.phase==='goal'&&s.team===match.lastScorer?1:0);
   }
-  if(p.ragdoll)drawRagdoll(b,p);else drawSkater(b,p,sim.time,true,sim.shotCharge,clamp(checkHeld/1.1,0,1),1,match?.phase==='goal'&&p.team===match.lastScorer?1:0);
-  if(match&&!p.ragdoll&&!fanView)b.ring(p.pos[0],.032,p.pos[2],.55,.75,.045,'#ffd47b',24);
+  const me=posed(p,cel);
+  if(p.ragdoll)drawRagdoll(b,p);else drawSkater(b,me,sim.time,true,me===p?sim.shotCharge:0,me===p?clamp(checkHeld/1.1,0,1):0,1,me!==p?(me.pose.arms||0):match?.phase==='goal'&&p.team===match.lastScorer?1:0);
+  if(match&&!p.ragdoll&&!fanView)b.ring(me.pos[0],.032,me.pos[2],.55,.75,.045,'#ffd47b',24);
   if(target)b.ring(target.pos[0],.035,target.pos[2],.85,.85,.075,'#edbb56',32);
   for(const goalie of sim.goalies)if(goalie.ragdoll)drawRagdoll(b,goalie);else drawGoalie(b,goalie,sim.time);
   if(sim.mode==='targets')drawTargets(b,sim.targetFlash);
   for(const puck of sim.pucks)drawPuck(b,puck);
   fans.draw(b);
   if(fanView)drawFans(b,fan,fans.team,sim.time,fans.celebrate>0,!fan.tv);
-  renderer.frame(vp,eye,solid,glass,b,sim.mode==='free'?cones:null,fanView&&!fan.tv?[fan.x,floorAt(fan.z),fan.z]:null,arenaMeshes());
   const w=canvas.clientWidth,h=canvas.clientHeight;
+  // The Jumbotron: render the replay into its own picture, then show it on the scoreboard and in an inset.
+  const show=jumbotron.update(recorder,sim.time,paused?0:dt),screen=show&&jumbo();
+  let screens=[],overlay=null;
+  if(show&&screen){
+    const frame=sampleClip(show.frames,replayTime(show,show.elapsed));
+    if(frame){
+      const cam=replayCamera(show,frame,show.elapsed),jb=replayBatch;jb.used=0;
+      drawFrameActors(jb,frame);
+      renderer.frame(matmul(perspective(1.0,screen.w/screen.h,.08,125),lookAt(cam.eye,cam.at)),cam.eye,solid,glass,jb,null,null,frameNets(frame),{target:screen});
+      screens=JUMBO_QUADS.map(quad=>({tex:screen.tex,quad}));
+      if(!drawing&&(!fanView||fan.tv)){
+        const iw=Math.min(w*.26,340),ih=iw/2.745,x0=(w-iw)/2,y0=96;
+        overlay={tex:screen.tex,rect:[x0/w*2-1,1-(y0+ih)/h*2,(x0+iw)/w*2-1,1-y0/h*2]};
+        const fr=$('jumbo-frame');fr.classList.remove('hidden');
+        Object.assign(fr.style,{left:(x0-5)+'px',top:(y0-21)+'px',width:(iw+10)+'px',height:(ih+26)+'px'});
+        $('jumbo-label').textContent='JUMBOTRON  /  '+show.label+(playbackRate(show,show.elapsed)<.5?'  /  SLOW MO':'');
+      }
+    }
+  }
+  renderer.frame(vp,eye,solid,glass,b,sim.mode==='free'?cones:null,fanView&&!fan.tv?[fan.x,floorAt(fan.z),fan.z]:null,arenaMeshes(),{screens,overlay});
   const pop=$('impact-pop');
   pop.style.display='none';
   for(const burst of effects.bursts){
@@ -641,6 +777,7 @@ function render(dt){
       $('match-kicker').textContent=match.phase==='goal'?(match.scorerId==='you'?'#9  /  YOU':match.scorerId||'BISCUIT BRAWL LIVE'):match.phase==='final'?'FINAL  /  '+match.score.join(' - '):'BISCUIT BRAWL LIVE';
       if(drawing)$('match-kicker').textContent=match.draw.reaction!==null?'FACEOFF':touch.visible?'FACEOFF  /  TAP SHOOT':padSeen?'FACEOFF  /  SHOOT OR INTERACT':'FACEOFF  /  '+pretty(binds.shoot)+' OR SPACE';
       if(match.phase==='goal'&&match.goalSpeed)$('match-kicker').textContent+='  /  '+match.goalSpeed+' MPH';
+      if(match.phase==='goal'&&match.trick)$('match-kicker').textContent+='  /  '+match.trick.toUpperCase();
       if(match.phase==='stoppage'){
         const pen=match.stop?.penalty;
         $('match-kicker').textContent=match.stop?.reason==='glass'?'WHISTLE  /  NEW PANEL GOING IN':
@@ -700,9 +837,16 @@ function frame(now){
   pollPad(dt);
   if(touch.visible)padMove=[padMove[0]+touch.move[0],padMove[1]+touch.move[1]];
   if(!paused&&(!shopOpen||fanView)&&!menuOpen){
-    acc+=dt;let steps=0;
-    while(acc>=DT&&steps++<8){tick(DT);acc-=DT}
-    audio.update(sim,dt);
+    if(fullReplay){
+      // The game waits while a full-screen replay plays.
+      fullReplay.elapsed+=dt;if(fullReplay.elapsed>=fullReplay.duration)endReplay();
+      acc=0;edges.clear();padEdges.clear();
+    }else{
+      acc+=dt;let steps=0;
+      while(acc>=DT&&steps++<8){tick(DT);recorder.record(sim);acc-=DT}
+      audio.update(sim,dt);
+      watchMoments();
+    }
   }else{acc=0;edges.clear()}
   render(dt);requestAnimationFrame(frame);
 }

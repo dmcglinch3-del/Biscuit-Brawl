@@ -54,6 +54,31 @@ const fragment=[
 ' outColor=vec4(lit,uAlpha);',
 '}'
 ].join('\n');
+// Phase 2: the Jumbotron. Replays render into a texture that is shown on the center
+// scoreboard and in a small inset on screen.
+const screenVertex=[
+'#version 300 es',
+'layout(location=0) in vec3 aPosition;',
+'layout(location=1) in vec2 aUV;',
+'uniform mat4 uVP;',
+'out vec2 vUV;',
+'void main(){vUV=aUV;gl_Position=uVP*vec4(aPosition,1.0);}'
+].join('\n');
+const screenFragment=[
+'#version 300 es',
+'precision highp float;',
+'in vec2 vUV;',
+'uniform sampler2D uTex;',
+'out vec4 outColor;',
+'void main(){',
+' vec3 c=texture(uTex,vUV).rgb;',
+' vec2 e=abs(vUV-0.5)*2.0;',
+' float edge=smoothstep(0.93,1.0,max(e.x,e.y));',
+' float scan=0.95+0.05*sin(vUV.y*420.0);',
+' outColor=vec4(mix(c*scan*1.08,vec3(0.93,0.73,0.34),edge),1.0);',
+'}'
+].join('\n');
+const IDENTITY=new Float32Array([1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]);
 export class Renderer{
   constructor(canvas){
     this.canvas=canvas;
@@ -83,6 +108,58 @@ export class Renderer{
     const gl=this.gl;gl.bindBuffer(gl.ARRAY_BUFFER,mesh.buffer);
     gl.bufferData(gl.ARRAY_BUFFER,batch.data,usage);mesh.count=batch.data.length/9;
   }
+  // A program for textured screens, built only once a replay needs it.
+  screens(){
+    if(this.screen!==undefined)return this.screen;
+    const gl=this.gl;
+    try{
+      const shader=(type,source)=>{
+        const s=gl.createShader(type);gl.shaderSource(s,source);gl.compileShader(s);
+        if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(s));
+        return s;
+      };
+      const p=gl.createProgram();
+      gl.attachShader(p,shader(gl.VERTEX_SHADER,screenVertex));gl.attachShader(p,shader(gl.FRAGMENT_SHADER,screenFragment));
+      gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(p));
+      const vao=gl.createVertexArray(),buffer=gl.createBuffer();
+      gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
+      gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,3,gl.FLOAT,false,20,0);
+      gl.enableVertexAttribArray(1);gl.vertexAttribPointer(1,2,gl.FLOAT,false,20,12);
+      gl.bindVertexArray(null);
+      this.screen={program:p,vp:gl.getUniformLocation(p,'uVP'),tex:gl.getUniformLocation(p,'uTex'),vao,buffer};
+    }catch(e){console.warn('Jumbotron unavailable',e);this.screen=null}
+    gl.useProgram(this.program);
+    return this.screen;
+  }
+  // An offscreen picture to render a replay into. Null where the browser can't do it.
+  target(w,h){
+    const gl=this.gl;
+    try{
+      if(!this.screens())return null;
+      const tex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,tex);
+      gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,w,h,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
+      for(const [k,v] of [[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,k,v);
+      const fb=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,fb);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,tex,0);
+      const depth=gl.createRenderbuffer();gl.bindRenderbuffer(gl.RENDERBUFFER,depth);
+      gl.renderbufferStorage(gl.RENDERBUFFER,gl.DEPTH_COMPONENT16,w,h);
+      gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,depth);
+      const ok=gl.checkFramebufferStatus(gl.FRAMEBUFFER)===gl.FRAMEBUFFER_COMPLETE;
+      gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.bindTexture(gl.TEXTURE_2D,null);
+      return ok?{fb,tex,w,h}:null;
+    }catch(e){console.warn('Jumbotron unavailable',e);return null}
+  }
+  // quad: four [x,y,z] corners, bottom-left, bottom-right, top-right, top-left.
+  drawScreen(vp,tex,quad){
+    const s=this.screens();if(!s)return;
+    const gl=this.gl,uv=[[0,0],[1,0],[1,1],[0,1]],data=[];
+    for(const i of [0,1,2,0,2,3])data.push(...quad[i],...uv[i]);
+    gl.useProgram(s.program);gl.uniformMatrix4fv(s.vp,false,vp);
+    gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,tex);gl.uniform1i(s.tex,0);
+    gl.bindVertexArray(s.vao);gl.bindBuffer(gl.ARRAY_BUFFER,s.buffer);
+    gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),gl.DYNAMIC_DRAW);gl.drawArrays(gl.TRIANGLES,0,6);
+    gl.bindVertexArray(null);gl.bindTexture(gl.TEXTURE_2D,null);gl.useProgram(this.program);
+  }
   staticMesh(batch){const m=this.mesh();this.upload(m,batch,this.gl.STATIC_DRAW);return m}
   updateMesh(m,batch){this.upload(m,batch,this.gl.STATIC_DRAW)}
   draw(mesh){
@@ -94,17 +171,29 @@ export class Renderer{
     if(this.canvas.width!==w||this.canvas.height!==h){this.canvas.width=w;this.canvas.height=h}
     this.gl.viewport(0,0,w,h);return w/h;
   }
-  frame(vp,eye,solid,glass,dynamic,cones=null,fan=null,extras=[]){
-    const gl=this.gl;gl.useProgram(this.program);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+  frame(vp,eye,solid,glass,dynamic,cones=null,fan=null,extras=[],opts={}){
+    const gl=this.gl,target=opts.target;
+    gl.bindFramebuffer(gl.FRAMEBUFFER,target?target.fb:null);
+    if(target){gl.viewport(0,0,target.w,target.h);gl.clearColor(.47,.36,.52,1)}
+    else{gl.viewport(0,0,this.canvas.width,this.canvas.height);gl.clearColor(0,0,0,0)}
+    gl.useProgram(this.program);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
     gl.uniformMatrix4fv(this.vp,false,vp);gl.uniform3fv(this.eye,eye);gl.uniform1f(this.alpha,1);
     gl.uniform3fv(this.fan,fan||[0,0,0]);
     this.draw(solid);if(cones)this.draw(cones);
     for(const m of extras)this.draw(m);
     gl.uniform3fv(this.fan,[0,0,0]);
     this.upload(this.dynamic,dynamic,gl.DYNAMIC_DRAW);this.draw(this.dynamic);
+    for(const s of opts.screens||[])this.drawScreen(vp,s.tex,s.quad);
     gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
     gl.uniform1f(this.alpha,.17);this.draw(glass);
     gl.depthMask(true);gl.disable(gl.BLEND);gl.bindVertexArray(null);
+    if(opts.overlay){
+      const [x0,y0,x1,y1]=opts.overlay.rect;
+      gl.disable(gl.DEPTH_TEST);
+      this.drawScreen(IDENTITY,opts.overlay.tex,[[x0,y0,0],[x1,y0,0],[x1,y1,0],[x0,y1,0]]);
+      gl.enable(gl.DEPTH_TEST);
+    }
+    if(target)gl.bindFramebuffer(gl.FRAMEBUFFER,null);
   }
 }
 

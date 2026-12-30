@@ -79,12 +79,18 @@
     </div>
   </section>
   <section class="quickkeys" aria-label="Quick controls">
-    <span><kbd>W A S D</kbd> Skate</span><span><kbd>LMB</kbd> Shoot</span><span><kbd>RMB</kbd> Pass</span><span><kbd>C</kbd> Poke</span><span><kbd>X</kbd> Check</span><span><kbd>E</kbd> Station</span><span><kbd>P</kbd> Physics</span>
+    <span><kbd>W A S D</kbd> Skate</span><span><kbd>LMB</kbd> Shoot</span><span><kbd>RMB</kbd> Pass</span><span><kbd>C</kbd> Poke</span><span><kbd>X</kbd> Check</span><span><kbd>Q</kbd>+dir Trick</span><span><kbd>R</kbd> Replay</span><span><kbd>E</kbd> Station</span><span><kbd>P</kbd> Physics</span>
   </section>
   <div id="impact-pop" aria-hidden="true"><strong id="impact-word"></strong></div>
   <div id="reticle" aria-hidden="true"><b></b></div>
   <div id="charge" class="charge hidden"><span>SLAPSHOT</span><div class="track"><div id="charge-fill"></div></div></div>
   <div id="toast" role="status"></div>
+  <div id="replay-overlay" class="replay-overlay hidden" aria-live="polite">
+    <i class="letterbox top"></i><i class="letterbox bottom"></i>
+    <div class="replay-bug"><b id="replay-speed">REPLAY</b><strong id="replay-label"></strong><span class="replay-track"><i id="replay-progress"></i></span></div>
+    <small class="replay-skip">Space, E or click to skip</small>
+  </div>
+  <div id="jumbo-frame" class="jumbo-frame hidden" aria-hidden="true"><small id="jumbo-label">JUMBOTRON</small></div>
   <dialog id="fan-shop" class="fan-shop" aria-label="Biscuit Brawl phone">
     <div class="panel-top"><div class="eyebrow">HARBOR PARK &nbsp; / &nbsp; FAN PHONE</div><button id="shop-close" aria-label="Close">×</button></div>
     <div class="fan-wallet"><i class="gold-puck"></i><strong id="wallet-balance">120</strong> COINS <span id="earn-timer"></span></div>
@@ -102,6 +108,7 @@
     <p id="panel-sub">Practice is paused.</p>
     <div id="control-list"></div>
     <div class="panel-actions"><button id="resume-btn" class="primary">Resume skating</button><button id="reset-btn">Reset position</button></div>
+    <div class="panel-actions"><button id="celebration-btn">Goal celebration: Knee slide</button></div>
     <p class="fine">Controller detected automatically. Press a button on your controller to connect.</p>
   </dialog>
   <dialog id="match-menu" class="match-menu" aria-label="Biscuit Brawl hockey">
@@ -118,7 +125,7 @@
         <button id="spectate-btn">Spectate</button>
       </div>
     </div>
-    <div class="tips"><b>Space</b> Faceoff &nbsp; <b>WASD</b> Skate &nbsp; <b>Click</b> Shoot &nbsp; <b>Right-click</b> Pass &nbsp; <b>C</b> Poke &nbsp; <b>X</b> Check</div>
+    <div class="tips"><b>Space</b> Faceoff &nbsp; <b>WASD</b> Skate &nbsp; <b>Click</b> Shoot &nbsp; <b>Right-click</b> Pass &nbsp; <b>C</b> Poke &nbsp; <b>X</b> Check &nbsp; <b>Q</b> + direction Trick shot &nbsp; <b>R</b> Replay</div>
   </dialog>
   <div id="error" class="error hidden">WebGL is unavailable. Enable hardware acceleration in your browser and reload.</div>
   <script type="module" src="./game.js"></script>

@@ -8,6 +8,7 @@ import {updateGoalies} from './goalies.js';
 import {captureState,restoreState} from './prediction.js';
 import {beginMatch,advanceMatch,updateMatchBots} from './match.js';
 import {initChaos,onKnockdown,onRecover,updateHits,repairArena,clearHitState} from './hits.js';
+import {startTrick,updateTrick,trickShot,clearTrick} from './tricks.js';
 export const DT=1/120;
 export function makeSkater(id,team,position,yaw,kind='skater'){
   return {id,team,kind,pos:[...position],vel:[0,0,0],yaw,stamina:1,sprint:false,exhausted:false,side:1,
@@ -53,7 +54,7 @@ export class Simulation{
     if(!['free','targets','goalie','passing','defense'].includes(mode))return false;
     this.bots=this.bots.filter(b=>b.id!=='VALE');this.match=null;
     repairArena(this);this.chaos.props.length=0;
-    for(const s of [...this.skaters,...this.goalies]){clearHitState(s);s.injury=null;s.ragdoll=null}
+    for(const s of [...this.skaters,...this.goalies]){clearHitState(s);clearTrick(s);s.injury=null;s.ragdoll=null}
     const result=activateStation(this,mode);
     if(result){this.viewYaw=this.player.yaw;this.impacts.length=0}
     return result;
@@ -66,7 +67,7 @@ export class Simulation{
   // Phase 1 hooks, called from the contact solver.
   onHit(victim,hitter,power,dir){onKnockdown(this,victim,hitter,power,dir)}
   onRecover(s,rag){onRecover(this,s,rag)}
-  shoot(s,p,d,power,height){return shoot(this,s,p,d,power,height)}
+  shoot(s,p,d,power,height,guided=false){return shoot(this,s,p,d,power,height,guided)}
   pass(s,side,move){return passPuck(this,s,side,move)}
   tryPoke(s){return tryPoke(this,s)}
   tryCheck(s,power=1){return tryCheck(this,s,power)}
@@ -92,7 +93,10 @@ export class Simulation{
       s.pos=add(s.pos,mul(s.vel,dt));s.vel=mul(s.vel,Math.exp(-3*dt));this.bound(s);
     }
     if(s.dekeReturn&&s.deke<=.20){s.side=s.dekeReturn;s.dekeReturn=0}
-    if(enabled&&input.switch)s.side*=-1;
+    if(enabled&&input.switch&&!s.trick)s.side*=-1;
+    // Phase 2: with the puck, the deke key plus a direction starts a trick shot instead.
+    if(enabled&&input.deke&&this.owned(s.id)&&startTrick(this,s,input))input={...input,deke:false};
+    updateTrick(this,s,dt,input);
     if(enabled&&input.deke&&s.deke<=0){
       s.deke=.5;s.dekeReturn=s.side;s.side*=-1;
       const p=this.owned(s.id);
@@ -112,6 +116,7 @@ export class Simulation{
     }
     // Accept a click just before a catch for a first-touch wrist shot.
     if(s.quickRelease&&s.quickRelease.expires<this.time)s.quickRelease=null;
+    if(s.quickRelease&&s.trick&&this.owned(s.id)&&trickShot(this,s,s.quickRelease))s.quickRelease=null;
     if(s.quickRelease&&this.owned(s.id)){
       const {side,pitch,power}=s.quickRelease,a=shotDirection(this,side,pitch);
       shoot(this,s,this.owned(s.id),a.dir,power,shotHeight(this,s,a.dir,pitch,power),true);

@@ -85,6 +85,23 @@ Big hits now leave marks. A knocked-down skater gets back up shaken: slower for 
 
 Every one of these is recorded in the simulation's event feed (`sim.feed`) for replays, stats and challenges in later phases.
 
+## Show it off
+
+**Trick shots.** Carry the puck and press the deke key (Q) while holding a direction:
+
+| Trick | How |
+| --- | --- |
+| Spin-o-rama and spinning backhand | Q while holding A or D at speed. You turn all the way round and nobody can poke the puck off you. Shoot during the spin and the backhand comes off as you come back around. |
+| Between the legs | Q while holding W at speed pulls the puck between your skates. Shoot within half a second. |
+| Lacrosse lift and the Michigan | Q while holding S, or in backward stance, lifts the puck onto your blade where poke checks can't reach it. Shoot from beside the net, a metre or more out from the goal line, to tuck it under the bar. A goalie already hugging that post can still smother it. Q again sets the puck down. |
+| Puck juggling | Hold Q while gliding slowly with no direction. The puck pops up off your blade; shoot while it's in the air to bat it. Let go of Q to settle it. |
+
+Goalies read trick shots a beat late. Every trick is logged in `sim.feed`, and a trick goal shows its name on the goal banner.
+
+**Replays.** The game records the last eight seconds of play. After every match goal, once the celebration is done, a cinematic replay plays full screen: a broadcast angle while the play builds, then slow motion from inside the net as the puck goes in. Glass breaks and goalie crashes replay full screen while play is stopped. Big hits and knockouts, tornado saves, robbed trick shots and practice goals play on the Jumbotron over center ice, with a copy in a small inset at the top of the screen while play goes on. In fan view the match replays play on the Jumbotron. Press R any time for an instant replay of the last five seconds. Space, E, R or a click skips a replay.
+
+**Celebrations.** After a goal the scorer does their signature celebration: a knee slide with a fist pump, riding the stick down the ice, jumping into the glass, or pounding the glass with the fans. Morgan rides the stick, Rivera and Vale knee slide, Park jumps into the glass and Shaw goes to the fans. Pick your own from the pause menu (Goal celebration) or the Locker card on the fan phone. Your pick is saved in the browser.
+
 ## Develop
 
 With Node.js 20 or later, run `npm start` and open http://127.0.0.1:5173. Run `npm run build` to regenerate the standalone HTML and `npm test` to run the tests.

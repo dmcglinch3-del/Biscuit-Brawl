@@ -3,13 +3,14 @@ import {RINK,constrainPoint} from './rink.js';
 import {goalieSave} from './goalies.js';
 import {lengthXZ,limitVector,sweepCapsule,sweepMovingCapsule,movePuckOnRink} from './physics.js';
 import {recordMatchGoal} from './match.js';
-import {maybeSnapOnShot,netOff} from './hits.js';
+import {maybeSnapOnShot,netOff,feed} from './hits.js';
+import {trickPuck,shielded} from './tricks.js';
 const flat=v=>[v[0],0,v[2]],speed=v=>Math.hypot(v[0],v[2]);
 const TARGETS=[[-.83,.43],[-.83,1.23],[.83,.43],[.83,1.23]];
 export function shoot(sim,s,p,direction,power,height=0,guided=false){
   if(!p||p.owner!==s.id||s.stickBroken)return false;
   const dir=norm(flat(direction));if(speed(dir)<.5)return false;
-  p.owner=null;p.lastTouch=s.id;p.lock=.22;p.life=0;p.scored=0;p.passTarget=null;
+  p.owner=null;p.lastTouch=s.id;p.lock=.22;p.life=0;p.scored=0;p.passTarget=null;p.trick=null;
   if(!guided&&Math.hypot(...sub(p.pos,sim.blade(s)))>1.2)p.pos=sim.blade(s);
   p.pos[1]=.1;p.vel=guided?mul(dir,power+.3*dot(s.vel,dir)):add(mul(dir,power),mul(s.vel,.3));p.vel[1]=height;
   p.spin=clamp((s.stickSide||1)*power*.65,-40,40);p.pitchSpin=height>1?4:0;p.stickSlip=0;
@@ -85,7 +86,7 @@ export function tryPoke(sim,s){
   const blade=sim.blade(s),start=sub(blade,mul(forward(s.yaw),1.1)),p=sim.pucks.find(p=>{
     if(!p.owner||p.owner===s.id)return false;
     const owner=sim.skaters.find(t=>t.id===p.owner);
-    return owner&&owner.team!==s.team&&p.pos[1]<.65&&
+    return owner&&owner.team!==s.team&&p.pos[1]<.65&&!shielded(owner)&&
       sweepMovingCapsule(start,blade,p.pos,p.pos,p.pos,p.pos,.72)!==null;
   });
   if(!p)return false;
@@ -141,7 +142,7 @@ function deflectBlade(p,prev,old,blade,axis,dt){
 }
 function receive(p,s){
   // The hands absorb most of the incoming velocity on a controlled catch.
-  p.owner=s.id;p.lastTouch=s.id;p.passTarget=null;p.scored=0;p.stickSlip=0;
+  p.owner=s.id;p.lastTouch=s.id;p.passTarget=null;p.scored=0;p.stickSlip=0;p.trick=null;
   p.vel=add(s.vel,mul(sub(p.vel,s.vel),.22));p.vel[1]=0;
 }
 function crossing(a,b,x,dir){
@@ -161,8 +162,10 @@ function goalCollision(sim,p,prev){
       }
     }
     p.scored=dir;
+    const goalSpeed=Math.round(Math.hypot(...p.vel)*2.23693629);
+    feed(sim,'goal',{who:p.lastTouch,dir,trick:p.trick||null,speed:goalSpeed});
     if(sim.mode==='match'){
-      sim.match.goalSpeed=Math.round(Math.hypot(...p.vel)*2.23693629);
+      sim.match.goalSpeed=goalSpeed;sim.match.trick=p.trick||null;
       recordMatchGoal(sim,dir,p.lastTouch);
     }
     else if(p.lastTouch==='you'&&dir===1){sim.score++;sim.emit('Goal!')}
@@ -220,6 +223,12 @@ export function updatePucks(sim,dt){
     if(p.owner){
       const s=sim.skaters.find(t=>t.id===p.owner);
       if(!s||s.ragdoll){p.owner=null;continue}
+      const held=trickPuck(sim,s);
+      if(held){
+        // A trick holds the puck in a set spot: spinning, between the skates, lifted or juggled.
+        const prev=[...p.pos];p.pos=held;p.vel=[...s.vel];p.stickSlip=0;
+        goalArea(sim,p,prev,dt);continue;
+      }
       const prev=[...p.pos],blade=sim.blade(s),d=flat(sub(blade,p.pos));
       const bv=s.bladePrev?limitVector(mul(sub(blade,s.bladePrev),1/dt),22):s.vel;
       // A bounded damped spring gives the blade assistance while allowing slip.
