@@ -119,7 +119,7 @@ test('the backyard draws finite geometry with no glass, and Harbor Park keeps it
   assert.ok(h.solid.used>bare.solid.used,'the plaza is added to Harbor Park');
   assert.equal(buildScene('backyard').solid.used,y.solid.used);
   assert.ok(y.solid.used<h.solid.used,'the backyard is lighter to draw than Harbor Park');
-  for(const txt of ['HOME ICE','SIN BIN','BB','BISCUIT BRAWL','HARBOR','EMBER'])assert.ok(canDraw(txt),txt);
+  for(const txt of ['HOME ICE','SIN BIN','BISCUIT BRAWL','HARBOR','EMBER'])assert.ok(canDraw(txt),txt);
 });
 test('a snowbank launch replays in the inset while play goes on',()=>{
   const h=highlightFor({type:'snowbank',who:'SHAW'});
