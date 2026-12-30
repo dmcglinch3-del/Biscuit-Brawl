@@ -150,7 +150,7 @@ dialog p { color: var(--muted); font-size: 13px; margin: 6px 0 14px; }
 .score-home{background:#245ca3}.score-away{background:#c94c3e}
 .scoreboard strong{padding:0 12px;font-size:23px;font-variant-numeric:tabular-nums;color:#ffda83}
 .scoreboard small{grid-column:1/-1;padding:4px 10px;background:#0e1c30;color:#e5effa;font-size:11px;letter-spacing:.12em}
-.match-banner{position:fixed;z-index:4;top:24%;left:50%;transform:translateX(-50%) skew(-5deg);display:flex;flex-direction:column;align-items:center;gap:5px;padding:13px 30px;background:linear-gradient(120deg,#173b68,#10233b);border-left:5px solid #f7c65d;border-bottom:3px solid #e48d48;box-shadow:0 8px 30px #10233b66;pointer-events:none}
+.match-banner{position:fixed;z-index:4;top:17%;left:50%;transform:translateX(-50%) skew(-5deg);display:flex;flex-direction:column;align-items:center;gap:5px;padding:13px 30px;background:linear-gradient(120deg,#173b68,#10233b);border-left:5px solid #f7c65d;border-bottom:3px solid #e48d48;box-shadow:0 8px 30px #10233b66;pointer-events:none}
 .match-banner small{color:#ffd479;font-size:10px;font-weight:900;letter-spacing:.2em}
 .match-banner strong{color:#fff2ca;font-size:clamp(24px,4vw,48px);font-weight:950;text-transform:uppercase;white-space:nowrap;text-shadow:2px 3px #0c1a30}
 .match-banner button{pointer-events:auto}
@@ -199,7 +199,8 @@ body:has(.scoreboard:not(.hidden)) .quickkeys span:nth-last-child(-n+2){display:
 .fan-shop p{line-height:1.45}
 #phone-nav{display:flex;gap:4px}
 #phone-nav button{flex:1;padding:8px 4px;font-size:12px;font-weight:800}
-#phone-nav .active,.shop-actions button:first-child:not(:disabled){background:#ffcd58;color:#1b2744;border-color:#ffdd7a}
+#phone-nav .active,.shop-actions:not(.choice) button:first-child:not(:disabled),.shop-actions.choice button.on{background:#ffcd58;color:#1b2744;border-color:#ffdd7a}
+.shop-actions.choice button.on:disabled{opacity:1}
 .shop-items{display:flex;flex-direction:column;gap:9px}
 .shop-item{padding:12px;background:#1b3459;gap:5px;border:1px solid #385581}
 .shop-item small{min-height:0;font-size:12px;color:#d2dfec}
