@@ -89,6 +89,37 @@ test('a lifted puck tucked in beside the net is a Michigan goal',()=>{
   assert.equal(sim.match.phase,'goal');assert.equal(sim.match.trick,'Michigan');
   assert.ok(sim.feed.some(e=>e.type==='goal'&&e.trick==='Michigan'&&e.who==='you'));
 });
+test('lifting with S keeps you in Michigan range instead of skating you backward',()=>{
+  // A player standing beside the net taps S a moment early, presses deke and keeps holding S.
+  const {sim,s,p}=carry({match:true,speed:0,pos:[RINK.goal-1.8,0,2.2]});
+  sim.goalies=[];
+  step(sim,{move:back},Math.round(.15/DT));
+  step(sim,{move:back,deke:true});
+  assert.equal(s.trick?.kind,'cradle');
+  step(sim,{move:back},Math.round(.45/DT));
+  assert.ok(RINK.goal-s.pos[0]<2.6,'skater is still beside the net: '+(RINK.goal-s.pos[0]).toFixed(2)+' m out');
+  assert.ok(michiganZone(s,p.pos),'the lifted puck is in Michigan range');
+  shootNow(sim,{move:back});
+  assert.equal(sim.feed.filter(e=>e.type==='trick').at(-1)?.kind,'Michigan');
+});
+test('Michigans score as often from either side of the net',()=>{
+  // Playtest: from one side the goalie caught every tuck; from the other every one went in.
+  const rate=z=>{
+    let goals=0;
+    for(let seed=1;seed<=24;seed++){
+      const {sim,s,p}=carry({match:true,speed:0,pos:[RINK.goal-1.9,0,z]});
+      sim.rng=(seed*2654435761)>>>0;
+      step(sim,{back:true,deke:true});step(sim,{back:true},Math.round(.35/DT));
+      shootNow(sim,{back:true});
+      for(let i=0;i<120&&sim.match.phase==='play';i++)step(sim);
+      if(sim.match.phase==='goal')goals++;
+    }
+    return goals;
+  };
+  const left=rate(-2),right=rate(2);
+  assert.ok(left>=6&&left<=20&&right>=6&&right<=20,'goals from each side '+left+' / '+right);
+  assert.ok(Math.abs(left-right)<=5,'goals from each side '+left+' / '+right);
+});
 test('a goalie hugging the post can still smother some Michigans',()=>{
   let saves=0,goals=0;
   for(let seed=1;seed<=24;seed++){

@@ -47,10 +47,19 @@ export function startTrick(sim,s,input={}){
   else if(still&&speed<4.5)trick={kind:'juggle',bounces:0,phase:0};
   if(!trick)return false;
   s.trick={...trick,t:0};
+  // Lifting with S shouldn't carry you backward out of Michigan range: drop the backward glide.
+  if(trick.kind==='cradle'&&!input.back){const a=dot(s.vel,f);if(a<0)s.vel=sub(s.vel,mul(f,a))}
   if(trick.kind==='cradle')sim.emit('Lacrosse lift');
   else if(trick.kind==='spin')sim.emit('Spin-o-rama!');
   else if(trick.kind==='juggle')sim.emit('Juggling');
   return true;
+}
+// While the puck is up on the blade, the S that started the lift doesn't skate you backward.
+// Backward stance (Shift) still skates backward as usual.
+export function trickMove(s,input={}){
+  if(s?.trick?.kind!=='cradle'||input.back||!input.move)return input;
+  const f=forward(s.yaw),a=dot(input.move,f);
+  return a<0?{...input,move:sub(input.move,mul(f,a))}:input;
 }
 // Where the stick holds the puck during a trick, or null for normal stickhandling.
 export function trickPuck(sim,s){
@@ -167,7 +176,10 @@ export function trickShot(sim,s,release){
       const target=[attack*RINK.goal,1.25,side*.35],from=[...p.pos],power=19;
       const dir=norm([target[0]-from[0],0,target[2]-from[2]]);
       const ok=launch(sim,s,p,dir,power,loft(from,target,power),'Michigan');
-      if(ok&&attack*from[0]>RINK.goal-1.17)postSave(sim,keeperFor(sim,s),p,side);
+      // The tuck comes in around the post, so only a goalie already hugging that post can
+      // stop it, from either side of the net. goalieSave lets a Michigan through: its usual
+      // save plane read the near-side tuck as a shot into the glove, and that side never scored.
+      if(ok)postSave(sim,keeperFor(sim,s),p,side);
       return ok;
     }
     const {dir,target}=aimAt(sim,s,release),power=Math.min(release.power,32);
