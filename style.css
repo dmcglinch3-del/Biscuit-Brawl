@@ -325,7 +325,12 @@ body.touch-ui .fight-prompt{white-space:normal;text-align:center;font-size:12px}
 @media (orientation:portrait) and (max-width:700px){body.touch-ui:not(.rotate-ok) .rotate-hint{display:flex}}
 
 /* Phase 7: the arena picker on the home card, and the backyard rink's winter dusk sky. */
-.arena-pick{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 1.3em}
+.arena-pick{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 1.1em}
+/* The picker adds a row to the home card, so the card above it packs a little tighter. */
+.match-menu .titlemark{font-size:min(8.6vw,14vh)}
+.match-menu .fixture{margin-top:min(3.4vw,5vh)}
+.match-menu .homecard p{margin:.75em 0 1em}
+@media(max-height:860px){.arena-pick button small{display:none}.arena-pick button{min-width:0}}
 .arena-pick button{display:grid;gap:2px;text-align:left;min-width:9.5em;padding:.5em .8em;background:#10244ecc;border:2px solid #6f89b8;border-radius:6px;color:#fffcf3;transform:skew(-6deg)}
 .arena-pick button b{font-family:Impact,"Arial Black",sans-serif;font-style:italic;font-weight:1000;text-transform:uppercase;font-size:clamp(12px,1.15vw,19px);letter-spacing:.03em}
 .arena-pick button small{font-size:clamp(9px,.78vw,12px);color:#c9d8f2;font-weight:600}

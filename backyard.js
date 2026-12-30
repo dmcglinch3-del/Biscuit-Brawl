@@ -282,7 +282,7 @@ export function buildBackyard(){
   yard(b);
   iceSurface(b,{crest:false,ice:'#c9e3ec',scratches:900});
   // Hand-painted club letters at center ice, in place of Harbor Park's crest.
-  sign(b,'BB',[0,.026,0],[0,0,-1],[1,0,0],.26,'#c4363a');
+  sign(b,'BB',[0,.026,0],[0,0,-1],[1,0,0],.13,'#d0605c');
   boards(b);snowbanks(b);backstops(b);benches(b);sinBins(b);lights(b);house(b);fence(b);
   return {solid:b,glass:new Batch(),nets:[buildNet(-1),buildNet(1)],cones:buildCones()};
 }

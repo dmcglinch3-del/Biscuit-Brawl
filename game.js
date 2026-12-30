@@ -781,7 +781,8 @@ function render(dt){
   if(sim.mode==='targets')drawTargets(b,sim.targetFlash);
   for(const puck of sim.pucks)drawPuck(b,puck);
   fans.draw(b);
-  if(fanView)drawFans(b,fan,fans.team,sim.time,fans.celebrate>0,!fan.tv);
+  // The walking fans live on Harbor Park's concourse.
+  if(fanView&&walkable())drawFans(b,fan,fans.team,sim.time,fans.celebrate>0,!fan.tv);
   const w=canvas.clientWidth,h=canvas.clientHeight;
   // The Jumbotron: render the replay into its own picture, then show it on the scoreboard and in an inset.
   const show=jumbotron.update(recorder,sim.time,paused?0:dt),screen=show&&jumbo();
