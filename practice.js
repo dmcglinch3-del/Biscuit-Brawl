@@ -106,7 +106,7 @@ function moveBot(sim, bot, target, dt, facePoint = null, pressure=false) {
     bot.yaw += angleDelta(bot.yaw, yaw) * Math.min(1, dt * 7);
   }
   bot.stride += dt * (3+length(bot.vel)*.85);
-  sim.bound(bot, 23.1, 11.1);
+  sim.bound(bot);
 }
 
 function patrol(bot, i, time) {

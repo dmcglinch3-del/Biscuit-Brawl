@@ -10,8 +10,9 @@ export const HEAT={
   knockedDown:.06,penalty:.5,decay:.012,
   fire:7,extend:2,maxFire:10,speed:1.12,shot:1.12,check:1.35
 };
-// Over the boards: glass and bench at Harbor Park, the snowbank and sin bins in the backyard.
-export const LAUNCHES=['glass','bench','snowbank','sinbin'];
+// Over the boards: glass and bench at Harbor Park, the snowbank and sin bins in the backyard,
+// and buried in the bank at the frozen pond.
+export const LAUNCHES=['glass','bench','snowbank','sinbin','drift'];
 // Entries added to the feed since a reader last looked. Each reader keeps its own count.
 export function freshFeed(sim,key){
   const seen=sim.feedSeen||(sim.feedSeen={});

@@ -12,6 +12,7 @@ import {startTrick,updateTrick,trickShot,clearTrick,trickMove} from './tricks.js
 import {initFights,clearFights,noteBigHit,updateFights} from './fights.js';
 import {updatePenalties,clearPenalties} from './penalties.js';
 import {arenaById,DEFAULT_ARENA} from './arenas.js';
+import {pondSkater} from './pond.js';
 import {updateZamboni,stopZamboni} from './zamboni.js';
 import {updateHeat,clearHeat,markFeedRead} from './heat.js';
 import {updateRivalries,clearRivals} from './rivalries.js';
@@ -83,8 +84,11 @@ export class Simulation{
   tryPoke(s){return tryPoke(this,s)}
   tryCheck(s,power=1){return tryCheck(this,s,power)}
   shotDirection(side,pitch){return shotDirection(this,side,pitch)}
-  bound(s){
-    constrainPoint(s.pos,s.vel,RINK.boardInset,.16);constrainGoal(s.pos,s.vel);
+  // Keep a skater on the ice: off the boards, or at the frozen pond, against the snowbank (pond.js).
+  bound(s,dt=DT){
+    if(this.arena?.edge==='snow')s.snow=pondSkater(s.pos,s.vel,dt);
+    else constrainPoint(s.pos,s.vel,RINK.boardInset,.16);
+    constrainGoal(s.pos,s.vel);
   }
   step(dt,input={}){
     this.time+=dt;this.eventTime=Math.max(0,this.eventTime-dt);this.targetFlash=Math.max(0,this.targetFlash-dt);
