@@ -86,7 +86,8 @@ function renderShop(){
   const {stall,atCounter}=nearestStall(fan),canBuy=fanView&&!fan.tv&&atCounter;
   for(const tab of ['live','bag','coins','stand'])$(tab+'-tab').classList.toggle('active',tab===page);
   const title=(a,b)=>{$('phone-title').textContent=a;$('phone-desc').textContent=b};
-  function card(name,description,category=''){
+  // choice: the buttons pick one option, and only the picked one is gold (not the first one).
+  function card(name,description,category='',choice=false){
     const row=document.createElement('article');row.className='shop-item';
     for(const [tag,txt] of [['span',category],['strong',name],['small',description]]){
       if(!txt)continue;
@@ -94,11 +95,12 @@ function renderShop(){
       if(tag==='span')el.className='shop-category';
       row.append(el);
     }
-    const actions=document.createElement('div');actions.className='shop-actions';
+    const actions=document.createElement('div');actions.className='shop-actions'+(choice?' choice':'');
     row.append(actions);root.append(row);
-    return (text,action,disabled=false)=>{
+    return (text,action,disabled=false,on=false)=>{
       const btn=document.createElement('button');btn.textContent=text;
       btn.disabled=disabled;btn.onclick=action;actions.append(btn);
+      if(choice){btn.classList.toggle('on',on);btn.setAttribute('aria-pressed',on?'true':'false')}
     };
   }
   const walk=()=>{closeShop();if(!fanView)setFanView(true);fan.tv=false};
@@ -109,13 +111,13 @@ function renderShop(){
     if(!fanView)tv('Walk the stadium',walk);
     if(sim.match){
       card(sim.goalies.map(g=>(g.team?'EMBER':'HARBOR')+' LV '+g.level).reverse().join('   /   '),'Each goalie gains speed and reach at 3 and 6 saves.','GOALIES');
-      const choices=card('Who scores next?',pick===null?'Call it right for 15 coins. No entry cost.':'Locked in for '+(pick?'Ember':'Harbor')+'.','FAN PICK');
-      for(const team of [0,1])choices(team?'Ember':'Harbor',()=>{pick=team;renderShop()},pick!==null||!['faceoff','play','intermission'].includes(sim.match.phase));
+      const choices=card('Who scores next?',pick===null?'Call it right for 15 coins. No entry cost.':'Locked in for '+(pick?'Ember':'Harbor')+'.','FAN PICK',true);
+      for(const team of [0,1])choices(team?'Ember':'Harbor',()=>{pick=team;renderShop()},pick!==null||!['faceoff','play','intermission'].includes(sim.match.phase),pick===team);
     }
-    const gear=card('Wear your colors','Choose your fan jersey.','LOCKER');
-    for(const t of [0,1])gear((t?'Ember':'Harbor')+(fans.team===t?' / On':''),()=>{fans.team=t;saveFans();renderShop()});
-    const party=card('Goal celebration','What #9 does after scoring. Now: '+celebrationName(celebrationPick)+'.','LOCKER');
-    for(const c of CELEBRATIONS)party(c.name+(c.id===celebrationPick?' / On':''),()=>{setCelebration(c.id);renderShop()});
+    const gear=card('Wear your colors','Choose your fan jersey.','LOCKER',true);
+    for(const t of [0,1])gear((t?'Ember':'Harbor')+(fans.team===t?' / On':''),()=>{fans.team=t;saveFans();renderShop()},false,fans.team===t);
+    const party=card('Goal celebration','What #9 does after scoring. Now: '+celebrationName(celebrationPick)+'.','LOCKER',true);
+    for(const c of CELEBRATIONS)party(c.name+(c.id===celebrationPick?' / On':''),()=>{setCelebration(c.id);renderShop()},false,c.id===celebrationPick);
     return;
   }
   if(page==='coins'){
@@ -208,6 +210,18 @@ function drawFrameActors(b,frame){
   for(const s of [frame.player,...frame.bots])if(s.ragdoll)drawRagdoll(b,s);else drawSkater(b,s,t,s.id==='you');
   for(const g of frame.goalies)if(g.ragdoll)drawRagdoll(b,g);else drawGoalie(b,g,t);
   for(const p of frame.pucks)drawPuck(b,p);
+}
+// Top of the Jumbotron inset: under the match banner or save callout when one is showing,
+// so neither covers the replay. Draw banners sit at the bottom of the screen and don't count.
+function insetTop(base){
+  let top=base;
+  for(const id of ['match-banner','save-pop']){
+    const el=$(id);
+    if(!el||el.classList.contains('hidden')||el.classList.contains('draw-banner'))continue;
+    const r=el.getBoundingClientRect();
+    if(r.height>0&&r.top<base+140)top=Math.max(top,Math.round(r.bottom+30));
+  }
+  return top;
 }
 const scorerName=id=>id==='you'?'#9  YOU':id||'';
 function startReplay(plan){
@@ -423,6 +437,15 @@ function togglePanel(open,kind='pause'){
 }
 $('controls-btn').onclick=()=>togglePanel(true,'controls');
 $('pause-btn').onclick=()=>togglePanel(true);
+// Portrait phones see a "turn sideways" card, and the game waits behind it.
+const portraitPhone=window.matchMedia?.('(orientation: portrait) and (max-width: 700px)');
+const rotateBlocked=()=>!!portraitPhone?.matches&&!!document.body?.classList?.contains('touch-ui')&&!document.body.classList.contains('rotate-ok');
+$('rotate-ok-btn').onclick=()=>document.body?.classList?.add('rotate-ok');
+// Touch screens have no R key: the top bar's Replay button does the same (and skips a replay that's playing).
+$('replay-btn').onclick=()=>{
+  if(paused||shopOpen||menuOpen)return;
+  if(fullReplay)endReplay();else instantReplay();
+};
 $('close-btn').onclick=$('resume-btn').onclick=()=>togglePanel(false);
 $('panel').addEventListener('cancel',e=>{e.preventDefault();togglePanel(false)});
 function setMode(mode){
@@ -678,6 +701,7 @@ function render(dt){
       const h=highlightFor(e);
       // Shootout goals have no celebration break, so they go up on the Jumbotron too.
       const fullscreen=h?.full&&sim.mode==='match'&&!(e.type==='goal'&&sim.match?.shootout);
+      if(e.type==='goal')jumbotron.supersede(e.who,e.t);
       if(h&&!fullscreen)jumbotron.notice(h,e.t);
     }
     if(match&&match.phase!==lastPhase&&match.phase==='stoppage')audio.whistle();
@@ -728,8 +752,9 @@ function render(dt){
       drawFrameActors(jb,frame);
       renderer.frame(matmul(perspective(1.0,screen.w/screen.h,.08,125),lookAt(cam.eye,cam.at)),cam.eye,solid,glass,jb,null,null,frameNets(frame),{target:screen});
       screens=JUMBO_QUADS.map(quad=>({tex:screen.tex,quad}));
-      if(!drawing&&(!fanView||fan.tv)){
-        const iw=Math.min(w*.26,340),ih=iw/2.745,x0=(w-iw)/2,y0=96;
+      // The inset waits out the goal celebration (the goal replay follows it) and sits below a banner.
+      if(!drawing&&(!fanView||fan.tv)&&match?.phase!=='goal'){
+        const iw=Math.min(w*.26,340),ih=iw/2.745,x0=(w-iw)/2,y0=insetTop(96);
         overlay={tex:screen.tex,rect:[x0/w*2-1,1-(y0+ih)/h*2,(x0+iw)/w*2-1,1-y0/h*2]};
         const fr=$('jumbo-frame');fr.classList.remove('hidden');
         Object.assign(fr.style,{left:(x0-5)+'px',top:(y0-21)+'px',width:(iw+10)+'px',height:(ih+26)+'px'});
@@ -880,7 +905,7 @@ function frame(now){
   const dt=last?Math.min(.1,(now-last)/1000):1/60;last=now;
   pollPad(dt);
   if(touch.visible)padMove=[padMove[0]+touch.move[0],padMove[1]+touch.move[1]];
-  if(!paused&&(!shopOpen||fanView)&&!menuOpen){
+  if(!paused&&(!shopOpen||fanView)&&!menuOpen&&!rotateBlocked()){
     if(fullReplay){
       // The game waits while a full-screen replay plays.
       fullReplay.elapsed+=dt;if(fullReplay.elapsed>=fullReplay.duration)endReplay();

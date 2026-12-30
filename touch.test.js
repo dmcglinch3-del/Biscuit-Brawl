@@ -49,7 +49,7 @@ for(const [w,h] of [...phones,...tablets]){
     const L=touchLayout(w,h),boxes=Object.entries(L.rects),H=hud(w,h);
     for(const [name,r] of boxes){
       assert.ok(r.x>=0&&r.y>=0&&r.x+r.w<=w&&r.y+r.h<=h,name+' on screen');
-      assert.ok(r.w>=40,name+' at least 40px');
+      assert.ok(r.w>=44,name+' at least 44px, the usual smallest comfortable tap target');
       for(const [other,o] of boxes)if(other!==name)assert.ok(!overlap(r,o),name+' clear of '+other);
       assert.ok(!overlap(r,H.score),name+' clear of the scoreboard');
       if(H.map)assert.ok(!overlap(r,H.map),name+' clear of the rink map');

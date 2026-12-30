@@ -55,7 +55,7 @@ With the net in view, the gold sight shows the intended shot placement. Aim with
 
 ## Touch controls
 
-On a phone or tablet, on-screen controls appear by themselves. Turn the device sideways (landscape).
+On a phone or tablet, on-screen controls appear by themselves. Turn the device sideways (landscape). Held upright, a phone shows a "Turn your phone sideways" card and the game waits; **Play anyway** dismisses it.
 
 | Action | Touch |
 | --- | --- |
@@ -69,6 +69,7 @@ On a phone or tablet, on-screen controls appear by themselves. Turn the device s
 | Station, order at a counter | **USE** |
 | Fight | **FIGHT** appears after a big hit (it pulses when someone challenges you). In a fight the buttons become **JAB**, **HAYMAKER** (hold and release), **DODGE** and **GRAB**; the stick circles |
 | Fan view | The Fan view button, then the stick to walk and the banner buttons for TV, cheer, throw and turn |
+| Instant replay | **Replay** in the top bar (tap the screen to skip a replay) |
 
 Add `?touch=1` to the address to show the touch controls on a computer (for example with the browser's device emulation), or `?touch=0` to hide them. Connecting a controller hides them until the screen is touched again. On Android, **Full screen** in the top bar hides the browser's bars.
 
@@ -95,12 +96,12 @@ Every one of these is recorded in the simulation's event feed (`sim.feed`) for r
 | --- | --- |
 | Spin-o-rama and spinning backhand | Q while holding A or D at speed. You turn all the way round and nobody can poke the puck off you. Shoot during the spin and the backhand comes off as you come back around. |
 | Between the legs | Q while holding W at speed pulls the puck between your skates. Shoot within half a second. |
-| Lacrosse lift and the Michigan | Q while holding S, or in backward stance, lifts the puck onto your blade where poke checks can't reach it. Shoot from beside the net, a metre or more out from the goal line, to tuck it under the bar. A goalie already hugging that post can still smother it. Q again sets the puck down. |
+| Lacrosse lift and the Michigan | Q while holding S, or in backward stance, lifts the puck onto your blade where poke checks can't reach it. Holding S doesn't skate you backward while the puck is up. Shoot from beside the net, a metre or more out from the goal line, to tuck it under the bar, from either side of the net. Only a goalie already hugging that post can smother it. Q again sets the puck down. The camera slides to your stick side while the puck is up or juggled, so you can see it. |
 | Puck juggling | Hold Q while gliding slowly with no direction. The puck pops up off your blade; shoot while it's in the air to bat it. Let go of Q to settle it. |
 
 Goalies read trick shots a beat late. Every trick is logged in `sim.feed`, and a trick goal shows its name on the goal banner.
 
-**Replays.** The game records the last eight seconds of play. After every match goal, once the celebration is done, a cinematic replay plays full screen: a broadcast angle while the play builds, then slow motion from inside the net as the puck goes in. Glass breaks and goalie crashes replay full screen while play is stopped. Big hits and knockouts, tornado saves, robbed trick shots and practice goals play on the Jumbotron over center ice, with a copy in a small inset at the top of the screen while play goes on. In fan view the match replays play on the Jumbotron. Press R any time for an instant replay of the last five seconds. Space, E, R or a click skips a replay.
+**Replays.** The game records the last eight seconds of play. After every match goal outside a shootout, once the celebration is done, a cinematic replay plays full screen: a broadcast angle while the play builds, then slow motion from inside the net as the puck goes in. Glass breaks and goalie crashes replay full screen while play is stopped. Big hits and knockouts, tornado saves, robbed trick shots, shootout goals and practice goals play on the Jumbotron over center ice, with a copy in a small inset at the top of the screen while play goes on. In fan view the match replays play on the Jumbotron. Press R (or **Replay** on a touch screen) any time for an instant replay of the last five seconds. Space, E, R, a click or a tap skips a replay. A goal takes the scorer's trick off the Jumbotron, so a trick goal is replayed once. The inset stays out of the way during a goal celebration and drops below any banner.
 
 **Celebrations.** After a goal the scorer does their signature celebration: a knee slide with a fist pump, riding the stick down the ice, jumping into the glass, or pounding the glass with the fans. Morgan rides the stick, Rivera and Vale knee slide, Park jumps into the glass and Shaw goes to the fans. Pick your own from the pause menu (Goal celebration) or the Locker card on the fan phone. Your pick is saved in the browser.
 

@@ -8,7 +8,7 @@ import {updateGoalies} from './goalies.js';
 import {captureState,restoreState} from './prediction.js';
 import {beginMatch,advanceMatch,updateMatchBots} from './match.js';
 import {initChaos,onKnockdown,onRecover,updateHits,repairArena,clearHitState} from './hits.js';
-import {startTrick,updateTrick,trickShot,clearTrick} from './tricks.js';
+import {startTrick,updateTrick,trickShot,clearTrick,trickMove} from './tricks.js';
 import {initFights,clearFights,noteBigHit,updateFights} from './fights.js';
 import {updatePenalties,clearPenalties} from './penalties.js';
 export const DT=1/120;
@@ -94,7 +94,7 @@ export class Simulation{
     const s=this.player;
     // In a fight or the penalty box, the normal controls are off (fights.js reads the fight buttons).
     const enabled=!s.ragdoll&&!(s.stun>0)&&!s.fight&&!s.boxed;
-    if(enabled&&!(this.spectating&&this.mode==='match'))updateSkating(this,dt,input);
+    if(enabled&&!(this.spectating&&this.mode==='match'))updateSkating(this,dt,trickMove(s,input));
     else if(!enabled&&!s.ragdoll&&!s.outside&&!s.boxed&&!s.fight){
       s.pos=add(s.pos,mul(s.vel,dt));s.vel=mul(s.vel,Math.exp(-3*dt));this.bound(s);
     }
