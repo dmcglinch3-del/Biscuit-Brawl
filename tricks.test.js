@@ -112,7 +112,8 @@ test('Michigans score as often from either side of the net',()=>{
       step(sim,{back:true,deke:true});step(sim,{back:true},Math.round(.35/DT));
       shootNow(sim,{back:true});
       for(let i=0;i<120&&sim.match.phase==='play';i++)step(sim);
-      if(sim.match.phase==='goal')goals++;
+      // Only a Michigan counts: a plain lacrosse shot that scores must not prop the rate up.
+      if(sim.match.phase==='goal'&&sim.match.trick==='Michigan')goals++;
     }
     return goals;
   };
