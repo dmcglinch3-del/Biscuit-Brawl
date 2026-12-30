@@ -1,4 +1,5 @@
 import {add,sub,mul,norm,clamp,angleDelta} from './geometry.js';
+import {faceoffCenter} from './penalties.js';
 import {RINK} from './rink.js';
 
 import {resetKeeper} from './goalies.js';
@@ -12,9 +13,12 @@ const positions=[
 ];
 export const FACEOFF_GRACE=1.2;
 function resetFaceoff(sim){
-  const all=[...sim.skaters].sort((a,b)=>a.team-b.team);
-  for(let i=0;i<all.length;i++){
-    const s=all[i];s.pos=[...positions[i]];s.home=[...positions[i]];
+  // Skaters in the penalty box or in a fight stay where they are; the rest line up,
+  // center first, so a team a skater short still has someone on the dot.
+  const all=[...sim.skaters].filter(s=>!s.boxed&&!s.fight).sort((a,b)=>a.team-b.team);
+  const count=[0,0];
+  for(const s of all){
+    const i=s.team*3+Math.min(2,count[s.team]++);s.pos=[...positions[i]];s.home=[...positions[i]];
     s.vel=[0,0,0];s.yaw=s.team===0?Math.PI/2:-Math.PI/2;
     s.ragdoll=null;s.stun=0;s.possessCooldown=0;s.poke=0;s.check=0;s.action=0;
     s.stamina=1;s.exhausted=false;s.sprint=false;
@@ -72,17 +76,21 @@ export function advanceMatch(sim,dt,input={}){
     d.live=m.timer<=d.window;
     puck.pos[1]=Math.max(.1,1.07-8.6*elapsed*elapsed);
     if(m.timer>0)return false;
-    const won=d.reaction!==null&&d.reaction>=0;
-    const winner=won?sim.player:sim.bots.find(s=>s.team===1);
-    const loser=won?sim.bots.find(s=>s.team===1):sim.player;
-    Object.assign(puck,{pos:sim.blade(winner),owner:winner.id,lastTouch:winner.id,lock:0});
-    loser.possessCooldown=.4;loser.vel=[Math.sign(loser.pos[0])*1.8,0,0];
-    winner.action=.18;
+    // With you in the box or a fight, a teammate takes the draw (a coin flip).
+    const home=faceoffCenter(sim,0),away=faceoffCenter(sim,1),yours=home===sim.player;
+    const won=!away||!!home&&(yours?d.reaction!==null&&d.reaction>=0:sim.random()<.5);
+    const winner=won?home:away,loser=won?away:home;
+    if(winner){
+      Object.assign(puck,{pos:sim.blade(winner),owner:winner.id,lastTouch:winner.id,lock:0});
+      winner.action=.18;
+    }
+    if(loser){loser.possessCooldown=.4;loser.vel=[Math.sign(loser.pos[0])*1.8,0,0]}
     // The centers start almost touching. Without a short grace the other
     // center skates straight through you the moment the puck drops.
     for(const s of sim.skaters)s.recovery=Math.max(s.recovery||0,FACEOFF_GRACE);
-    loser.checkCooldown=Math.max(loser.checkCooldown||0,FACEOFF_GRACE);
+    if(loser)loser.checkCooldown=Math.max(loser.checkCooldown||0,FACEOFF_GRACE);
     m.phase='play';
+    if(!yours){sim.emit((won?'Harbor':'Ember')+' wins the draw');return true}
     sim.emit(won?'Draw won  /  '+Math.round(d.reaction*1000)+' ms':d.reaction===null?'Draw lost  /  Too late':'Draw lost  /  Too early');
     return true;
   }
@@ -160,10 +168,10 @@ export function updateMatchBots(sim,dt){
   }
   if(m.phase!=='play')return;
   const owner=all.find(s=>s.id===p.owner);
-  const nearest=[0,1].map(team=>all.filter(s=>s.team===team&&!s.ragdoll)
+  const nearest=[0,1].map(team=>all.filter(s=>s.team===team&&!s.ragdoll&&!s.fight&&!s.boxed)
     .sort((a,b)=>dist(a.pos,p.pos)-dist(b.pos,p.pos))[0]);
   for(const bot of sim.spectating?all:sim.bots){
-    if(bot.ragdoll||bot.stun>0)continue;
+    if(bot.ragdoll||bot.stun>0||bot.fight||bot.boxed||bot.challenging)continue;
     const dir=bot.team===0?1:-1,has=p.owner===bot.id;
     let target,face=null,speed=8.2;
     if(bot.stickBroken){
@@ -173,10 +181,10 @@ export function updateMatchBots(sim,dt){
       target=[dir*(RINK.goal-3),0,clamp(bot.pos[2]*.55,-2.5,2.5)];
       face=target;speed=9.4;
       bot.aiHold=(bot.aiHold||0)+dt;
-      const receiver=all.filter(s=>s!==bot&&s.team===bot.team&&!s.ragdoll&&
+      const receiver=all.filter(s=>s!==bot&&s.team===bot.team&&!s.ragdoll&&!s.fight&&!s.boxed&&
         (s.pos[0]-bot.pos[0])*dir>1&&dist(s.pos,bot.pos)<15)
         .sort((a,b)=>dist(a.pos,bot.pos)-dist(b.pos,bot.pos))[0];
-      const pressure=all.some(s=>s.team!==bot.team&&!s.ragdoll&&dist(s.pos,bot.pos)<3.2);
+      const pressure=all.some(s=>s.team!==bot.team&&!s.ragdoll&&!s.fight&&!s.boxed&&dist(s.pos,bot.pos)<3.2);
       if(receiver&&pressure&&bot.aiHold>.8){
         const aim=add(receiver.pos,mul(receiver.vel,.35));
         sim.shoot(bot,p,norm(flat(sub(aim,bot.pos))),clamp(dist(aim,bot.pos)*1.7,11,25),0);

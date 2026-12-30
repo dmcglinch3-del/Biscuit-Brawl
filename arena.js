@@ -1,6 +1,7 @@
 import {Batch,add,mul,cross} from './geometry.js';
 import {RINK,STRAIGHT,BENCHES,BENCH_SIDE,benchAt} from './rink.js';
 import {PANELS,PANEL_WIDTH} from './hits.js';
+import {BOXES,BOX_SIDE} from './penalties.js';
 const rnd=i=>{const x=Math.sin(i*78.233+19.19)*43758.5453;return x-Math.floor(x)};
 function perimeter(hx,hz,r){
   const out=[];
@@ -167,6 +168,24 @@ function benches(b){
     sign(b,bench.team?'EMBER':'HARBOR',[cx,.62,z*(hz+1.97)],[-z,0,0],[0,1,0],.1,'#fff6da');
   }
 }
+// Phase 3: the penalty boxes, behind the boards across from the benches.
+function penaltyBoxes(b){
+  const hz=RINK.halfWidth,z=BOX_SIDE;
+  for(const box of BOXES){
+    const w=box.x1-box.x0,cx=(box.x0+box.x1)/2,team=box.team?'#c62525':'#103eb2';
+    b.box([cx,-.02,z*(hz+1.2)],[w,.08,2.4],'#2a2f3a');
+    b.box([cx,.45,z*(hz+1.75)],[w-.3,.1,.5],'#b48a58');
+    b.box([cx,.22,z*(hz+1.75)],[w-.3,.44,.4],'#3c4b57');
+    b.box([cx,.85,z*(hz+2.38)],[w+.2,1.7,.14],'#1d2633');
+    b.box([cx,1.73,z*(hz+2.38)],[w+.2,.07,.22],team);
+    for(const x of [box.x0,box.x1])b.box([x,.85,z*(hz+1.2)],[.14,1.7,2.4],team);
+    sign(b,'PENALTY',[cx,1.25,z*(hz+2.3)],[-z,0,0],[0,1,0],.07,'#ffcf5a');
+    sign(b,box.team?'EMBER':'HARBOR',[cx,.75,z*(hz+2.3)],[-z,0,0],[0,1,0],.06,'#fff6da');
+    // The door in the boards, outlined in gold.
+    for(const x of [cx-.55,cx+.55])b.box([x,.6,z*(hz+.03)],[.05,1.15,.05],'#edbb56');
+    b.box([cx,1.17,z*(hz+.03)],[1.15,.05,.05],'#edbb56');
+  }
+}
 export function buildArena(){
   const b=new Batch();
   const hx=RINK.halfLength,hz=RINK.halfWidth,path=perimeter(hx,hz,RINK.corner);
@@ -214,7 +233,7 @@ export function buildArena(){
   }
   for(let i=0;i<path.length;i+=3){const [x,z]=path[i];b.tube([x,1.22,z],[x,3.05,z],.036,.036,'#66869c',6)}
   crease(b,-RINK.goal,-1);crease(b,RINK.goal,1);
-  benches(b);
+  benches(b);penaltyBoxes(b);
   // Local rink seating, structure, and fascia.
   for(const side of [-1,1]){
     for(const end of [-1,1]){

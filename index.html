@@ -41,7 +41,7 @@
   <aside id="scoreboard" class="scoreboard hidden" aria-label="Match scoreboard">
     <span class="score-home">HARBOR</span><strong id="score-line">0 – 0</strong><span class="score-away">EMBER</span>
     <small id="match-clock">P1 · 3:00</small>
-  <small id="hits"></small></aside>
+  <small id="hits"></small><small id="box-line" class="box-line"></small></aside>
   <div id="match-banner" class="match-banner hidden" role="status">
     <small id="match-kicker">BISCUIT BRAWL LIVE</small><strong id="match-message"></strong>
     <button id="rematch-btn" class="hidden">Play again</button>
@@ -79,10 +79,17 @@
     </div>
   </section>
   <section class="quickkeys" aria-label="Quick controls">
-    <span><kbd>W A S D</kbd> Skate</span><span><kbd>LMB</kbd> Shoot</span><span><kbd>RMB</kbd> Pass</span><span><kbd>C</kbd> Poke</span><span><kbd>X</kbd> Check</span><span><kbd>Q</kbd>+dir Trick</span><span><kbd>R</kbd> Replay</span><span><kbd>E</kbd> Station</span><span><kbd>P</kbd> Physics</span>
+    <span><kbd>W A S D</kbd> Skate</span><span><kbd>LMB</kbd> Shoot</span><span><kbd>RMB</kbd> Pass</span><span><kbd>C</kbd> Poke</span><span><kbd>X</kbd> Check</span><span><kbd>Q</kbd>+dir Trick</span><span><kbd>G</kbd> Fight</span><span><kbd>R</kbd> Replay</span><span><kbd>E</kbd> Station</span><span><kbd>P</kbd> Physics</span>
   </section>
   <div id="impact-pop" aria-hidden="true"><strong id="impact-word"></strong></div>
   <div id="reticle" aria-hidden="true"><b></b></div>
+  <div id="fight-hud" class="fight-hud hidden" aria-live="polite">
+    <div class="side me"><span id="fight-me">#9  YOU</span><div class="bar"><i id="fight-me-bar"></i></div><div class="wind"><i id="fight-me-wind"></i></div></div>
+    <strong>FIGHT</strong>
+    <div class="side them"><span id="fight-them"></span><div class="bar"><i id="fight-them-bar"></i></div><div class="wind"><i id="fight-them-wind"></i></div></div>
+    <small id="fight-help"></small>
+  </div>
+  <div id="fight-prompt" class="fight-prompt hidden" role="status"></div>
   <div id="charge" class="charge hidden"><span>SLAPSHOT</span><div class="track"><div id="charge-fill"></div></div></div>
   <div id="toast" role="status"></div>
   <div id="replay-overlay" class="replay-overlay hidden" aria-live="polite">
@@ -125,7 +132,7 @@
         <button id="spectate-btn">Spectate</button>
       </div>
     </div>
-    <div class="tips"><b>Space</b> Faceoff &nbsp; <b>WASD</b> Skate &nbsp; <b>Click</b> Shoot &nbsp; <b>Right-click</b> Pass &nbsp; <b>C</b> Poke &nbsp; <b>X</b> Check &nbsp; <b>Q</b> + direction Trick shot &nbsp; <b>R</b> Replay</div>
+    <div class="tips"><b>Space</b> Faceoff &nbsp; <b>WASD</b> Skate &nbsp; <b>Click</b> Shoot &nbsp; <b>Right-click</b> Pass &nbsp; <b>C</b> Poke &nbsp; <b>X</b> Check &nbsp; <b>Q</b> + direction Trick shot &nbsp; <b>G</b> Drop the gloves after a big hit &nbsp; <b>R</b> Replay</div>
   </dialog>
   <div id="error" class="error hidden">WebGL is unavailable. Enable hardware acceleration in your browser and reload.</div>
   <script type="module" src="./game.js"></script>

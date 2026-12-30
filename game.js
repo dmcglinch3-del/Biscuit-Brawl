@@ -14,6 +14,8 @@ import {buildPlaza,makeFan,moveFan,nearestStall,fanCamera,drawFans,stalls,floorA
 import {createTouchControls} from './touch.js';
 import {ReplayRecorder,Jumbotron,planReplay,sampleClip,replayTime,playbackRate,replayCamera,highlightFor} from './replay.js';
 import {CELEBRATIONS,signatureFor,nextCelebration,celebrationName,celebrationPose,celebrationCamera} from './celebrations.js';
+import {fightPrompt} from './fights.js';
+import {BOXES,BOX_SIDE,boxTime} from './penalties.js';
 
 const $=id=>document.getElementById(id),canvas=$('game'),sim=new Simulation();
 const audio=new RinkAudio();
@@ -264,10 +266,10 @@ function posed(s,cel){
   if(!cel||s.id!==cel.who)return s;
   return {...s,pos:cel.c.pos,yaw:cel.c.yaw,vel:cel.c.vel,stride:cel.c.stride,pose:cel.c.pose,spinYaw:0,trickLift:0,trickTween:0};
 }
-const defaults={forward:'KeyW',backward:'KeyS',left:'KeyA',right:'KeyD',shoot:'Mouse0',pass:'Mouse2',deke:'KeyQ',switch:'KeyF',poke:'KeyC',check:'KeyX',back:'ShiftLeft',interact:'KeyE',aimUp:'PageUp',aimDown:'PageDown'};
+const defaults={forward:'KeyW',backward:'KeyS',left:'KeyA',right:'KeyD',shoot:'Mouse0',pass:'Mouse2',deke:'KeyQ',switch:'KeyF',poke:'KeyC',check:'KeyX',back:'ShiftLeft',interact:'KeyE',fight:'KeyG',aimUp:'PageUp',aimDown:'PageDown'};
 // Buttons 20–27 represent the negative/positive halves of the four stick axes.
-const padDefaults={forward:22,backward:23,left:20,right:21,shoot:7,pass:5,deke:2,switch:3,poke:4,check:1,back:6,interact:0,lookLeft:24,lookRight:25,aimUp:26,aimDown:27};
-const names={forward:'Skate forward',backward:'Skate backward',left:'Skate left',right:'Skate right',shoot:'Shoot / charge',pass:'Pass',deke:'Deke',switch:'Switch forehand / backhand',poke:'Poke check',check:'Charge body check',back:'Backward stance',interact:'Interact',lookLeft:'Look left',lookRight:'Look right',aimUp:'Aim higher',aimDown:'Aim lower'};
+const padDefaults={forward:22,backward:23,left:20,right:21,shoot:7,pass:5,deke:2,switch:3,poke:4,check:1,back:6,interact:0,fight:12,lookLeft:24,lookRight:25,aimUp:26,aimDown:27};
+const names={forward:'Skate forward',backward:'Skate backward',left:'Skate left',right:'Skate right',shoot:'Shoot / charge',pass:'Pass',deke:'Deke',switch:'Switch forehand / backhand',poke:'Poke check',check:'Charge body check',back:'Backward stance',interact:'Interact',fight:'Fight: drop the gloves / accept',lookLeft:'Look left',lookRight:'Look right',aimUp:'Aim higher',aimDown:'Aim lower'};
 let binds={...defaults},pads={...padDefaults};
 const validBinding=v=>typeof v==='string'&&v.length>0&&!['Key','Digit','Mouse','Unidentified'].includes(v);
 try{
@@ -495,6 +497,12 @@ function drawMap(){
   }else for(const st of stations){
     c.fillStyle=st.col;c.beginPath();c.arc(mx(st.pos[0]),mz(st.pos[2]),5.5,0,Math.PI*2);c.fill();
   }
+  // Penalty boxes across from the benches, lit up while someone's in.
+  for(const box of BOXES){
+    const busy=sim.skaters.some(s=>s.team===box.team&&s.boxed);
+    c.fillStyle=busy?(box.team?'#ff6654':'#65baff'):'#4b5f72';
+    c.fillRect(mx(box.x0),mz(BOX_SIDE*RINK.halfWidth)-(BOX_SIDE>0?-1:5),mx(box.x1)-mx(box.x0),busy?8:5);
+  }
   // Bench gates, and a gold pulse on yours when you need a new stick.
   for(const team of [0,1]){
     const bench=benchFor(team),need=team===0&&sim.player.stickBroken;
@@ -546,7 +554,7 @@ function tick(dt){
     sim.step(dt,{draw:sim.match?.phase==='faceoff'&&sim.match.draw.live&&sim.random()<.015});
     edges.clear();padEdges.clear();return;
   }
-  if(sim.match?.phase==='faceoff'){
+  if(sim.match?.phase==='faceoff'&&!sim.player.fight){
     const draw=sim.match.draw,wasLive=draw.live;
     previousShoot=active('shoot');
     sim.step(dt,{draw:pressed('shoot')||edges.has('Space')||padEdges.has(pads.interact)});
@@ -573,7 +581,7 @@ function tick(dt){
   if(poke)audio.hit(.3);
   pitch=clamp(pitch+((held.has(binds.aimUp)?1:0)-(held.has(binds.aimDown)?1:0))*dt*.65,-.16,.42);
   sim.step(dt,{move,back:active('back'),shoot:shooting,pass:pressed('pass'),
-    deke:pressed('deke'),dekeHeld:active('deke'),switch:pressed('switch'),poke,chargingCheck:checking,checkRelease:checkReleased,checkPower,
+    deke:pressed('deke'),dekeHeld:active('deke'),switch:pressed('switch'),poke,fight:pressed('fight'),chargingCheck:checking,checkRelease:checkReleased,checkPower,
     side:aimSide,pitch,viewYaw:camYaw});
   if(sim.shots>shotsBefore)audio.hit(.55+powerBefore*.45);
   edges.clear();padEdges.clear();checkReleased=false;
@@ -598,7 +606,7 @@ function render(dt){
   camYaw=yaw;
   const match=sim.mode==='match'?sim.match:null;
   const drawing=match?.phase==='faceoff';
-  if(drawing&&!fanView){
+  if(drawing&&!fanView&&!p.fight){
     eye=[-.46,1.87,3.72];at=[0,.88,0];
   }
   const cel=celebrating(match);
@@ -662,6 +670,10 @@ function render(dt){
       else if(e.type==='bench')audio.roar(.8);
       else if(e.type==='goalie'){audio.slam(1.3);audio.roar(1.1)}
       else if(e.type==='stick')audio.snap();
+      else if(e.type==='knockout'){audio.slam(1.4);audio.roar(1.6)}
+      else if(e.type==='fight')audio.roar(1);
+      else if(e.type==='dodge')audio.scrape(.18,.12,2600);
+      else if(e.type==='penalty'&&e.boxed&&sim.match?.phase==='play')audio.whistle();
       // Match goals, glass and net crashes get the full screen; the rest go up on the Jumbotron.
       const h=highlightFor(e);
       // Shootout goals have no celebration break, so they go up on the Jumbotron too.
@@ -763,6 +775,7 @@ function render(dt){
   $('intro').classList.toggle('hidden',!!match||fanView);
   $('map-caption').classList.toggle('hidden',!!match);
   $('hits').textContent='YOUR HITS  '+(match?.hits||0);
+  $('box-line').textContent=match?sim.skaters.filter(s=>s.boxed).map(s=>'BOX  '+(s.id==='you'?'#9':s.id)+' '+(s.boxed.phase==='seated'?clockText(boxTime(s)):'')).join('   ').trim():'';
   const banner=!!match&&match.phase!=='play'&&(!fanView||match.phase==='final'||(fan.tv&&match.phase==='goal'));
   $('match-banner').classList.toggle('hidden',!banner);
   $('match-banner').classList.toggle('draw-banner',drawing);
@@ -801,7 +814,8 @@ function render(dt){
   if(near)$('prompt-text').textContent='Start '+near.label.toLowerCase();
   $('speed').textContent=Math.round(Math.hypot(p.vel[0],p.vel[2])*2.23693629);
   $('stamina-value').textContent=Math.round(p.stamina*100)+'%';$('stamina-fill').style.width=p.stamina*100+'%';
-  $('stride').textContent=p.stickBroken?'NO STICK  /  GO TO BENCH':p.outside?'CLIMBING BACK':dazed(p)?'DAZED':injuryLoad(p)>0?'SHAKEN UP':
+  updateFightHud(p);
+  $('stride').textContent=p.boxed?(p.boxed.phase==='seated'?'IN THE BOX  '+clockText(boxTime(p)):'TO THE BOX'):p.fight?'FIGHTING':p.stickBroken?'NO STICK  /  GO TO BENCH':p.outside?'CLIMBING BACK':dazed(p)?'DAZED':injuryLoad(p)>0?'SHAKEN UP':
     p.exhausted?'RECOVERING':p.sprint?'SPRINTING':Math.hypot(p.vel[0],p.vel[2])>1?'GLIDING':'READY';
   const saved=sim.goalies.find(g=>g.saveAge<1.08&&g.saveKind);
   $('save-pop').classList.toggle('hidden',!saved||drawing||match?.phase==='goal');
@@ -827,7 +841,7 @@ function render(dt){
   }
   const checkCharge=checkHeld>.12;
   $('charge').classList.toggle('hidden',sim.chargeTime<.22&&!checkCharge);
-  $('charge').querySelector('span').textContent=checkCharge?'BODY CHECK':'SLAPSHOT';
+  $('charge').querySelector('span').textContent=checkCharge?(p.fight?'HAYMAKER':'BODY CHECK'):'SLAPSHOT';
   $('charge-fill').style.width=(checkCharge?clamp(checkHeld/1.1,0,1):sim.shotCharge)*100+'%';
   const aim=sim.shotDirection(aimSide,pitch);
   const aimPoint=aim.target||add(p.pos,add(mul(aim.dir,10),[0,clamp(.35+pitch*12,0,4),0]));
@@ -837,6 +851,28 @@ function render(dt){
   $('reticle').style.display=xy&&!fanView&&sim.owned('you')?'block':'none';
   if(sim.eventTime>0&&(!fanView||fan.tv&&sim.lastEvent!=='Poke check')&&sim.lastEvent!=='Goalie save'&&!(fanView&&sim.lastEvent.startsWith('Draw'))&&!sim.lastEvent.startsWith('Big hit on')&&sim.lastEvent!==lastEvent&&!(match&&sim.lastEvent==='Goal!')){lastEvent=sim.lastEvent;toast(lastEvent)}
   if(sim.eventTime<=0)lastEvent='';
+}
+const clockText=n=>Math.floor(n/60)+':'+String(n%60).padStart(2,'0');
+// Phase 3: the fight HUD (balance and wind for both fighters) and the challenge prompt.
+function updateFightHud(p){
+  const f=fanView||paused?null:fightPrompt(sim),who=id=>id==='you'?'#9  YOU':id||'';
+  touch.setFight(f?.kind==='fighting'?'fighting':f?.kind==='incoming'?'incoming':f?.kind==='offer'?'offer':null);
+  document.body?.classList.toggle('slowmo',!!f?.slow);
+  $('fight-hud').classList.toggle('hidden',f?.kind!=='fighting');
+  const key=k=>touch.visible?({shoot:'JAB',check:'HAYMAKER',deke:'DODGE',pass:'GRAB',fight:'FIGHT'})[k]:pretty(binds[k]);
+  if(f?.kind==='fighting'){
+    $('fight-them').textContent=who(f.other);
+    $('fight-me-bar').style.width=Math.round(f.me.balance*100)+'%';$('fight-me-wind').style.width=Math.round(f.me.wind*100)+'%';
+    $('fight-them-bar').style.width=Math.round((f.them?.balance??0)*100)+'%';$('fight-them-wind').style.width=Math.round((f.them?.wind??0)*100)+'%';
+    $('fight-help').textContent=f.me.grabbedBy?'GRABBED!  '+key('pass')+' to break free':
+      touch.visible?'JAB  /  hold HAYMAKER  /  DODGE  /  GRAB':
+      key('shoot')+' jab  /  hold '+key('check')+' haymaker  /  '+key('deke')+' dodge  /  '+key('pass')+' grab  /  A D circle';
+  }
+  const prompt=$('fight-prompt');
+  const text=f?.kind==='incoming'?who(f.other)+' wants to fight!  '+key('fight')+' to drop the gloves  /  '+Math.ceil(f.timer)+'s, or 10 s minor':
+    f?.kind==='outgoing'?'Gloves off?  Waiting on '+who(f.other):
+    f?.kind==='offer'?key('fight')+'  Drop the gloves with '+who(f.other):'';
+  prompt.textContent=text;prompt.classList.toggle('hidden',!text);prompt.classList.toggle('urgent',f?.kind==='incoming');
 }
 function frame(now){
   // Up to 0.1 s per frame keeps game time real down to 10 fps; the old .05 cap ran fan view

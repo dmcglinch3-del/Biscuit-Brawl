@@ -128,12 +128,12 @@ export function updateBots(sim, dt) {
   const playerPuck = sim.owned(player.id);
   const defense = sim.mode === 'defense';
   const passing = sim.mode === 'passing';
-  const closestDefender=sim.bots.filter(b=>b.team!==player.team&&!b.ragdoll&&!sim.owned(b.id))
+  const closestDefender=sim.bots.filter(b=>b.team!==player.team&&!b.ragdoll&&!b.fight&&!sim.owned(b.id))
     .sort((a,b)=>length(sub(a.pos,player.pos))-length(sub(b.pos,player.pos)))[0];
 
   for (let i = 0; i < sim.bots.length; i++) {
     const bot = sim.bots[i];
-    if(bot.ragdoll||bot.stun>0)continue;
+    if(bot.ragdoll||bot.stun>0||bot.fight||bot.boxed||bot.challenging)continue;
     if(bot.stickBroken){moveBot(sim,bot,benchTarget(bot),dt);continue}
     const own = sim.owned(bot.id);
     const teammate = bot.team === player.team;

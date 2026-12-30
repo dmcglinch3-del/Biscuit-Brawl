@@ -13,7 +13,11 @@ export const TOUCH_BUTTONS=[
   {action:'switch',label:'FLIP'},
   {action:'back',label:'BACK',size:'small',hold:true},
   {action:'interact',label:'USE',size:'small',fan:true},
+  // Phase 3: shows only when a fight is on offer (after a big hit) or someone challenges you.
+  {action:'fight',label:'FIGHT',size:'small',context:true},
 ];
+// In a fight the same buttons throw punches: the labels change, the actions don't.
+export const FIGHT_LABELS={shoot:'JAB',check:'HAY­MAKER',deke:'DODGE',pass:'GRAB'};
 
 // ?touch=1 / ?touch=0 in the address: true or false, or null when the address doesn't say.
 export function touchOverride(win){
@@ -79,6 +83,7 @@ export function touchLayout(w,h){
   const row3=row2-gap-small;
   put('back',shootX+(big-small)/2,row3,small);
   put('interact',shootX-gap-mid+(mid-small)/2,row3,small);
+  put('fight',shootX-2*gap-2*mid+(mid-small)/2,row3,small);
   // In fan view only USE shows, so it takes SHOOT's corner.
   const fanUse={x:w-margin-mid,y:h-margin-mid,w:mid,h:mid};
   // Stick: floats wherever a finger lands in the lower-left zone, rests in the corner.
@@ -99,8 +104,8 @@ export function touchLayout(w,h){
 //   onLook(dx,dy)            a finger dragged on open ice (pixels)
 // Returns {enabled, move, setFanView(on), show(), hide(), reset(), layout()}.
 export function createTouchControls(win,doc,canvas,{onButton=()=>{},onLook=()=>{},enabled=isTouchDevice(win)}={}){
-  const api={enabled:false,move:[0,0],fan:false,visible:false,
-    setFanView(){},show(){},hide(){},reset(){},layout(){return null}};
+  const api={enabled:false,move:[0,0],fan:false,visible:false,fight:null,
+    setFanView(){},setFight(){},show(){},hide(){},reset(){},layout(){return null}};
   if(!doc?.createElement||!doc.body)return api;
   const root=doc.createElement('div');root.id='touch-controls';root.className='touch-controls hidden';
   root.setAttribute('aria-hidden','true');
@@ -114,6 +119,7 @@ export function createTouchControls(win,doc,canvas,{onButton=()=>{},onLook=()=>{
     const b=doc.createElement('div');
     b.className='touch-btn touch-'+def.action+(def.size?' '+def.size:'')+(def.fan?' fan-ok':'');
     b.dataset.action=def.action;b.textContent=def.label;
+    if(def.context)b.classList.add('off');
     root.append(b);buttons[def.action]=b;
   }
   doc.body.append(root);
@@ -238,7 +244,20 @@ export function createTouchControls(win,doc,canvas,{onButton=()=>{},onLook=()=>{
     api.fan=!!on;root.classList.toggle('fan',api.fan);doc.body.classList.toggle('touch-fan',api.fan);
     reset();if(api.visible)layout();
   }
-  Object.assign(api,{show,hide,reset,setFanView,layout});
+  // null, 'offer' (you can challenge), 'incoming' (you're challenged) or 'fighting'.
+  function setFight(state){
+    state=state||null;if(state===api.fight)return;
+    const was=api.fight;api.fight=state;
+    root.classList.toggle('fighting',state==='fighting');
+    buttons.fight.classList.toggle('off',state!=='offer'&&state!=='incoming');
+    buttons.fight.classList.toggle('urgent',state==='incoming');
+    buttons.fight.textContent=state==='incoming'?'FIGHT!':'FIGHT';
+    for(const def of TOUCH_BUTTONS)if(FIGHT_LABELS[def.action])
+      buttons[def.action].textContent=state==='fighting'?FIGHT_LABELS[def.action]:def.label;
+    // Going into or out of a fight lets go of everything, so a held SHOOT doesn't jab.
+    if((was==='fighting')!==(state==='fighting'))reset();
+  }
+  Object.assign(api,{show,hide,reset,setFanView,setFight,layout});
   win.addEventListener?.('resize',()=>{if(api.visible)layout()});
   win.addEventListener?.('orientationchange',()=>{if(api.visible)setTimeout(layout,250)});
   // A controller takes over: tuck the buttons away until the screen is touched again.
