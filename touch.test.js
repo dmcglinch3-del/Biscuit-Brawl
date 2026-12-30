@@ -275,3 +275,24 @@ function touchLayoutFor(root){
   assert.ok(shoot.style.left,'buttons are placed');
   return touchLayout(844,390);
 }
+test('the FIGHT button shows only when a fight is on offer, and a fight relabels the buttons',()=>{
+  const {win,doc,canvas}=fakeDom();
+  const log=[];
+  const t=createTouchControls(win,doc,canvas,{onButton:(a,d)=>log.push(a+(d?'+':'-'))});
+  const root=doc.body.children[0],btn=a=>root.children.find(c=>c.dataset.action===a);
+  assert.ok(btn('fight').classList.contains('off'),'hidden with nothing to fight about');
+  t.setFight('offer');
+  assert.ok(!btn('fight').classList.contains('off'));assert.equal(btn('fight').textContent,'FIGHT');
+  t.setFight('incoming');
+  assert.ok(btn('fight').classList.contains('urgent'));assert.equal(btn('fight').textContent,'FIGHT!');
+  btn('fight').dispatch('pointerdown',{pointerId:4,pointerType:'touch'});
+  assert.deepEqual(log,['fight+']);
+  // Starting the fight lets go of the button and turns SHOOT, CHECK, DEKE and PASS into punches.
+  t.setFight('fighting');
+  assert.deepEqual(log,['fight+','fight-']);
+  assert.ok(root.classList.contains('fighting'));assert.ok(btn('fight').classList.contains('off'));
+  assert.equal(btn('shoot').textContent,'JAB');assert.equal(btn('deke').textContent,'DODGE');
+  assert.equal(btn('pass').textContent,'GRAB');assert.match(btn('check').textContent,/HAY.?MAKER/);
+  t.setFight(null);
+  assert.equal(btn('shoot').textContent,'SHOOT');assert.ok(!root.classList.contains('fighting'));
+});

@@ -57,7 +57,7 @@ export function sampleClip(frames,t){
 // Seconds of play before and after the moment, for each kind of replay.
 export const CLIPS={
   goal:{lead:2.6,tail:.5},hit:{lead:1.4,tail:1.5},save:{lead:1.6,tail:.9},trick:{lead:1.8,tail:1.1},
-  glass:{lead:1.5,tail:2},goalie:{lead:1.5,tail:1.6},instant:{lead:5,tail:0}
+  glass:{lead:1.5,tail:2},goalie:{lead:1.5,tail:1.6},fight:{lead:2.4,tail:1.8},instant:{lead:5,tail:0}
 };
 export const SLOW=.3,LEAD_RATE=.8,TAIL_RATE=.6;
 export function planReplay(kind,frames,focus,opts={}){
@@ -124,6 +124,9 @@ export function highlightFor(e){
   if(e.type==='goal')return {kind:'goal',subject:e.who,dir:e.dir,priority:5,label:e.trick?e.trick.toUpperCase():'GOAL',full:true};
   if(e.type==='glass')return {kind:'glass',subject:e.who,priority:4,label:'GLASS DOWN',full:true};
   if(e.type==='goalie')return {kind:'goalie',subject:e.who,priority:4,label:e.penalty?'GOALIE RUN':'GOALIE CRASH',full:true};
+  // Phase 3: a knockout replays on the Jumbotron for the whole arena.
+  if(e.type==='knockout')return {kind:'fight',subject:e.who,priority:4,label:'KNOCKOUT'};
+  if(e.type==='fight')return {kind:'fight',subject:e.who,priority:1,label:'GLOVES OFF'};
   if(e.type==='bench')return {kind:'hit',subject:e.who,priority:3,label:'BENCH LAUNCH'};
   if(e.type==='injury'&&(e.power>=9||e.power>=7.5&&(e.who==='you'||e.by==='you')))
     return {kind:'hit',subject:e.who,priority:3,label:e.power>=12?'KNOCKOUT':'BIG HIT'};

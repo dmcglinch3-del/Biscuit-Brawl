@@ -81,6 +81,8 @@ export function resolveContacts(sim,dt){
   const sk=sim.skaters;
   for(let i=0;i<sk.length;i++)for(let j=i+1;j<sk.length;j++){
     const a=sk[i],b=sk[j];if(a.ragdoll||b.ragdoll||a.stun>0||b.stun>0)continue;
+    // Fighters and anyone in or heading to the penalty box are out of play.
+    if(a.fight||b.fight||a.boxed||b.boxed)continue;
     let d=[b.pos[0]-a.pos[0],0,b.pos[2]-a.pos[2]],dist=Math.hypot(d[0],d[2]);
     const reach=1.05+Math.max(a.check>0?a.checkPower||0:0,b.check>0?b.checkPower||0:0)*.10;
     if(dist>=reach)continue;

@@ -23,7 +23,7 @@ export function shoot(sim,s,p,direction,power,height=0,guided=false){
 export function selectPassTarget(sim,s,viewYaw=s.yaw){
   const f=forward(viewYaw);let best=null,bestScore=Infinity;
   for(const t of sim.skaters){
-    if(t===s||t.team!==s.team||t.ragdoll)continue;
+    if(t===s||t.team!==s.team||t.ragdoll||t.fight||t.boxed)continue;
     const d=flat(sub(t.pos,s.pos)),dist=speed(d),alignment=dot(norm(d),f);
     if(dist<.6||dist>32||alignment<.12)continue;
     const score=dist+(1-alignment)*3;
@@ -255,7 +255,7 @@ export function updatePucks(sim,dt){
     if(p.scored&&Math.abs(p.pos[0])<RINK.goal-1.5)p.scored=0;
     if(p.lock>0||p.pos[1]>.65&&prev[1]>.65)continue;
     for(const s of sim.skaters){
-      if(s.ragdoll||s.stun>0||s.possessCooldown>0||s.stickBroken||sim.owned(s.id))continue;
+      if(s.ragdoll||s.stun>0||s.possessCooldown>0||s.stickBroken||s.fight||s.boxed||sim.owned(s.id))continue;
       const blade=sim.blade(s),near=closest(prev,p.pos,blade);
       const old=s.bladePrev||blade,axis=mul(right(s.yaw),.17);
       const touch=sweepMovingCapsule(prev,p.pos,sub(old,axis),add(old,axis),sub(blade,axis),add(blade,axis),.62);

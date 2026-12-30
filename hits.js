@@ -46,7 +46,7 @@ function injure(sim,s,power,hitter=null){
   // Phase 2 replays read the hit's power and the hitter from this entry.
   feed(sim,'injury',{who:s.id,severity:Math.round(severity*100)/100,by:hitter?.id??null,power:Math.round(power*10)/10});
 }
-function spawnProp(sim,kind,pos,vel,team=0){
+export function spawnProp(sim,kind,pos,vel,team=0){
   const props=chaos(sim).props;
   props.push({kind,pos:[...pos],vel:[...vel],yaw:sim.random()*6.28,spin:(sim.random()-.5)*18,
     roll:0,rollSpin:(sim.random()-.5)*14,life:0,team});
@@ -189,7 +189,7 @@ function checkGoalies(sim){
   for(const g of sim.goalies){
     if(g.ragdoll||netOff(sim,g.goalDir)&&g.downTimer>0)continue;
     for(const s of sim.skaters){
-      if(s.outside)continue;
+      if(s.outside||s.fight||s.boxed)continue;
       const at=s.ragdoll?s.ragdoll.points[0]:s.pos;
       const d=[g.pos[0]-at[0],0,g.pos[2]-at[2]],dist=Math.hypot(d[0],d[2]);
       if(dist>(s.ragdoll?.85:.98)||dist<1e-4)continue;

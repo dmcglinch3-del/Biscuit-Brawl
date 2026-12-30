@@ -104,9 +104,12 @@ export function drawSkater(b,s,time,isPlayer=false,charge=0,checkCharge=0,lod=1,
     b.tube(add(skate,mul(sf,-.19)),add(skate,mul(sf,.23)),.025,.025,'#b8d4e1',6);
   }
   const backSkating=s.vel[0]*f[0]+s.vel[2]*f[2]<-1;
-  const bodyLean=backSkating?-lean*.55:lean;
+  // Phase 3: a fighter rocks back when hit and sways off the line to dodge.
+  const ft=s.fight,flinch=ft?clamp((ft.flinch||0)/.24,0,1)*.32:0;
+  const sway=ft&&ft.dodge>0?Math.sin(ft.dodge/.42*Math.PI)*.38*(ft.dodgeDir||1):0;
+  const bodyLean=(backSkating&&!ft?-lean*.55:lean)-flinch+(ft?.12:0);
   const daze=dazed(s)?Math.sin(time*6.3+(s.injury.seed||0))*.16*injuryLoad(s):0;
-  const leanSide=clamp(-(s.turnRate||0)*v*.012+(s.edge||0)*.08+daze,-.42,.42);
+  const leanSide=clamp(-(s.turnRate||0)*v*.012+(s.edge||0)*.08+daze+sway,-.46,.46);
   const torsoUp=norm(add(up,add(mul(f,bodyLean),mul(r,leanSide))));
   const torsoR=norm(sub(r,mul(up,leanSide))),torsoF=norm(sub(f,mul(up,bodyLean)));
   const bodyAxes=[torsoR,torsoUp,torsoF];
@@ -141,6 +144,21 @@ export function drawSkater(b,s,time,isPlayer=false,charge=0,checkCharge=0,lod=1,
     hand1=at(-.24,1.55+.28*Math.max(0,Math.sin(bang)),.62);
     hand2=at(.24,1.55+.28*Math.max(0,Math.sin(bang+Math.PI)),.62);
   }
+  if(ft){
+    // Fists up by the chin; the left throws jabs and grabs, the right throws haymakers.
+    const guardL=at(-.2,1.5,.36),guardR=at(.22,1.46,.28),lerp=(a,c,k)=>add(a,mul(sub(c,a),clamp(k,0,1)));
+    hand1=guardL;hand2=guardR;
+    const m=ft.move;
+    if(m){
+      const back=m.t>=m.impact?1-(m.t-m.impact)/Math.max(.01,m.dur-m.impact):null;
+      if(m.kind==='jab')hand1=lerp(guardL,at(-.05,1.56,1.02),back===null?m.t/m.impact:back);
+      else{
+        const cock=at(.52,1.47,-.16),hit=at(.02,1.6,1.05),u=m.t/m.impact;
+        hand2=back!==null?lerp(guardR,hit,back):u<.6?lerp(guardR,cock,u/.6):lerp(cock,hit,(u-.6)/.4);
+      }
+    }
+    if(ft.grab>0)hand1=at(-.04,1.38,.93);
+  }
   const rideTop=at(0,1.04,.5),rideBlade=at(0,.06,-1.05);
   if(ride>.5){
     // Riding the stick like a horse: blade dragging on the ice behind, hands up front.
@@ -150,7 +168,7 @@ export function drawSkater(b,s,time,isPlayer=false,charge=0,checkCharge=0,lod=1,
   for(const arm of [-1,1]){
     const shoulder=add(center,add(mul(torsoR,arm*.354),mul(torsoUp,.158)));
     const elbow=at(arm*(.455+cheer*.14)+leanSide*.21,1.10-bob+cheer*.55,.155+wind*.4+bodyLean*.53);
-    const posed=pump>=0||bang>=0||ride>.5;
+    const posed=pump>=0||bang>=0||ride>.5||!!ft;
     const hand=cheer>.2||posed?(arm===1?hand2:hand1):arm===side?hand2:hand1;
     armGear(b,s,shoulder,posed?add(mul(add(shoulder,hand),.5),mul(r,arm*.12)):elbow,hand,axes);
   }
@@ -159,7 +177,7 @@ export function drawSkater(b,s,time,isPlayer=false,charge=0,checkCharge=0,lod=1,
     b.tube(rideBlade,add(rideBlade,add(mul(f,-.28),mul(r,.08))),.06,.05,'#1c3041',6);
     return;
   }
-  if(cheer>.2||pump>=0||bang>=0)return;
+  if(cheer>.2||pump>=0||bang>=0||ft)return;
   if(s.stickBroken){
     // Only the top of a snapped stick is left in the hands.
     const stub=grip(.62);
@@ -303,6 +321,11 @@ export function drawProp(b,q){
   }else if(q.kind==='mask'){
     b.ellipsoid(add(p,mul(up,.1)),[.16,.17,.16],'#f4f1e6',10,6,axes);
     for(const x of [-.06,0,.06])b.tube(add(p,add(mul(f,.15),add(mul(side,x),mul(up,.03)))),add(p,add(mul(f,.15),add(mul(side,x),mul(up,.18)))),.01,.01,'#3b4652',4);
+  }else if(q.kind==='mitt'){
+    // A skater's dropped glove, in team colors with a tan palm.
+    b.ellipsoid(add(p,mul(up,.07)),[.12,.07,.15],k,8,5,axes);
+    b.box(add(p,add(mul(up,.05),mul(f,-.13))),[.15,.07,.08],'#20303e',axes);
+    b.ellipsoid(add(p,add(mul(up,.1),mul(f,.03))),[.08,.025,.09],'#c9a66b',6,4,axes);
   }else if(q.kind==='glove'){
     b.ellipsoid(add(p,mul(up,.08)),[.2,.09,.17],'#fff9e9',10,6,axes);
     b.box(add(p,add(mul(up,.08),mul(f,-.12))),[.2,.08,.08],k,axes);

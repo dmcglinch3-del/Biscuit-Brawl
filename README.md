@@ -21,6 +21,7 @@ The original visual design uses a warm sunset, an open-air rink, colorful stands
 | Body check | Tap X to bump or hold and release X for a charged hit |
 | Deke / switch stick side | Q / F |
 | Backward stance | Hold left Shift |
+| Drop the gloves after a big hit, or accept a fight | G |
 | Activate station | E |
 | Fan view | V |
 | Fan phone | B |
@@ -66,6 +67,7 @@ On a phone or tablet, on-screen controls appear by themselves. Turn the device s
 | Switch stick side | **FLIP** |
 | Backward stance | Hold **BACK** |
 | Station, order at a counter | **USE** |
+| Fight | **FIGHT** appears after a big hit (it pulses when someone challenges you). In a fight the buttons become **JAB**, **HAYMAKER** (hold and release), **DODGE** and **GRAB**; the stick circles |
 | Fan view | The Fan view button, then the stick to walk and the banner buttons for TV, cheer, throw and turn |
 
 Add `?touch=1` to the address to show the touch controls on a computer (for example with the browser's device emulation), or `?touch=0` to hide them. Connecting a controller hides them until the screen is touched again. On Android, **Full screen** in the top bar hides the browser's bars.
@@ -80,7 +82,7 @@ Big hits now leave marks. A knocked-down skater gets back up shaken: slower for 
 
 - **Glass:** drive a hard check (a strong closing hit or a charged check, about the BOOM level) into the side glass and the panel shatters. The skater flies into the front rows, the crowd erupts and the referee stops play while the panel is replaced. Outside a match the skater climbs back over and the pane is swapped after a few seconds.
 - **Benches:** Harbor's and Ember's benches sit along the far boards with no glass. A solid hit there flips the skater onto the bench, and they climb back over the boards while play goes on.
-- **Goalie crashes:** skating hard into a goalie, or sliding into one after a hit, knocks the goalie down, sends the glove, blocker, stick and mask flying and pushes the net off its pegs. No goal counts while the net is off. In a match the whistle goes, and a deliberate crash by the attacking team is called goaltender interference (the penalty box arrives with fights).
+- **Goalie crashes:** skating hard into a goalie, or sliding into one after a hit, knocks the goalie down, sends the glove, blocker, stick and mask flying and pushes the net off its pegs. No goal counts while the net is off. In a match the whistle goes, and a deliberate crash by the attacking team is called goaltender interference (30 seconds in the penalty box).
 - **Broken sticks:** a full-power slapshot or a big hit can snap a stick. Without a stick you can't shoot, pass, poke check or pick up the puck. Skate to your bench gate (the gold ring, also marked on the map) for a new one. The next stoppage also hands everyone a new stick and their helmet.
 
 Every one of these is recorded in the simulation's event feed (`sim.feed`) for replays, stats and challenges in later phases.
@@ -101,6 +103,28 @@ Goalies read trick shots a beat late. Every trick is logged in `sim.feed`, and a
 **Replays.** The game records the last eight seconds of play. After every match goal, once the celebration is done, a cinematic replay plays full screen: a broadcast angle while the play builds, then slow motion from inside the net as the puck goes in. Glass breaks and goalie crashes replay full screen while play is stopped. Big hits and knockouts, tornado saves, robbed trick shots and practice goals play on the Jumbotron over center ice, with a copy in a small inset at the top of the screen while play goes on. In fan view the match replays play on the Jumbotron. Press R any time for an instant replay of the last five seconds. Space, E, R or a click skips a replay.
 
 **Celebrations.** After a goal the scorer does their signature celebration: a knee slide with a fist pump, riding the stick down the ice, jumping into the glass, or pounding the glass with the fans. Morgan rides the stick, Rivera and Vale knee slide, Park jumps into the glass and Shaw goes to the fans. Pick your own from the pause menu (Goal celebration) or the Locker card on the fan phone. Your pick is saved in the browser.
+
+## Fights and the penalty box
+
+**Dropping the gloves.** After a big hit (a knockdown at about the BAM level or harder) either skater can challenge for a few seconds. Press G (controller: D-pad up, touch: **FIGHT**) when the prompt shows your rival's name. When someone challenges you, press G within three seconds to fight. Letting the timer run out is saying no, and that costs a 10-second minor. Computer skaters challenge too, and sometimes fight each other.
+
+**In the fight.** Play goes on around you, two against two or three against two. The only way out is a knockdown.
+
+| Move | Keyboard / mouse | Controller | What it does |
+| --- | --- | --- | --- |
+| Jab | Click | Shoot | Quick and cheap. A clean hit stops a haymaker that hasn't landed. |
+| Haymaker | Hold X, release | Check | Slow wind-up, big damage. Hold longer for more. |
+| Dodge | Q | Deke | Sways off the line. Time it just before a punch lands and it misses. |
+| Grab | Right-click | Pass | Grabs the jersey: the other fighter can't dodge and takes harder hits. Grab back to break free. |
+| Circle | A / D | Stick | Moves around your opponent. |
+
+The bars show each fighter's balance (empty means down) and wind (punches, dodges and grabs cost wind, and a winded fighter throws slower). A dodged punch slows the fight down for both fighters while the rest of the rink keeps normal speed. After about 24 seconds the fighter who's worse off goes down.
+
+**After the fight.** The winner goes straight back to play. The loser gets back up and skates to the penalty box for 30 seconds. A knockout replays on the Jumbotron for the whole arena, fans included. Fights keep going through a goal or a whistle, and the next faceoff goes on without the fighters.
+
+**The penalty box.** The boxes sit across the ice from the benches, Harbor's on the left and Ember's on the right. The referee only calls obvious fouls: goaltender interference (30 seconds), losing a fight (30 seconds) and refusing one (10 seconds). Penalty time only counts down during live play, the scoreboard shows who's in the box, and a team a skater short sends its next skater to take the faceoff. You watch from the box until your time is up, then come back on through the box door. Penalties are wiped for a shootout. Outside a match, fights still happen but nobody goes to the box.
+
+Fights, challenges, dodges, haymakers, knockouts and penalties all go in `sim.feed`.
 
 ## Develop
 

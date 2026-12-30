@@ -3,7 +3,7 @@ import {initChaos} from './hits.js';
 
 const FIELDS=['time','spectating','mode','match','player','bots','goalies','pucks','rng','viewYaw','score','shots',
   'targetHits','targetFlash','savesFaced','stationTimer','shootDown','chargeTime','shotCharge',
-  'lastEvent','eventTime','chaos','feed','feedCount'];
+  'lastEvent','eventTime','chaos','feed','feedCount','fights'];
 const copy=v=>typeof structuredClone==='function'?structuredClone(v):JSON.parse(JSON.stringify(v));
 // Plain data only. Rendering, audio, input devices and fan inventory stay outside the simulation.
 export function captureState(sim){
