@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 
-test('standalone bundle starts and fan controls work with a mock canvas',()=>{
+test('standalone bundle starts at the backyard rink, and Harbor Park fan controls work with a mock canvas',()=>{
   const html=readFileSync(new URL('./BiscuitBrawl.html',import.meta.url),'utf8');
   const script=html.match(/<script>\s*([\s\S]*?)<\/script>/)?.[1];
   assert.ok(script,'Build the standalone HTML before running this test');
@@ -35,6 +35,21 @@ test('standalone bundle starts and fan controls work with a mock canvas',()=>{
   const id=k=>document.getElementById(k);
   const down=code=>listeners.keydown.forEach(fn=>fn({code,preventDefault:noop}));
   const up=code=>listeners.keyup.forEach(fn=>fn({code}));
+  // Phase 7: the game opens at the backyard rink, where fan view is the broadcast camera
+  // and the stands, counters and throws are Harbor Park's.
+  assert.equal(storage.get('biscuit-arena'),'backyard');
+  assert.match(id('menu-league').textContent,/BACKYARD/);
+  assert.equal(id('fan-view-btn').textContent,'TV view');
+  id('spectate-btn').click();frame(now+=20);
+  assert.equal(id('fan-location').textContent,'Brawl TV');
+  assert.match(id('fan-guide').textContent,/V for skater view/);
+  id('shop-btn').click();id('stand-tab').click();
+  assert.equal(id('phone-title').textContent,'No stands here');
+  id('shop-close').click();
+  // Picking Harbor Park in the menu brings back the concourse, and the pick is saved.
+  id('arena-harbor-btn').click();
+  assert.equal(storage.get('biscuit-arena'),'harbor');
+  assert.match(id('menu-league').textContent,/HARBOR PARK/);
   id('spectate-btn').click();frame(now+=20);
   id('shop-btn').click();id('stand-tab').click();
   assert.equal(id('fan-shop').open,true);

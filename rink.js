@@ -50,6 +50,16 @@ export function standFloor(az){
   const row=Math.min(3,Math.floor((az-STAND_FRONT)/STAND_ROW));
   return .28+row*.48+.2;
 }
+// Backyard rink: snowbanks pushed up behind the plywood side boards. Height of the snow at
+// distance az from center ice; the bank peaks about 1.7 m behind the boards. Flat where the
+// benches (bench side) and the penalty boxes (the other side, |x| < SNOW_GAP) sit.
+export const SNOW_PEAK=RINK.halfWidth+1.7,SNOW_HALF=1.6,SNOW_HEIGHT=.72,SNOW_GAP=7;
+export function snowTop(x,z){
+  const az=Math.abs(z),d=(az-SNOW_PEAK)/SNOW_HALF;
+  if(Math.abs(d)>=1||Math.abs(x)>STRAIGHT)return 0;
+  if(Math.sign(z)===BENCH_SIDE?benchAt(x,z):Math.abs(x)<SNOW_GAP)return 0;
+  return SNOW_HEIGHT*(1-d*d);
+}
 export function benchAt(x,z){
   if(Math.sign(z)!==BENCH_SIDE)return null;
   return BENCHES.find(b=>x>=b.x0&&x<=b.x1)||null;
@@ -62,4 +72,6 @@ export function escapeBound(p,v,radius,esc){
   if(esc.kind==='bench'&&az>RINK.halfWidth+.7&&p[1]<.47+radius)p[1]=.47+radius;
   // Through the glass a body lands on the seats, where the camera can see it over the boards.
   if(esc.kind==='glass'){const floor=standFloor(Math.abs(p[2]));if(p[1]<floor+radius)p[1]=floor+radius}
+  // Over the backyard boards a body lands in the snowbank.
+  if(esc.kind==='snowbank'){const floor=snowTop(p[0],p[2]);if(p[1]<floor+radius)p[1]=floor+radius}
 }

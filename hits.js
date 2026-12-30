@@ -1,5 +1,5 @@
 import {add,sub,mul,dot,norm,clamp} from './geometry.js';
-import {RINK,constrainPoint,STRAIGHT,BENCHES,BENCH_SIDE,BENCH_SEAT,STAND_FRONT,STAND_ROW,standFloor,benchAt} from './rink.js';
+import {RINK,constrainPoint,STRAIGHT,BENCHES,BENCH_SIDE,BENCH_SEAT,STAND_FRONT,STAND_ROW,standFloor,benchAt,snowTop,SNOW_PEAK,SNOW_HALF} from './rink.js';
 import {createRagdoll,stepRagdoll} from './ragdoll.js';
 
 // Phase 1: bigger hits. Injuries, glass, bench launches, goalie crashes and broken sticks
@@ -90,13 +90,14 @@ function launchRagdoll(s,dv,flip=0){
 }
 function launch(sim,s,kind,side,dir,power){
   const rag=s.ragdoll;if(!rag)return;
-  const glass=kind==='glass';
-  // Glass sends the skater over the walkway into the first two rows of seats.
-  rag.escape={kind,side,limit:glass?STAND_FRONT+2*STAND_ROW:BENCH_SEAT+.65};
-  rag.maxAge=glass?3.4:2.8;
-  const out=glass?6.2+clamp(power-HIT.glass,0,6)*.25:4.4;
-  launchRagdoll(s,[dir[0]*1.2,glass?4.6:3.6,side*out],glass?4.5:3.2);
-  feed(sim,kind==='glass'?'glass':'bench',{who:s.id,x:Math.round(s.pos[0]*10)/10});
+  const glass=kind==='glass',snow=kind==='snowbank';
+  // Glass sends the skater over the walkway into the first two rows of seats; the backyard
+  // boards have nothing on top, so the skater flips over them into the snowbank behind.
+  rag.escape={kind,side,limit:glass?STAND_FRONT+2*STAND_ROW:snow?SNOW_PEAK+SNOW_HALF*.75:BENCH_SEAT+.65};
+  rag.maxAge=glass?3.4:snow?3:2.8;
+  const out=glass?6.2+clamp(power-HIT.glass,0,6)*.25:snow?5+clamp(power-HIT.glass,0,6)*.2:4.4;
+  launchRagdoll(s,[dir[0]*1.2,glass?4.6:snow?4.2:3.6,side*out],glass?4.5:snow?4:3.2);
+  feed(sim,kind,{who:s.id,x:Math.round(s.pos[0]*10)/10});
 }
 export function shatterGlass(sim,side,index,pos,dir,power){
   const c=chaos(sim);
@@ -120,7 +121,15 @@ export function onKnockdown(sim,victim,hitter,power,dir){
     return;
   }
   const index=panelAt(victim.pos[0],victim.pos[2]);
-  if(index<0||power<HIT.glass||glassBroken(sim,side,index))return;
+  if(index<0||power<HIT.glass)return;
+  // An arena without glass (the backyard rink): over the boards and into the snow. Play goes on.
+  if(sim.arena?.glass===false){
+    launch(sim,victim,'snowbank',side,dir,power);
+    chaos(sim).hype=Math.max(chaos(sim).hype,3);
+    sim.emit('Into the snowbank!');
+    return;
+  }
+  if(glassBroken(sim,side,index))return;
   shatterGlass(sim,side,index,victim.pos,dir,power);
   launch(sim,victim,'glass',side,dir,power);
 }
@@ -134,15 +143,16 @@ export function onRecover(sim,s,rag){
   const side=rag.escape.side;
   s.outside={kind:rag.escape.kind,side,t:0,from:[...s.pos]};
   s.pos[2]=side*Math.max(Math.abs(s.pos[2]),RINK.halfWidth+.9);
-  // Through the glass they end up standing on a seat, not under the stands.
-  s.pos[1]=rag.escape.kind==='glass'?standFloor(Math.abs(s.pos[2])):0;
+  // Through the glass they end up standing on a seat, not under the stands; in the backyard, on the snow.
+  const kind=rag.escape.kind;
+  s.pos[1]=kind==='glass'?standFloor(Math.abs(s.pos[2])):kind==='snowbank'?snowTop(s.pos[0],s.pos[2]):0;
   s.outside.from=[...s.pos];
   s.vel=[0,0,0];s.stun=9;
 }
 const CLIMB=1.3;
 function updateOutside(sim,s,dt){
   const o=s.outside;
-  const wait=o.kind==='glass'?.9:.25;
+  const wait=o.kind==='glass'?.9:o.kind==='snowbank'?.6:.25;
   o.t+=dt;s.vel=[0,0,0];s.stun=Math.max(s.stun||0,.1);
   if(sim.mode==='match'&&o.kind==='glass')return; // play stops; the next faceoff brings everyone back
   if(o.t<wait)return;

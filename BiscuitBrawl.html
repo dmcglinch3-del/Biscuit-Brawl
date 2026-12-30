@@ -332,6 +332,18 @@ body.touch-ui .fight-prompt{white-space:normal;text-align:center;font-size:12px}
 .rotate-hint button{margin-top:8px;padding:10px 18px;border:1px solid #59758c;border-radius:8px;background:#29455e;color:#e8f3fa;font:800 13px system-ui,sans-serif}
 @media (orientation:portrait) and (max-width:700px){body.touch-ui:not(.rotate-ok) .rotate-hint{display:flex}}
 
+/* Phase 7: the arena picker on the home card, and the backyard rink's winter dusk sky. */
+.arena-pick{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 1.3em}
+.arena-pick button{display:grid;gap:2px;text-align:left;min-width:9.5em;padding:.5em .8em;background:#10244ecc;border:2px solid #6f89b8;border-radius:6px;color:#fffcf3;transform:skew(-6deg)}
+.arena-pick button b{font-family:Impact,"Arial Black",sans-serif;font-style:italic;font-weight:1000;text-transform:uppercase;font-size:clamp(12px,1.15vw,19px);letter-spacing:.03em}
+.arena-pick button small{font-size:clamp(9px,.78vw,12px);color:#c9d8f2;font-weight:600}
+.arena-pick button.on{background:#ffcf45;border-color:#ffe797;color:#0d1c40}
+.arena-pick button.on small{color:#4a3a12}
+.arena-pick button:disabled{opacity:.5;cursor:default;border-style:dashed}
+.arena-pick button:not(:disabled):hover{filter:brightness(1.15)}
+@media(max-height:520px){.arena-pick{margin:0 0 .6em;gap:5px}.arena-pick button{min-width:0;padding:.3em .6em}.arena-pick button small{display:none}}
+body.arena-backyard{background:#3c5a8f url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%201200%20420%22%20preserveAspectRatio%3D%22none%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22s%22%20x2%3D%220%22%20y2%3D%221%22%3E%3Cstop%20stop-color%3D%22%231c2d55%22%2F%3E%3Cstop%20offset%3D%22.45%22%20stop-color%3D%22%2346679e%22%2F%3E%3Cstop%20offset%3D%22.8%22%20stop-color%3D%22%23a9bcd9%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23f2c9a6%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Cpath%20fill%3D%22url(%23s)%22%20d%3D%22M0%200h1200v420H0z%22%2F%3E%3Cg%20fill%3D%22%23fff%22%20opacity%3D%22.75%22%3E%3Ccircle%20cx%3D%2290%22%20cy%3D%2240%22%20r%3D%221.6%22%2F%3E%3Ccircle%20cx%3D%22210%22%20cy%3D%2280%22%20r%3D%221.6%22%2F%3E%3Ccircle%20cx%3D%22330%22%20cy%3D%2230%22%20r%3D%221.6%22%2F%3E%3Ccircle%20cx%3D%22470%22%20cy%3D%2264%22%20r%3D%221.6%22%2F%3E%3Ccircle%20cx%3D%22600%22%20cy%3D%2222%22%20r%3D%221.6%22%2F%3E%3Ccircle%20cx%3D%22700%22%20cy%3D%2290%22%20r%3D%221.6%22%2F%3E%3Ccircle%20cx%3D%22860%22%20cy%3D%2240%22%20r%3D%221.6%22%2F%3E%3Ccircle%20cx%3D%22980%22%20cy%3D%2270%22%20r%3D%221.6%22%2F%3E%3Ccircle%20cx%3D%221100%22%20cy%3D%2230%22%20r%3D%221.6%22%2F%3E%3Ccircle%20cx%3D%221160%22%20cy%3D%2295%22%20r%3D%221.6%22%2F%3E%3Ccircle%20cx%3D%22150%22%20cy%3D%22120%22%20r%3D%221.6%22%2F%3E%3Ccircle%20cx%3D%22540%22%20cy%3D%22110%22%20r%3D%221.6%22%2F%3E%3C%2Fg%3E%3Ccircle%20cx%3D%22905%22%20cy%3D%22105%22%20r%3D%2230%22%20fill%3D%22%23f4f1e2%22%2F%3E%3Ccircle%20cx%3D%22917%22%20cy%3D%2297%22%20r%3D%2227%22%20fill%3D%22%233c5a8f%22%20opacity%3D%22.35%22%2F%3E%3Cpath%20fill%3D%22%23203f45%22%20d%3D%22M0%20330L11%20290L22%20330zM15%20330L28%20239L40%20330zM33%20330L44%20287L55%20330zM48%20330L61%20259L74%20330zM66%20330L79%20269L91%20330zM84%20330L95%20265L107%20330zM100%20330L118%20256L135%20330zM125%20330L137%20281L148%20330zM141%20330L155%20272L168%20330zM160%20330L177%20260L195%20330zM184%20330L200%20237L217%20330zM207%20330L223%20245L240%20330zM230%20330L244%20280L259%20330zM250%20330L263%20235L276%20330zM268%20330L283%20245L297%20330zM288%20330L304%20266L319%20330zM310%20330L328%20239L346%20330zM335%20330L351%20266L367%20330zM357%20330L373%20255L390%20330zM380%20330L397%20272L414%20330zM404%20330L417%20248L429%20330zM422%20330L438%20259L454%20330zM444%20330L457%20254L470%20330zM463%20330L477%20267L491%20330zM483%20330L496%20283L510%20330zM502%20330L515%20272L528%20330zM520%20330L534%20263L547%20330zM539%20330L557%20290L574%20330zM564%20330L579%20281L595%20330zM586%20330L604%20267L621%20330zM611%20330L624%20236L637%20330zM629%20330L643%20250L656%20330zM648%20330L664%20274L681%20330zM671%20330L686%20267L701%20330zM692%20330L707%20279L723%20330zM713%20330L729%20258L745%20330zM735%20330L748%20236L761%20330zM753%20330L770%20239L787%20330zM777%20330L789%20264L802%20330zM794%20330L811%20248L828%20330zM818%20330L833%20257L848%20330zM839%20330L851%20239L864%20330zM856%20330L871%20265L886%20330zM877%20330L891%20278L905%20330zM897%20330L912%20252L928%20330zM919%20330L932%20246L945%20330zM937%20330L953%20274L968%20330zM959%20330L973%20262L987%20330zM979%20330L994%20282L1010%20330zM1001%20330L1013%20284L1025%20330zM1018%20330L1034%20273L1050%20330zM1040%20330L1053%20284L1067%20330zM1059%20330L1070%20245L1081%20330zM1074%20330L1091%20260L1109%20330zM1098%20330L1113%20268L1127%20330zM1118%20330L1135%20242L1152%20330zM1142%20330L1157%20264L1173%20330zM1164%20330L1180%20278L1195%20330zM1186%20330L1200%20273L1214%20330z%22%2F%3E%3Cpath%20fill%3D%22%23dfe8f2%22%20d%3D%22M0%20330q150-22%20300-6t300%200%20300-8%20300%206v98H0z%22%2F%3E%3C%2Fsvg%3E") center top / 100% 66% no-repeat}
+
 </style>
 </head>
 <body>
@@ -433,7 +445,7 @@ body.touch-ui .fight-prompt{white-space:normal;text-align:center;font-size:12px}
   </div>
   <div id="jumbo-frame" class="jumbo-frame hidden" aria-hidden="true"><small id="jumbo-label">JUMBOTRON</small></div>
   <dialog id="fan-shop" class="fan-shop" aria-label="Biscuit Brawl phone">
-    <div class="panel-top"><div class="eyebrow">HARBOR PARK &nbsp; / &nbsp; FAN PHONE</div><button id="shop-close" aria-label="Close">×</button></div>
+    <div class="panel-top"><div class="eyebrow" id="phone-eyebrow">HARBOR PARK &nbsp; / &nbsp; FAN PHONE</div><button id="shop-close" aria-label="Close">×</button></div>
     <div class="fan-wallet"><i class="gold-puck"></i><strong id="wallet-balance">120</strong> COINS <span id="earn-timer"></span></div>
     <div id="phone-nav"><button id="live-tab">Live</button><button id="bag-tab">Bag</button><button id="coins-tab">Wallet</button><button id="stand-tab">Stand</button></div>
     <h2 id="phone-title"></h2><p id="phone-desc"></p>
@@ -454,11 +466,16 @@ body.touch-ui .fight-prompt{white-space:normal;text-align:center;font-size:12px}
   </dialog>
   <dialog id="match-menu" class="match-menu" aria-label="Biscuit Brawl hockey">
     <div class="homecard">
-      <div class="league">HARBOR PARK &nbsp; / &nbsp; SUNSET SERIES</div>
+      <div class="league" id="menu-league">THE BACKYARD &nbsp; / &nbsp; PICKUP SERIES</div>
       <div class="titlemark">BISCUIT BRAWL</div>
       <div class="club">HOCKEY CLUB</div>
       <div class="fixture"><span>HARBOR</span> <i>vs</i> <span>EMBER</span></div>
       <p>3 on 3 &nbsp; • &nbsp; AI goalies &nbsp; • &nbsp; Three 3-minute periods</p>
+      <div class="arena-pick" role="group" aria-label="Arena">
+        <button id="arena-backyard-btn" class="on" aria-pressed="true"><b>Backyard rink</b><small>Snowbanks, floodlights, no glass</small></button>
+        <button id="arena-harbor-btn" aria-pressed="false"><b>Harbor Park</b><small>Stands, plaza, fan mode</small></button>
+        <button id="arena-pond-btn" disabled><b>Frozen pond</b><small>Coming soon</small></button>
+      </div>
       <div class="choices">
         <button id="continue-btn" class="hidden">Resume</button>
         <button id="start-match-btn" class="primary">Start match &nbsp; ▶</button>
@@ -485,13 +502,21 @@ const {updateCamera} = requireModule("camera.js");
 const {RinkAudio} = requireModule("audio.js");
 const {IceEffects} = requireModule("effects.js");
 const {FanClub,fanItems} = requireModule("fans.js");
-const {buildPlaza,makeFan,moveFan,nearestStall,fanCamera,drawFans,stalls,floorAt} = requireModule("concourse.js");
+const {makeFan,moveFan,nearestStall,fanCamera,drawFans,stalls,floorAt} = requireModule("concourse.js");
+const {buildScene} = requireModule("backyard.js");
+const {ARENA_ORDER,ARENA_KEY,arenaById,chooseArena} = requireModule("arenas.js");
 const {createTouchControls} = requireModule("touch.js");
 const {ReplayRecorder,Jumbotron,planReplay,sampleClip,replayTime,playbackRate,replayCamera,highlightFor} = requireModule("replay.js");
 const {CELEBRATIONS,signatureFor,nextCelebration,celebrationName,celebrationPose,celebrationCamera} = requireModule("celebrations.js");
 const {fightPrompt} = requireModule("fights.js");
 const {BOXES,BOX_SIDE,boxTime} = requireModule("penalties.js");
-const $=id=>document.getElementById(id),canvas=$('game'),sim=new Simulation();
+const $=id=>document.getElementById(id),canvas=$('game');
+// Phase 7: the arena to open in. The backyard rink unless ?arena= or a saved pick says otherwise.
+let savedArena=null;try{savedArena=localStorage.getItem(ARENA_KEY)}catch{}
+const sim=new Simulation(chooseArena({search:typeof location!=='undefined'?location.search:'',stored:savedArena}));
+// Only Harbor Park has a concourse to walk; elsewhere fan view is the broadcast camera.
+const walkable=()=>sim.arena.concourse;
+const fanViewName=()=>walkable()?'Fan view':'TV view';
 const audio=new RinkAudio();
 const effects=new IceEffects();
 let fanSaved={};try{fanSaved=JSON.parse(localStorage.getItem('rinkside-fans')||'{}')}catch{}
@@ -514,11 +539,12 @@ function setFanView(on){
   if(on){
     if(document.pointerLockElement)document.exitPointerLock();
     Object.assign(fan,makeFan());
+    if(!walkable()){fan.tv=true;fan.cam=[...(sim.pucks[0]?.pos||[0,0,0])]}
   }else{
     cameraState.focus=null;cameraState.lookYaw=cameraState.yaw=camYaw=sim.player.yaw;
     cameraState.reverse=0;pitch=0;
   }
-  $('fan-view-btn').textContent=on?'Skater view':'Fan view';
+  $('fan-view-btn').textContent=on?'Skater view':fanViewName();
   $('look-btn').classList.toggle('hidden',on);
   $('fan-banner').classList.toggle('hidden',!on);
   $('poke-btn').classList.toggle('hidden',on);
@@ -526,6 +552,11 @@ function setFanView(on){
   if(on)$('toast').classList.remove('show');else toast('Skater view');
 }
 function toggleTV(){
+  if(!walkable()){
+    // No concourse here: the broadcast is all there is to watch from.
+    if(fanView)toast('Walk the stands at Harbor Park');else setFanView(true);
+    return;
+  }
   if(!fanView)setFanView(true);
   fan.tv=!fan.tv;
   if(fan.tv)fan.cam=[...(sim.pucks[0]?.pos||[0,0,0])];
@@ -534,7 +565,7 @@ function toggleTV(){
 function useItem(id){
   const item=fanItems.find(i=>i.id===id);
   if(!item||!fans.inventory[id])return false;
-  if(item.kind==='throw'&&!fanView)return false;
+  if(item.kind==='throw'&&(!fanView||!walkable()))return false;
   const target=sim.pucks[0];
   const lead=target?add(target.pos,mul(target.vel,.55)):[0,0,0];
   const landing=[clamp(lead[0],-25,25),.1,clamp(lead[2],-10,10)];
@@ -550,6 +581,7 @@ function useItem(id){
 }
 function pressThrow(){
   const item=fanItems.find(i=>i.id===selected&&fans.inventory[i.id])||fanItems.find(i=>i.kind==='throw'&&fans.inventory[i.id]);
+  if(!walkable()){toast('Throws are at Harbor Park');return}
   if(!item){openPhone('bag');return}
   if(!useItem(item.id))toast('Wait for the ice to clear');
 }
@@ -577,12 +609,13 @@ function renderShop(){
       if(choice){btn.classList.toggle('on',on);btn.setAttribute('aria-pressed',on?'true':'false')}
     };
   }
-  const walk=()=>{closeShop();if(!fanView)setFanView(true);fan.tv=false};
+  const walk=()=>{closeShop();if(!walkable())return;if(!fanView)setFanView(true);fan.tv=false};
   if(page==='live'){
-    title('Game night',sim.match?'Harbor  '+sim.match.score.join(' - ')+'  Ember':'Follow the puck or take a walk around Harbor Park.');
+    title('Game night',sim.match?'Harbor  '+sim.match.score.join(' - ')+'  Ember':walkable()?'Follow the puck or take a walk around Harbor Park.':'Follow the puck from above the backyard boards.');
     const tv=card(sim.match?'Harbor vs Ember':'Practice rink','Watch the action from above the boards.','BRAWL TV');
-    tv(fan.tv?'Back to plaza':'Watch live',()=>{closeShop();toggleTV()});
-    if(!fanView)tv('Walk the stadium',walk);
+    if(walkable())tv(fan.tv?'Back to plaza':'Watch live',()=>{closeShop();toggleTV()});
+    else tv(fanView?'Back to skating':'Watch live',()=>{closeShop();setFanView(!fanView)});
+    if(!fanView&&walkable())tv('Walk the stadium',walk);
     if(sim.match){
       card(sim.goalies.map(g=>(g.team?'EMBER':'HARBOR')+' LV '+g.level).reverse().join('   /   '),'Each goalie gains speed and reach at 3 and 6 saves.','GOALIES');
       const choices=card('Who scores next?',pick===null?'Call it right for 15 coins. No entry cost.':'Locked in for '+(pick?'Ember':'Harbor')+'.','FAN PICK',true);
@@ -597,6 +630,11 @@ function renderShop(){
   if(page==='coins'){
     title('Coin history','Earn 5 every 20 seconds, 8 per save, 20 per goal and 15 for a correct fan pick.');
     for(const entry of fans.ledger)card((entry.n>0?'+':'')+entry.n+'   /   '+entry.why);
+    return;
+  }
+  if(page==='stand'&&!walkable()){
+    title('No stands here','The Squid Shack and Snack Bar are at Harbor Park. Pick Harbor Park in the Play match menu to shop and throw.');
+    card('Harbor Park','Stands, a plaza, the Squid Shack and the Snack Bar.','ANOTHER ARENA');
     return;
   }
   if(page==='stand'&&!canBuy){
@@ -615,7 +653,8 @@ function renderShop(){
     if(buying)btn('Buy for '+item.price,()=>{
       if(nearestStall(fan).atCounter&&fans.buy(item.id)){selected=item.kind==='throw'?item.id:selected;renderShop();showCoins();audio.hit(.38)}
     },fans.balance<item.price);
-    else btn(item.kind==='throw'?'Throw now':'Enjoy',()=>{if(!fanView)setFanView(true);if(!useItem(item.id))toast('Wait for a free throw')});
+    else if(item.kind==='throw'&&!walkable())btn('Throw at Harbor Park',()=>{},true);
+    else btn(item.kind==='throw'?'Throw now':'Enjoy',()=>{if(!fanView&&walkable())setFanView(true);if(!useItem(item.id))toast('Wait for a free throw')});
   }
 }
 function closeShop(){
@@ -645,16 +684,35 @@ $('sound-btn').onclick=()=>{
 };
 let renderer;
 try{renderer=new Renderer(canvas)}catch(e){console.error(e);$('error').classList.remove('hidden');throw e}
-const arena=buildArena();buildPlaza(arena.solid);
-const solid=renderer.staticMesh(arena.solid),glass=renderer.staticMesh(arena.glass),cones=renderer.staticMesh(arena.cones);
-const netMeshes=arena.nets.map(n=>renderer.staticMesh(n));
+const scene=buildScene(sim.arena.id);
+const solid=renderer.staticMesh(scene.solid),glass=renderer.staticMesh(scene.glass),cones=renderer.staticMesh(scene.cones);
+const netMeshes=scene.nets.map(n=>renderer.staticMesh(n));
 let glassKey='',feedSeen=0,lastPhase=null;
 // Rebuild the glass when a pane breaks or is replaced; the nets swap to a loose copy while off.
 function arenaMeshes(){
   const key=sim.chaos.glass.map(g=>g.side+':'+g.index).sort().join(',');
-  if(key!==glassKey){glassKey=key;renderer.updateMesh(glass,buildGlass(sim.chaos.glass))}
+  if(key!==glassKey){glassKey=key;if(sim.arena.glass)renderer.updateMesh(glass,buildGlass(sim.chaos.glass))}
   return netMeshes.filter((_,i)=>!netOff(sim,i?1:-1));
 }
+// Phase 7: switching arenas rebuilds the scenery and relabels the menus. The ice is the same everywhere.
+function applyArena(id){
+  const was=sim.arena.id,a=sim.setArena(arenaById(id).id);
+  try{localStorage.setItem(ARENA_KEY,a.id)}catch{}
+  if(a.id!==was){const s=buildScene(a.id);renderer.updateMesh(solid,s.solid);renderer.updateMesh(glass,s.glass);glassKey=''}
+  renderer.setFog(a.fog,a.sky);
+  document.body?.classList?.toggle('arena-backyard',a.id==='backyard');
+  $('menu-league').textContent=a.league;
+  $('phone-eyebrow').textContent=a.name.toUpperCase()+'  /  FAN PHONE';
+  if(!fanView)$('fan-view-btn').textContent=fanViewName();
+  for(const b of ['tv-btn','throw-btn','cheer-btn'])$(b).classList.toggle('hidden',!a.concourse);
+  if(fanView&&!a.concourse)fan.tv=true;
+  for(const k of ARENA_ORDER){
+    const btn=$('arena-'+k+'-btn');btn.classList.toggle('on',k===a.id);btn.setAttribute('aria-pressed',k===a.id?'true':'false');
+  }
+  return a;
+}
+for(const k of ARENA_ORDER)$('arena-'+k+'-btn').onclick=()=>applyArena(k);
+applyArena(sim.arena.id);
 // Phase 2: replays, the Jumbotron and goal celebrations.
 const recorder=new ReplayRecorder(),jumbotron=new Jumbotron(),replayBatch=new Batch();
 let fullReplay=null,goalMoment=null,watchPhase=null,jumboTarget;
@@ -678,7 +736,7 @@ const JUMBO_QUADS=[1,-1].map(side=>{
 const frameNets=frame=>netMeshes.filter((_,i)=>!frame.nets.find(n=>n.dir===(i?1:-1))?.off);
 function drawFrameActors(b,frame){
   const t=frame.t;
-  drawCrowdMotion(b,t,frame.hype>0);
+  if(sim.arena.crowd)drawCrowdMotion(b,t,frame.hype>0);
   for(const q of frame.props)drawProp(b,q);
   for(const net of frame.nets)if(net.off)drawLooseNet(b,net);
   for(const s of [frame.player,...frame.bots])if(s.ragdoll)drawRagdoll(b,s);else drawSkater(b,s,t,s.id==='you');
@@ -815,7 +873,7 @@ window.addEventListener('keydown',e=>{
     e.preventDefault();return;
   }
   if(!paused&&code==='KeyV'&&!e.repeat){setFanView(!fanView);return}
-  if(!paused&&fanView&&code==='KeyG'&&!e.repeat){$('cheer-btn').click();return}
+  if(!paused&&fanView&&code==='KeyG'&&!e.repeat){if(sim.arena.crowd)$('cheer-btn').click();return}
   if(!paused&&code==='KeyB'&&!e.repeat){$('shop-btn').click();return}
   if(!paused&&code==='KeyP'&&!e.repeat){
     showPhysics=!showPhysics;$('physics-hud').classList.toggle('hidden',!showPhysics);return;
@@ -1193,7 +1251,7 @@ function render(dt){
     b.ring(x,.043,0,r,r,.13,'#ff3c2f',32);
     b.ring(x,.044,0,r+.22,r+.22,.075,'#ffbb3e',32);
   }
-  drawCrowdMotion(b,sim.time,match?.phase==='goal'||sim.chaos.hype>0);
+  if(sim.arena.crowd)drawCrowdMotion(b,sim.time,match?.phase==='goal'||sim.chaos.hype>0);
   for(const q of sim.chaos.props)drawProp(b,q);
   for(const net of sim.chaos.nets)if(net.off)drawLooseNet(b,net);
   if(p.stickBroken&&!fanView){
@@ -1225,14 +1283,15 @@ function render(dt){
       const cam=replayCamera(show,frame,show.elapsed),jb=replayBatch;jb.used=0;
       drawFrameActors(jb,frame);
       renderer.frame(matmul(perspective(1.0,screen.w/screen.h,.08,125),lookAt(cam.eye,cam.at)),cam.eye,solid,glass,jb,null,null,frameNets(frame),{target:screen});
-      screens=JUMBO_QUADS.map(quad=>({tex:screen.tex,quad}));
+      // Harbor Park shows it on the center scoreboard; the backyard has only the inset.
+      screens=sim.arena.jumbotron?JUMBO_QUADS.map(quad=>({tex:screen.tex,quad})):[];
       // The inset waits out the goal celebration (the goal replay follows it) and sits below a banner.
       if(!drawing&&(!fanView||fan.tv)&&match?.phase!=='goal'){
         const iw=Math.min(w*.26,340),ih=iw/2.745,x0=(w-iw)/2,y0=insetTop(96);
         overlay={tex:screen.tex,rect:[x0/w*2-1,1-(y0+ih)/h*2,(x0+iw)/w*2-1,1-y0/h*2]};
         const fr=$('jumbo-frame');fr.classList.remove('hidden');
         Object.assign(fr.style,{left:(x0-5)+'px',top:(y0-21)+'px',width:(iw+10)+'px',height:(ih+26)+'px'});
-        $('jumbo-label').textContent='JUMBOTRON  /  '+show.label+(playbackRate(show,show.elapsed)<.5?'  /  SLOW MO':'');
+        $('jumbo-label').textContent=(sim.arena.jumbotron?'JUMBOTRON':'REPLAY')+'  /  '+show.label+(playbackRate(show,show.elapsed)<.5?'  /  SLOW MO':'');
       }
     }
   }
@@ -1328,7 +1387,7 @@ function render(dt){
     const {stall,dist,atCounter}=nearestStall(fan);
     const exterior=Math.abs(fan.z)>32||Math.abs(fan.x)>47;
     $('fan-location').textContent=fan.tv?'Brawl TV':atCounter?stall.name:exterior?'Harbor Plaza':Math.abs(fan.z)<22&&Math.abs(fan.x)<2?'Lower bowl':'Main concourse';
-    $('fan-guide').textContent=fan.tv?'Live puck camera  /  T to return':atCounter?'Press E to order  /  B for your bag':'WASD walk  /  B phone  /  '+stall.name+' '+Math.ceil(dist)+' m';
+    $('fan-guide').textContent=fan.tv?(walkable()?'Live puck camera  /  T to return':'Live puck camera  /  V for skater view'):atCounter?'Press E to order  /  B for your bag':'WASD walk  /  B phone  /  '+stall.name+' '+Math.ceil(dist)+' m';
     $('tv-btn').textContent=fan.tv?'T / Walk':'T / Live TV';
     $('rotate-btn').classList.toggle('hidden',fan.tv);
     $('throw-btn').textContent='F / Throw  '+fanItems.filter(i=>i.kind==='throw').reduce((n,i)=>n+fans.inventory[i.id],0);
@@ -1736,11 +1795,11 @@ function penaltyBoxes(b){
     b.box([cx,1.17,z*(hz+.03)],[1.15,.05,.05],'#edbb56');
   }
 }
-function buildArena(){
-  const b=new Batch();
+// The ice and its markings, shared by every arena (they all use the same surface).
+// crest: Harbor Park's shield at center ice; scratches: how worn the ice looks.
+function iceSurface(b,{crest:withCrest=true,ice='#b9dce7',scratches=580}={}){
   const hx=RINK.halfLength,hz=RINK.halfWidth,path=perimeter(hx,hz,RINK.corner);
-  const ice='#b9dce7',white='#e6f2f4',navy='#18374f',steel='#365773',blue='#286a9b',red='#c34b4d',gold='#edbb56';
-  b.box([0,-.5,0],[94,.85,64],'#30475a');
+  const white='#e6f2f4',blue='#286a9b',red='#c34b4d';
   for(let i=0;i<path.length;i++){
     const a=path[i],c=path[(i+1)%path.length];
     b.tri([0,0,0],[a[0],0,a[1]],[c[0],0,c[1]],ice,[0,1,0],[0,1,0],[0,1,0]);
@@ -1753,15 +1812,17 @@ function buildArena(){
     b.line([x,.01,-extent],[x,.01,extent],.1,red);
   }
   b.ring(0,.012,0,4.57,4.57,.10,blue);b.disc(0,.014,0,.22,.22,blue);
-  const crest=(u,v,y=.024)=>[v,y,u],shield=[[-1.45,1.55],[1.45,1.55],[1.32,-.55],[0,-1.85],[-1.32,-.55]];
-  for(let i=0;i<shield.length;i++){
-    const a=shield[i],c=shield[(i+1)%shield.length];
-    b.tri(crest(0,0),crest(...a),crest(...c),'#346785',[0,1,0],[0,1,0],[0,1,0]);
-    b.line(crest(...a,.028),crest(...c,.028),.10,'#d5ae64');
+  if(withCrest){
+    const crest=(u,v,y=.024)=>[v,y,u],shield=[[-1.45,1.55],[1.45,1.55],[1.32,-.55],[0,-1.85],[-1.32,-.55]];
+    for(let i=0;i<shield.length;i++){
+      const a=shield[i],c=shield[(i+1)%shield.length];
+      b.tri(crest(0,0),crest(...a),crest(...c),'#346785',[0,1,0],[0,1,0],[0,1,0]);
+      b.line(crest(...a,.028),crest(...c,.028),.10,'#d5ae64');
+    }
+    const rs=[[-.7,-.88],[-.7,.98],[.32,.98],[.68,.63],[.62,.14],[-.64,.14]];
+    for(let i=1;i<rs.length;i++)b.line(crest(...rs[i-1],.031),crest(...rs[i],.031),.22,white);
+    b.line(crest(-.04,.14,.031),crest(.77,-.89,.031),.23,white);
   }
-  const rs=[[-.7,-.88],[-.7,.98],[.32,.98],[.68,.63],[.62,.14],[-.64,.14]];
-  for(let i=1;i<rs.length;i++)b.line(crest(...rs[i-1],.031),crest(...rs[i],.031),.22,white);
-  b.line(crest(-.04,.14,.031),crest(.77,-.89,.031),.23,white);
   for(const x of [-RINK.faceX,RINK.faceX])for(const z of [-RINK.faceZ,RINK.faceZ]){
     b.ring(x,.015,z,4.57,4.57,.095,red);b.disc(x,.016,z,.22,.22,red);
     for(const sx of [-1,1])for(const sz of [-1,1]){
@@ -1770,10 +1831,32 @@ function buildArena(){
     }
   }
   for(const x of [-5.64,5.64])for(const z of [-RINK.faceZ,RINK.faceZ])b.disc(x,.014,z,.22,.22,red);
-  for(let i=0;i<580;i++){
+  for(let i=0;i<scratches;i++){
     const x=(rnd(i*4+1)-.5)*54,z=(rnd(i*4+2)-.5)*23,a=rnd(i*4+3)*Math.PI,l=.12+rnd(i*4+4)*.9;
     b.line([x,.003,z],[x+Math.cos(a)*l,.003,z+Math.sin(a)*l],.012,'#c5e2e9');
   }
+}
+// The practice station markers on the ice.
+function buildCones(){
+  const white='#e6f2f4';
+  const cones=new Batch();
+  for(const st of stations){
+    cones.ring(st.pos[0],.023,st.pos[2],1.32,1.32,.10,st.col);
+    cones.disc(st.pos[0],.02,st.pos[2],.28,.28,st.col);
+    for(const d of [-1,1]){
+      const x=st.pos[0]+d*1.55,z=st.pos[2];
+      cones.tube([x,.02,z],[x,.44,z],.15,.035,st.col,8);
+      cones.tube([x,.19,z],[x,.25,z],.1,.08,white,8);
+    }
+  }
+  return cones;
+}
+function buildArena(){
+  const b=new Batch();
+  const hx=RINK.halfLength,hz=RINK.halfWidth,path=perimeter(hx,hz,RINK.corner);
+  const ice='#b9dce7',white='#e6f2f4',navy='#18374f',steel='#365773',blue='#286a9b',red='#c34b4d',gold='#edbb56';
+  b.box([0,-.5,0],[94,.85,64],'#30475a');
+  iceSurface(b);
   strip(b,path,0,.19,gold);strip(b,path,.19,1.18,white);
   strip(b,path,1.18,1.27,blue);rail(b,path,1.28,.055,blue);
   rail(b,path,3.04,.045,'#809dae');
@@ -1874,21 +1957,11 @@ function buildArena(){
     b.box([0,8.8,side*1.57],[3.4,1.24,.035],'#0a2235');
     sign(b,'LIVE',[0,8.9,side*1.60],[side,0,0],[0,1,0],.12,'#9ce8f7');
   }
-  const cones=new Batch();
-  for(const st of stations){
-    cones.ring(st.pos[0],.023,st.pos[2],1.32,1.32,.10,st.col);
-    cones.disc(st.pos[0],.02,st.pos[2],.28,.28,st.col);
-    for(const d of [-1,1]){
-      const x=st.pos[0]+d*1.55,z=st.pos[2];
-      cones.tube([x,.02,z],[x,.44,z],.15,.035,st.col,8);
-      cones.tube([x,.19,z],[x,.25,z],.1,.08,white,8);
-    }
-  }
-  return {solid:b,glass:buildGlass(),nets:[buildNet(-1),buildNet(1)],cones};
+  return {solid:b,glass:buildGlass(),nets:[buildNet(-1),buildNet(1)],cones:buildCones()};
 }
 
 
-return {canDraw,signWidth,fitScale,sign,buildNet,drawLooseNet,stations,drawCrowdMotion,buildGlass,buildArena};
+return {perimeter,strip,rail,canDraw,signWidth,fitScale,sign,crease,buildNet,drawLooseNet,stations,drawCrowdMotion,spectator,buildGlass,iceSurface,buildCones,buildArena};
 },
 "rink.js":function(requireModule){
 // Regulation NHL-size surface, in metres.
@@ -1943,6 +2016,16 @@ function standFloor(az){
   const row=Math.min(3,Math.floor((az-STAND_FRONT)/STAND_ROW));
   return .28+row*.48+.2;
 }
+// Backyard rink: snowbanks pushed up behind the plywood side boards. Height of the snow at
+// distance az from center ice; the bank peaks about 1.7 m behind the boards. Flat where the
+// benches (bench side) and the penalty boxes (the other side, |x| < SNOW_GAP) sit.
+const SNOW_PEAK=RINK.halfWidth+1.7,SNOW_HALF=1.6,SNOW_HEIGHT=.72,SNOW_GAP=7;
+function snowTop(x,z){
+  const az=Math.abs(z),d=(az-SNOW_PEAK)/SNOW_HALF;
+  if(Math.abs(d)>=1||Math.abs(x)>STRAIGHT)return 0;
+  if(Math.sign(z)===BENCH_SIDE?benchAt(x,z):Math.abs(x)<SNOW_GAP)return 0;
+  return SNOW_HEIGHT*(1-d*d);
+}
 function benchAt(x,z){
   if(Math.sign(z)!==BENCH_SIDE)return null;
   return BENCHES.find(b=>x>=b.x0&&x<=b.x1)||null;
@@ -1955,13 +2038,15 @@ function escapeBound(p,v,radius,esc){
   if(esc.kind==='bench'&&az>RINK.halfWidth+.7&&p[1]<.47+radius)p[1]=.47+radius;
   // Through the glass a body lands on the seats, where the camera can see it over the boards.
   if(esc.kind==='glass'){const floor=standFloor(Math.abs(p[2]));if(p[1]<floor+radius)p[1]=floor+radius}
+  // Over the backyard boards a body lands in the snowbank.
+  if(esc.kind==='snowbank'){const floor=snowTop(p[0],p[2]);if(p[1]<floor+radius)p[1]=floor+radius}
 }
 
-return {RINK,LIMIT_X,LIMIT_Z,constrainPoint,constrainGoal,STRAIGHT,BENCHES,BENCH_SIDE,STAND_FRONT,standFloor,benchAt,escapeBound};
+return {RINK,LIMIT_X,LIMIT_Z,constrainPoint,constrainGoal,STRAIGHT,BENCHES,BENCH_SIDE,STAND_FRONT,standFloor,SNOW_PEAK,snowTop,benchAt,escapeBound};
 },
 "hits.js":function(requireModule){
 const {add,sub,mul,dot,norm,clamp} = requireModule("geometry.js");
-const {RINK,constrainPoint,STRAIGHT,BENCHES,BENCH_SIDE,BENCH_SEAT,STAND_FRONT,STAND_ROW,standFloor,benchAt} = requireModule("rink.js");
+const {RINK,constrainPoint,STRAIGHT,BENCHES,BENCH_SIDE,BENCH_SEAT,STAND_FRONT,STAND_ROW,standFloor,benchAt,snowTop,SNOW_PEAK,SNOW_HALF} = requireModule("rink.js");
 const {createRagdoll,stepRagdoll} = requireModule("ragdoll.js");
 // Phase 1: bigger hits. Injuries, glass, bench launches, goalie crashes and broken sticks
 // all start from a knockdown, so they share one module and plain-data state on sim.chaos.
@@ -2051,13 +2136,14 @@ function launchRagdoll(s,dv,flip=0){
 }
 function launch(sim,s,kind,side,dir,power){
   const rag=s.ragdoll;if(!rag)return;
-  const glass=kind==='glass';
-  // Glass sends the skater over the walkway into the first two rows of seats.
-  rag.escape={kind,side,limit:glass?STAND_FRONT+2*STAND_ROW:BENCH_SEAT+.65};
-  rag.maxAge=glass?3.4:2.8;
-  const out=glass?6.2+clamp(power-HIT.glass,0,6)*.25:4.4;
-  launchRagdoll(s,[dir[0]*1.2,glass?4.6:3.6,side*out],glass?4.5:3.2);
-  feed(sim,kind==='glass'?'glass':'bench',{who:s.id,x:Math.round(s.pos[0]*10)/10});
+  const glass=kind==='glass',snow=kind==='snowbank';
+  // Glass sends the skater over the walkway into the first two rows of seats; the backyard
+  // boards have nothing on top, so the skater flips over them into the snowbank behind.
+  rag.escape={kind,side,limit:glass?STAND_FRONT+2*STAND_ROW:snow?SNOW_PEAK+SNOW_HALF*.75:BENCH_SEAT+.65};
+  rag.maxAge=glass?3.4:snow?3:2.8;
+  const out=glass?6.2+clamp(power-HIT.glass,0,6)*.25:snow?5+clamp(power-HIT.glass,0,6)*.2:4.4;
+  launchRagdoll(s,[dir[0]*1.2,glass?4.6:snow?4.2:3.6,side*out],glass?4.5:snow?4:3.2);
+  feed(sim,kind,{who:s.id,x:Math.round(s.pos[0]*10)/10});
 }
 function shatterGlass(sim,side,index,pos,dir,power){
   const c=chaos(sim);
@@ -2081,7 +2167,15 @@ function onKnockdown(sim,victim,hitter,power,dir){
     return;
   }
   const index=panelAt(victim.pos[0],victim.pos[2]);
-  if(index<0||power<HIT.glass||glassBroken(sim,side,index))return;
+  if(index<0||power<HIT.glass)return;
+  // An arena without glass (the backyard rink): over the boards and into the snow. Play goes on.
+  if(sim.arena?.glass===false){
+    launch(sim,victim,'snowbank',side,dir,power);
+    chaos(sim).hype=Math.max(chaos(sim).hype,3);
+    sim.emit('Into the snowbank!');
+    return;
+  }
+  if(glassBroken(sim,side,index))return;
   shatterGlass(sim,side,index,victim.pos,dir,power);
   launch(sim,victim,'glass',side,dir,power);
 }
@@ -2095,15 +2189,16 @@ function onRecover(sim,s,rag){
   const side=rag.escape.side;
   s.outside={kind:rag.escape.kind,side,t:0,from:[...s.pos]};
   s.pos[2]=side*Math.max(Math.abs(s.pos[2]),RINK.halfWidth+.9);
-  // Through the glass they end up standing on a seat, not under the stands.
-  s.pos[1]=rag.escape.kind==='glass'?standFloor(Math.abs(s.pos[2])):0;
+  // Through the glass they end up standing on a seat, not under the stands; in the backyard, on the snow.
+  const kind=rag.escape.kind;
+  s.pos[1]=kind==='glass'?standFloor(Math.abs(s.pos[2])):kind==='snowbank'?snowTop(s.pos[0],s.pos[2]):0;
   s.outside.from=[...s.pos];
   s.vel=[0,0,0];s.stun=9;
 }
 const CLIMB=1.3;
 function updateOutside(sim,s,dt){
   const o=s.outside;
-  const wait=o.kind==='glass'?.9:.25;
+  const wait=o.kind==='glass'?.9:o.kind==='snowbank'?.6:.25;
   o.t+=dt;s.vel=[0,0,0];s.stun=Math.max(s.stun||0,.1);
   if(sim.mode==='match'&&o.kind==='glass')return; // play stops; the next faceoff brings everyone back
   if(o.t<wait)return;
@@ -3877,6 +3972,7 @@ const {initChaos,onKnockdown,onRecover,updateHits,repairArena,clearHitState} = r
 const {startTrick,updateTrick,trickShot,clearTrick,trickMove} = requireModule("tricks.js");
 const {initFights,clearFights,noteBigHit,updateFights} = requireModule("fights.js");
 const {updatePenalties,clearPenalties} = requireModule("penalties.js");
+const {arenaById,DEFAULT_ARENA} = requireModule("arenas.js");
 const DT=1/120;
 function makeSkater(id,team,position,yaw,kind='skater'){
   return {id,team,kind,pos:[...position],vel:[0,0,0],yaw,stamina:1,sprint:false,exhausted:false,side:1,
@@ -3884,7 +3980,9 @@ function makeSkater(id,team,position,yaw,kind='skater'){
     stride:0,deke:0,poke:0,check:0,action:0,possessCooldown:0,stickSide:1,dekeReturn:0,home:[...position],think:0};
 }
 class Simulation{
-  constructor(){this.reset()}
+  constructor(arena=DEFAULT_ARENA){this.arena=arenaById(arena);this.reset()}
+  // Phase 7: which arena the match is in. It decides whether hard hits break glass or end in a snowbank.
+  setArena(id){this.arena=arenaById(id);repairArena(this);return this.arena}
   reset(){
     this.match=null;this.spectating=false;
     this.player=makeSkater('you',0,[0,0,0],Math.PI/2);
@@ -4647,6 +4745,38 @@ function fightPrompt(sim){
 
 return {FIGHT,MOVES,DODGE,GRAB,initFights,fights,human,canFight,noteBigHit,rival,challenge,answer,startFight,boutFor,clearFights,knockout,act,updateFights,fightPrompt};
 },
+"arenas.js":function(requireModule){
+// Phase 7: arenas. Each arena is plain data, so the simulation and the game can ask what an
+// arena has (glass, stands, a concourse, a Jumbotron) without knowing how it is drawn.
+// Every arena keeps the same playing surface (rink.js), so skating, goalies, faceoffs,
+// benches and penalty boxes play the same everywhere; only the surroundings change.
+const ARENAS={
+  backyard:{id:'backyard',name:'Backyard rink',league:'THE BACKYARD  /  PICKUP SERIES',
+    blurb:'Snowbanks, floodlights, no glass',
+    // Plywood boards with nothing on top: a big hit at the side boards flips the skater into a snowbank.
+    glass:false,snowbank:true,concourse:false,jumbotron:false,crowd:false,
+    fog:[.66,.72,.84],sky:[.52,.62,.8]},
+  harbor:{id:'harbor',name:'Harbor Park',league:'HARBOR PARK  /  SUNSET SERIES',
+    blurb:'Stands, plaza, fan mode',
+    glass:true,snowbank:false,concourse:true,jumbotron:true,crowd:true,
+    fog:[.45,.32,.46],sky:[.47,.36,.52]}
+};
+// The order the menu lists them in. The frozen pond is the third arena, still to be built.
+const ARENA_ORDER=['backyard','harbor'];
+const COMING_SOON=[{id:'pond',name:'Frozen pond',blurb:'Coming soon'}];
+const DEFAULT_ARENA='backyard';
+const ARENA_KEY='biscuit-arena';
+const arenaById=id=>ARENAS[id]||ARENAS[DEFAULT_ARENA];
+// The arena to open with: ?arena= in the address, then the last pick saved in the browser,
+// then the default. Unknown names fall through to the next choice.
+function chooseArena({search='',stored=null}={}){
+  const fromUrl=/[?&]arena=([a-z]+)/i.exec(search||'')?.[1]?.toLowerCase();
+  for(const id of [fromUrl,stored])if(id&&ARENAS[id])return id;
+  return DEFAULT_ARENA;
+}
+
+return {ARENAS,ARENA_ORDER,COMING_SOON,DEFAULT_ARENA,ARENA_KEY,arenaById,chooseArena};
+},
 "renderer.js":function(requireModule){
 const vertex=[
 '#version 300 es',
@@ -4662,7 +4792,7 @@ const fragment=[
 '#version 300 es',
 'precision highp float;',
 'in vec3 vPos; in vec3 vNormal; in vec3 vColor;',
-'uniform vec3 uEye; uniform vec3 uFan; uniform float uAlpha;',
+'uniform vec3 uEye; uniform vec3 uFan; uniform float uAlpha; uniform vec3 uFog;',
 'out vec4 outColor;',
 'float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}',
 'void main(){',
@@ -4699,7 +4829,7 @@ const fragment=[
 '   }',
 ' }',
 ' float dist=length(uEye-vPos);float fog=smoothstep(28.0,80.0,dist)*0.58;',
-' lit=mix(lit,vec3(0.45,0.32,0.46),fog);',
+' lit=mix(lit,uFog,fog);',
 ' lit+=(hash(gl_FragCoord.xy)-0.5)*0.003;',
 ' outColor=vec4(lit,uAlpha);',
 '}'
@@ -4745,7 +4875,9 @@ class Renderer{
     gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(p));
     this.program=p;gl.useProgram(p);
     this.vp=gl.getUniformLocation(p,'uVP');this.eye=gl.getUniformLocation(p,'uEye');this.alpha=gl.getUniformLocation(p,'uAlpha');
-    this.fan=gl.getUniformLocation(p,'uFan');this.dynamic=this.mesh();
+    this.fan=gl.getUniformLocation(p,'uFan');this.fogAt=gl.getUniformLocation(p,'uFog');this.dynamic=this.mesh();
+    // Each arena tints the distance its own way (Harbor Park's sunset purple by default).
+    this.fog=[.45,.32,.46];this.sky=[.47,.36,.52];
     gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.clearColor(0,0,0,0);
   }
   mesh(){
@@ -4810,6 +4942,7 @@ class Renderer{
     gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),gl.DYNAMIC_DRAW);gl.drawArrays(gl.TRIANGLES,0,6);
     gl.bindVertexArray(null);gl.bindTexture(gl.TEXTURE_2D,null);gl.useProgram(this.program);
   }
+  setFog(fog,sky=fog){this.fog=[...fog];this.sky=[...sky]}
   staticMesh(batch){const m=this.mesh();this.upload(m,batch,this.gl.STATIC_DRAW);return m}
   updateMesh(m,batch){this.upload(m,batch,this.gl.STATIC_DRAW)}
   draw(mesh){
@@ -4824,11 +4957,11 @@ class Renderer{
   frame(vp,eye,solid,glass,dynamic,cones=null,fan=null,extras=[],opts={}){
     const gl=this.gl,target=opts.target;
     gl.bindFramebuffer(gl.FRAMEBUFFER,target?target.fb:null);
-    if(target){gl.viewport(0,0,target.w,target.h);gl.clearColor(.47,.36,.52,1)}
+    if(target){gl.viewport(0,0,target.w,target.h);gl.clearColor(this.sky[0],this.sky[1],this.sky[2],1)}
     else{gl.viewport(0,0,this.canvas.width,this.canvas.height);gl.clearColor(0,0,0,0)}
     gl.useProgram(this.program);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
     gl.uniformMatrix4fv(this.vp,false,vp);gl.uniform3fv(this.eye,eye);gl.uniform1f(this.alpha,1);
-    gl.uniform3fv(this.fan,fan||[0,0,0]);
+    gl.uniform3fv(this.fan,fan||[0,0,0]);gl.uniform3fv(this.fogAt,this.fog);
     this.draw(solid);if(cones)this.draw(cones);
     for(const m of extras)this.draw(m);
     gl.uniform3fv(this.fan,[0,0,0]);
@@ -5375,6 +5508,302 @@ function buildPlaza(b){
 
 return {stalls,floorAt,walkable,makeFan,moveFan,nearestStall,fanCamera,drawWalker,drawFans,buildPlaza};
 },
+"backyard.js":function(requireModule){
+const {Batch,norm,cross,add,mul} = requireModule("geometry.js");
+const {RINK,STRAIGHT,BENCHES,BENCH_SIDE,SNOW_PEAK,SNOW_HALF,SNOW_HEIGHT,SNOW_GAP,snowTop} = requireModule("rink.js");
+const {BOXES,BOX_SIDE} = requireModule("penalties.js");
+const {buildArena,buildNet,buildCones,iceSurface,perimeter,strip,crease,sign,fitScale,spectator} = requireModule("arena.js");
+const {buildPlaza} = requireModule("concourse.js");
+// Phase 7: the backyard rink, the default arena. Same ice as Harbor Park, but the boards are
+// painted plywood with nothing on top, snowbanks sit behind them, and the rink lives in a
+// snowy yard: the house and its deck at one end, a fence, pine trees, floodlights and string lights.
+const rnd=i=>{const x=Math.sin(i*91.71+7.37)*43758.5453;return x-Math.floor(x)};
+const BOARD_TOP=1.05;
+const SNOW='#eef3f8',SNOW_SHADE='#d9e3ee',WOOD='#a8744a',DARK_WOOD='#6f4b31',PINE='#2b5a45',PINE_DARK='#21473a';
+
+function pine(b,x,z,h,seed){
+  b.tube([x,-.05,z],[x,h*.3,z],h*.045,h*.035,'#5b3a26',6);
+  const tiers=4;
+  for(let t=0;t<tiers;t++){
+    const y0=h*(.18+t*.19),y1=y0+h*.34,r=h*(.34-t*.065)*(.9+rnd(seed+t)*.2);
+    b.tube([x,y0,z],[x,y1,z],r,.04,t%2?PINE:PINE_DARK,8);
+    // A dusting of snow on each tier.
+    b.tube([x,y0+h*.1,z],[x,y1-h*.02,z],r*.62,.03,SNOW,8);
+  }
+}
+function snowman(b,x,z){
+  b.ellipsoid([x,.55,z],[.75,.62,.75],SNOW,10,7);
+  b.ellipsoid([x,1.45,z],[.52,.46,.52],SNOW,10,7);
+  b.ellipsoid([x,2.12,z],[.36,.34,.36],SNOW,10,7);
+  b.tube([x,2.12,z+.32],[x,2.1,z+.68],.07,.01,'#f07b25',6);
+  for(const s of [-1,1]){
+    b.ellipsoid([x+s*.13,2.24,z+.31],[.04,.04,.03],'#1e2228',5,4);
+    b.tube([x+s*.45,1.55,z],[x+s*1.25,2.05,z+.1],.03,.02,DARK_WOOD,5);
+  }
+  b.tube([x,1.86,z],[x,1.92,z],.38,.38,'#c4363a',10);
+  b.tube([x+.2,1.88,z+.3],[x+.28,1.4,z+.42],.07,.06,'#c4363a',5);
+  b.tube([x,2.38,z],[x,2.42,z],.42,.42,'#1e2228',10);
+  b.tube([x,2.42,z],[x,2.82,z],.26,.25,'#1e2228',10);
+}
+// A folding lawn chair facing the ice (toward -side in z).
+function lawnChair(b,x,z,side,col){
+  const back=[x,.82,z+side*.32],u=[1,0,0],v=norm([0,1,side*.32]),n=norm([0,-side*.32,1]);
+  b.box([x,.46,z],[.62,.06,.58],col);
+  b.box(back,[.62,.66,.05],col,[u,v,n]);
+  for(const sx of [-1,1]){
+    b.box([x+sx*.33,.66,z],[.06,.05,.6],'#d7dde2');
+    b.tube([x+sx*.31,0,z-side*.3],[x+sx*.31,.44,z+side*.24],.022,.022,'#d7dde2',5);
+    b.tube([x+sx*.31,0,z+side*.3],[x+sx*.31,.44,z-side*.24],.022,.022,'#d7dde2',5);
+  }
+}
+function cooler(b,x,z,col){
+  b.box([x,.22,z],[.62,.42,.42],col);b.box([x,.45,z],[.66,.06,.46],'#f4f4ef');
+  b.box([x,.5,z],[.34,.04,.06],'#f4f4ef');
+}
+function shovel(b,x,z,lean){
+  const top=[x+lean,1.25,z],foot=[x,.35,z];
+  b.tube(foot,top,.025,.025,DARK_WOOD,5);
+  b.box([x+lean*1.12,1.32,z],[.18,.05,.05],'#1e2228');
+  b.box([x-lean*.08,.2,z],[.42,.5,.05],'#2f6fb8');
+}
+// The plywood boards: painted white with a dark kick plate and a wooden cap, staked from behind.
+function boards(b){
+  const hx=RINK.halfLength,hz=RINK.halfWidth,path=perimeter(hx,hz,RINK.corner);
+  strip(b,path,0,.2,'#29435a');strip(b,path,.2,BOARD_TOP,'#f4f0e6');
+  for(let i=0;i<path.length;i++){
+    const a=path[i],c=path[(i+1)%path.length];
+    b.tube([a[0],BOARD_TOP+.03,a[1]],[c[0],BOARD_TOP+.03,c[1]],.065,.065,WOOD,4);
+  }
+  // Stakes on the outside face, every few metres around the curve and along the sides.
+  const stake=(x,z,nx,nz)=>{
+    b.box([x+nx*.1,.55,z+nz*.1],[Math.abs(nz)>.5?.09:.14,1.1,Math.abs(nz)>.5?.14:.09],DARK_WOOD);
+    b.tube([x+nx*.12,.75,z+nz*.12],[x+nx*.85,-.02,z+nz*.85],.04,.04,DARK_WOOD,4);
+  };
+  for(let i=0;i<path.length;i+=4){
+    const [x,z]=path[i],[x2,z2]=path[(i+1)%path.length],d=norm([x2-x,0,z2-z]);
+    // Outward normal: the path runs counterclockwise seen from above.
+    stake(x,z,d[2],-d[0]);
+  }
+  for(let x=-STRAIGHT+2.4;x<STRAIGHT;x+=2.4)for(const side of [-1,1])stake(x,side*hz,0,side);
+  // Spray-painted names on the boards, and Harbor's and Ember's doors outlined at the sin bins.
+  for(const side of [-1,1])for(const x of [-16,16]){
+    const txt=x*side>0?'BISCUIT BRAWL':'HOME ICE';
+    sign(b,txt,[x,.62,side*(hz-.03)],[-side,0,0],[0,1,0],fitScale(txt,5,.075),side>0?'#c4363a':'#2a5f99');
+  }
+  for(const box of BOXES){
+    const cx=(box.x0+box.x1)/2,z=BOX_SIDE*(hz-.03);
+    for(const x of [cx-.55,cx+.55])b.box([x,.55,z],[.05,1,.05],'#edbb56');
+    b.box([cx,1.03,z],[1.15,.05,.05],'#edbb56');
+  }
+  crease(b,-RINK.goal,-1);crease(b,RINK.goal,1);
+}
+// Snowbanks pushed up behind the side boards: where a big hit sends a skater.
+function snowbanks(b){
+  for(const side of [-1,1]){
+    for(let x=-STRAIGHT+.8;x<=STRAIGHT-.8;x+=1.3){
+      if(snowTop(x,side*SNOW_PEAK)<=0)continue;
+      const h=SNOW_HEIGHT*(.9+rnd(x*7+side)*.2);
+      b.ellipsoid([x,0,side*SNOW_PEAK],[1.05,h,SNOW_HALF],rnd(x*3+side*5)>.5?SNOW:SNOW_SHADE,10,6);
+    }
+  }
+  // Piles at the corners and ends, where the ice was shoveled off.
+  for(const sx of [-1,1])for(const sz of [-1,1]){
+    for(let k=0;k<5;k++){
+      const a=k*Math.PI/10,r=RINK.corner+2.2;
+      const x=sx*(RINK.halfLength-RINK.corner+r*Math.cos(a)),z=sz*(RINK.halfWidth-RINK.corner+r*Math.sin(a));
+      b.ellipsoid([x,0,z],[1.5,.85+rnd(k+sx*3+sz*7)*.4,1.5],k%2?SNOW:SNOW_SHADE,10,6);
+    }
+  }
+}
+// Behind each net, a backstop of netting on tall posts keeps pucks out of the neighbor's yard.
+function backstops(b){
+  const hx=RINK.halfLength,hz=RINK.halfWidth,r=RINK.corner,top=3.4;
+  for(const end of [-1,1]){
+    const pts=[];
+    for(let j=0;j<=12;j++){
+      const a=-Math.PI/2+j*Math.PI/12;
+      const x=end*(hx-r+(r+.35)*Math.cos(a)),z=(hz-r+(r+.35))*Math.sin(a);
+      pts.push([x,Math.max(-hz-.35,Math.min(hz+.35,z))]);
+    }
+    for(const [i,[x,z]] of pts.entries())if(i%2===0)b.tube([x,0,z],[x,top+.1,z],.055,.05,'#4b5560',6);
+    for(let k=1;k<=7;k++){
+      const y=BOARD_TOP+(top-BOARD_TOP)*k/7;
+      for(let i=0;i<pts.length-1;i++)b.tube([pts[i][0],y,pts[i][1]],[pts[i+1][0],y,pts[i+1][1]],.011,.011,'#2c333b',3);
+    }
+    for(let i=0;i<pts.length-1;i++)for(let k=1;k<6;k++){
+      const t=k/6,x=pts[i][0]+(pts[i+1][0]-pts[i][0])*t,z=pts[i][1]+(pts[i+1][1]-pts[i][1])*t;
+      b.tube([x,BOARD_TOP,z],[x,top,z],.009,.009,'#2c333b',3);
+    }
+  }
+}
+// Team benches on the bench side: planks on cinder blocks, team blankets and a painted sign.
+function benches(b){
+  const hz=RINK.halfWidth,z=BENCH_SIDE;
+  for(const bench of BENCHES){
+    const w=bench.x1-bench.x0,cx=(bench.x0+bench.x1)/2,team=bench.team?'#c62525':'#103eb2';
+    b.box([cx,-.01,z*(hz+1.3)],[w+.6,.06,2.4],'#c9d4df');
+    for(const x of [bench.x0+.6,cx,bench.x1-.6])b.box([x,.2,z*(hz+1.35)],[.4,.4,.4],'#8d949b');
+    b.box([cx,.45,z*(hz+1.35)],[w-.2,.1,.5],WOOD);
+    b.box([cx,.51,z*(hz+1.35)],[w-1.6,.03,.54],team);
+    // A low pallet fence behind the bench with the team's name painted on.
+    b.box([cx,.55,z*(hz+2.15)],[w+.2,1.1,.1],'#b99266');
+    for(let x=bench.x0;x<=bench.x1+.01;x+=1)b.box([x,.55,z*(hz+2.22)],[.12,1.1,.06],DARK_WOOD);
+    b.box([cx,.95,z*(hz+2.09)],[w-.6,.24,.03],team);
+    sign(b,bench.team?'EMBER':'HARBOR',[cx,.6,z*(hz+2.08)],[-z,0,0],[0,1,0],.1,'#fff6da');
+    cooler(b,bench.x1-.7,z*(hz+.8),bench.team?'#c4363a':'#2a5f99');
+    for(let k=0;k<4;k++)b.tube([bench.x0+.9+k*.35,.5,z*(hz+1.2)],[bench.x0+.9+k*.35,.76,z*(hz+1.2)],.04,.04,k%2?'#f2f2ea':team,6);
+  }
+}
+// The sin bins across the ice: two lawn chairs per team, right where the penalty seats are.
+function sinBins(b){
+  const hz=RINK.halfWidth,z=BOX_SIDE;
+  for(const box of BOXES){
+    const cx=(box.x0+box.x1)/2,col=box.team?'#d0453a':'#2f63b5';
+    b.box([cx,-.01,z*(hz+1.3)],[box.x1-box.x0+.5,.06,2.6],'#c9d4df');
+    for(const slot of [0,1])lawnChair(b,cx+(slot-.5)*1.3,z*(hz+1.15),z,col);
+    b.tube([cx+1.8,0,z*(hz+2.1)],[cx+1.8,1.9,z*(hz+2.1)],.04,.04,DARK_WOOD,5);
+    b.box([cx+1.8,1.75,z*(hz+2.08)],[1.7,.62,.05],'#efe3c4');
+    sign(b,'SIN BIN',[cx+1.8,1.84,z*(hz+2.05)],[-z,0,0],[0,1,0],.05,'#1e2228');
+    sign(b,box.team?'EMBER':'HARBOR',[cx+1.8,1.6,z*(hz+2.05)],[-z,0,0],[0,1,0],.042,col);
+  }
+  for(const x of [-SNOW_GAP+.2,SNOW_GAP-.2])b.ellipsoid([x,0,z*SNOW_PEAK],[.8,.5,1.2],SNOW,8,5);
+}
+// Floodlight poles at the corners with string lights strung between them along the sides.
+function lights(b){
+  const poles=[];
+  for(const sx of [-1,1])for(const sz of [-1,1]){
+    const x=sx*23,z=sz*(RINK.halfWidth+5.2);poles.push([x,z]);
+    b.tube([x,0,z],[x,7.6,z],.13,.1,'#4a5561',6);
+    b.box([x,7.7,z],[1.6,.12,.18],'#4a5561');
+    for(const k of [-1,1]){
+      b.box([x+k*.5,7.55,z-sz*.12],[.48,.34,.3],'#2c333b');
+      b.box([x+k*.5,7.5,z-sz*.28],[.4,.26,.03],'#fff4cf');
+    }
+  }
+  const bulbs=['#ff5b4a','#ffcf4a','#59d68a','#4aa8ff','#ffffff'];
+  for(const sz of [-1,1]){
+    const a=[-23,6.9,sz*(RINK.halfWidth+5.2)],c=[23,6.9,sz*(RINK.halfWidth+5.2)];
+    let prev=a;
+    for(let i=1;i<=46;i++){
+      const t=i/46,x=a[0]+(c[0]-a[0])*t,y=a[1]-Math.sin(t*Math.PI)*1.5,p=[x,y,a[2]];
+      b.tube(prev,p,.012,.012,'#1e2228',3);prev=p;
+      b.ellipsoid([x,y-.09,a[2]],[.07,.1,.07],bulbs[i%bulbs.length],5,4);
+    }
+  }
+  // And across each end, pole to pole.
+  for(const sx of [-1,1]){
+    const z0=-(RINK.halfWidth+5.2),z1=RINK.halfWidth+5.2;let prev=[sx*23,6.9,z0];
+    for(let i=1;i<=28;i++){
+      const t=i/28,z=z0+(z1-z0)*t,y=6.9-Math.sin(t*Math.PI)*1.1,p=[sx*23,y,z];
+      b.tube(prev,p,.012,.012,'#1e2228',3);prev=p;
+      b.ellipsoid([sx*23,y-.09,z],[.07,.1,.07],bulbs[(i+2)%bulbs.length],5,4);
+    }
+  }
+}
+// The house at the +x end, its back deck facing the rink, with family watching from the rail.
+function house(b){
+  const x0=40.5,depth=10,w=18,h=6.4,cx=x0+depth/2,siding='#b6544a',trim='#f4efe4',roof='#3a3f4a';
+  b.box([cx,h/2,0],[depth,h,w],siding);
+  // Gable roof running along z, with snow on top.
+  const top=h+3.2;
+  for(const s of [-1,1]){
+    const lo=[cx+s*(depth/2+.6),h-.1],dx=cx-lo[0],dy=top-lo[1],len=Math.hypot(dx,dy);
+    const u=[0,0,1],v=[dx/len,dy/len,0],nrm=cross(u,v),out=s>0?mul(nrm,-1):nrm;
+    const mid=[(lo[0]+cx)/2,(lo[1]+top)/2,0];
+    b.box(mid,[w+.8,len,.24],roof,[u,v,nrm]);
+    b.box(add(mid,mul(out,.15)),[w+.8,len*.86,.08],SNOW,[u,v,nrm]);
+  }
+  for(const s of [-1,1])b.tri([cx-depth/2,h,s*w/2],[cx+depth/2,h,s*w/2],[cx,top,s*w/2],siding,[0,0,s],[0,0,s],[0,0,s]);
+  b.box([cx-depth/2-.3,top-1.2,3.5],[.9,2.6,.9],'#7d5a4a');
+  // Lit windows on the rink side, upstairs and down, and a sliding door onto the deck.
+  for(const z of [-6.5,-3.2,3.2,6.5]){
+    b.box([x0-.03,4.6,z],[.06,1.3,1.4],trim);b.box([x0-.06,4.6,z],[.03,1.1,1.2],'#ffd88a');
+  }
+  for(const z of [-6.5,6]){b.box([x0-.03,1.9,z],[.06,1.3,1.8],trim);b.box([x0-.06,1.9,z],[.03,1.1,1.6],'#ffd88a')}
+  b.box([x0-.03,1.55,0],[.06,2.5,3.2],trim);b.box([x0-.06,1.55,0],[.03,2.3,3],'#ffcf7a');
+  sign(b,'BISCUIT BRAWL',[x0-.08,3.15,0],[0,0,1],[0,1,0],fitScale('BISCUIT BRAWL',4.2,.07),'#fff6da');
+  // The deck: posts, boards, a rail and steps down to the yard.
+  const dx0=x0-4.2,deckY=1.1;
+  b.box([(dx0+x0)/2,deckY,0],[x0-dx0,.16,10],'#9b6a43');
+  for(const z of [-5,-1.7,1.7,5])b.box([dx0+.15,deckY/2,z],[.18,deckY,.18],DARK_WOOD);
+  for(const z of [-5,5])b.tube([dx0+.1,deckY+.95,z],[x0,deckY+.95,z],.05,.05,trim,5);
+  b.tube([dx0+.1,deckY+.95,-5],[dx0+.1,deckY+.95,-1.3],.05,.05,trim,5);
+  b.tube([dx0+.1,deckY+.95,1.3],[dx0+.1,deckY+.95,5],.05,.05,trim,5);
+  for(let z=-5;z<=5.01;z+=.5)if(Math.abs(z)>1.3)b.box([dx0+.1,deckY+.5,z],[.05,.9,.05],trim);
+  for(let k=0;k<4;k++)b.box([dx0-.35-k*.36,deckY-.28-k*.27,0],[.36,.1,2.4],'#9b6a43');
+  for(const [i,z] of [-3.6,-2.6,2.9].entries())spectator(b,dx0+.8,deckY+.08,z,i*41+7,1);
+  // Snow on the yard side of the house, and a detached garage off to one side.
+  b.box([cx+2,4,-w/2-5.2],[8,4,6.5],'#c8beae');
+  b.box([cx+2,4.15,-w/2-5.2],[8.4,.3,6.9],SNOW);
+  b.box([cx-2.01,1.3,-w/2-5.2],[.05,2.4,4.6],'#e9e3d6');
+}
+function fence(b){
+  const X=52,Z=30,h=1.8,col='#8b6a4b';
+  const run=(a,c)=>{
+    const len=Math.hypot(c[0]-a[0],c[1]-a[1]),n=Math.ceil(len/2.4);
+    for(let i=0;i<=n;i++){
+      const t=i/n,x=a[0]+(c[0]-a[0])*t,z=a[1]+(c[1]-a[1])*t;
+      b.box([x,h/2+.1,z],[.16,h+.2,.16],DARK_WOOD);
+      if(i<n){
+        const t2=(i+.5)/n,mx=a[0]+(c[0]-a[0])*t2,mz=a[1]+(c[1]-a[1])*t2,along=Math.abs(c[0]-a[0])>Math.abs(c[1]-a[1]);
+        b.box([mx,h/2,mz],along?[len/n-.04,h,.06]:[.06,h,len/n-.04],i%2?col:'#93714f');
+        b.box([mx,h+.04,mz],along?[len/n,.08,.12]:[.12,.08,len/n],SNOW);
+      }
+    }
+  };
+  run([-X,-Z],[X,-Z]);run([-X,Z],[X,Z]);run([-X,-Z],[-X,Z]);
+  run([X,-Z],[X,-12]);run([X,12],[X,Z]);
+}
+function yard(b){
+  b.box([0,-.45,0],[160,.86,120],SNOW);
+  // Trampled paths: from the deck steps to the rink, and around to the fire pit.
+  b.box([36.5,-.012,0],[6,.02,2.6],SNOW_SHADE);
+  b.box([-37,-.012,-19],[5,.02,5],SNOW_SHADE);
+  // Fire pit with a couple of chairs, and a snowman guarding the far corner.
+  for(let k=0;k<10;k++){const a=k*Math.PI/5;b.box([-37+Math.cos(a)*1,.12,-19+Math.sin(a)*1],[.42,.26,.42],'#7a7f86')}
+  b.disc(-37,.06,-19,.75,.75,'#ff8a2a');b.disc(-37,.08,-19,.45,.45,'#ffd65a');
+  for(const a of [0,1.2,2.3])b.tube([-37+Math.cos(a)*.6,.18,-19+Math.sin(a)*.6],[-37-Math.cos(a)*.6,.3,-19-Math.sin(a)*.6],.08,.08,'#4a3222',6);
+  lawnChair(b,-39.5,-19,1,'#2a7a6a');lawnChair(b,-37,-21.6,1,'#d9a032');
+  snowman(b,-36,20);
+  shovel(b,-14,RINK.halfWidth+2.9,.25);shovel(b,19,-(RINK.halfWidth+3.1),-.22);
+  // Sticks leaning on the fence, and a spare net by the garage.
+  for(let k=0;k<4;k++)b.tube([30+k*.5,0,-29.7],[30.3+k*.5,1.6,-29.85],.03,.03,k%2?'#202833':'#d9b26a',5);
+  // Pines: a few in the yard corners and a ring of them past the fence.
+  const trees=[[-44,-24,7],[-46,22,8],[44,24,6.5],[-30,26,5.5],[30,-26,5]];
+  for(let i=0;i<26;i++){
+    const a=i/26*Math.PI*2,rx=60+rnd(i*3)*8,rz=38+rnd(i*5)*7;
+    trees.push([Math.cos(a)*rx,Math.sin(a)*rz,7+rnd(i*7)*6]);
+  }
+  trees.forEach(([x,z,h],i)=>pine(b,x,z,h,i*13));
+  // The neighbors' houses beyond the fence.
+  for(const [x,z,w,col] of [[-64,-6,14,'#6e7f99'],[-62,18,11,'#a58f6a'],[10,-46,16,'#7a6a8a'],[-20,46,13,'#5f8a7a']]){
+    const along=Math.abs(z)>Math.abs(x);
+    b.box([x,3,z],along?[w,6,8]:[8,6,w],col);
+    b.box([x,6.6,z],along?[w+.6,1.2,8.6]:[8.6,1.2,w+.6],'#3a3f4a');
+    b.box([x,7.25,z],along?[w+.6,.15,8.6]:[8.6,.15,w+.6],SNOW);
+    for(const k of [-1,1]){
+      const p=along?[x+k*w*.25,3.8,z-Math.sign(z)*4.03]:[x-Math.sign(x)*4.03,3.8,z+k*w*.25];
+      b.box(p,along?[1.3,1.1,.05]:[.05,1.1,1.3],'#ffd88a');
+    }
+  }
+}
+function buildBackyard(){
+  const b=new Batch();
+  yard(b);
+  iceSurface(b,{crest:false,ice:'#c9e3ec',scratches:900});
+  // Hand-painted club letters at center ice, in place of Harbor Park's crest.
+  sign(b,'BB',[0,.026,0],[0,0,-1],[1,0,0],.26,'#c4363a');
+  boards(b);snowbanks(b);backstops(b);benches(b);sinBins(b);lights(b);house(b);fence(b);
+  return {solid:b,glass:new Batch(),nets:[buildNet(-1),buildNet(1)],cones:buildCones()};
+}
+// The static meshes for an arena: Harbor Park with its plaza, or the backyard rink.
+function buildScene(id){
+  if(id==='harbor'){const a=buildArena();buildPlaza(a.solid);return a}
+  return buildBackyard();
+}
+
+return {BOARD_TOP,buildBackyard,buildScene};
+},
 "touch.js":function(requireModule){
 // On-screen controls for phones and tablets: a floating move stick on the left,
 // action buttons on the right, and a drag on open ice to turn the camera.
@@ -5781,6 +6210,8 @@ function highlightFor(e){
   if(e.type==='knockout')return {kind:'fight',subject:e.who,priority:4,label:'KNOCKOUT'};
   if(e.type==='fight')return {kind:'fight',subject:e.who,priority:1,label:'GLOVES OFF'};
   if(e.type==='bench')return {kind:'hit',subject:e.who,priority:3,label:'BENCH LAUNCH'};
+  // Backyard rink: over the boards into the snow. Play goes on, so it plays in the inset.
+  if(e.type==='snowbank')return {kind:'glass',subject:e.who,priority:3,label:'SNOWBANKED'};
   if(e.type==='injury'&&(e.power>=9||e.power>=7.5&&(e.who==='you'||e.by==='you')))
     return {kind:'hit',subject:e.who,priority:3,label:e.power>=12?'KNOCKOUT':'BIG HIT'};
   if(e.type==='save'&&(e.trick||e.kind==='Tornado'||e.kind==='Post hug'))
