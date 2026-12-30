@@ -4,8 +4,8 @@ import {Simulation,DT} from './simulation.js';
 import {resolveContacts} from './ragdoll.js';
 import {tryCheck} from './puck.js';
 import {RINK} from './rink.js';
-import {FIGHT,MOVES,DODGE,fights,noteBigHit,rival,challenge,answer,startFight,act,knockout,boutFor,fightPrompt,updateFights} from './fights.js';
-import {PENALTY,BOX_SIDE,boxDoor,boxSeat,strength,faceoffCenter} from './penalties.js';
+import {FIGHT,AI,MOVES,DODGE,fights,noteBigHit,rival,challenge,answer,startFight,act,knockout,boutFor,fightPrompt,updateFights} from './fights.js';
+import {PENALTY,BOX_SIDE,boxDoor,boxSeat,strength,faceoffCenter,takesDraw,callPenalty as callPenaltyFor} from './penalties.js';
 import {captureState,restoreState} from './prediction.js';
 import {highlightFor} from './replay.js';
 
@@ -251,4 +251,73 @@ test('fighters and boxed skaters are out of play: no puck, no body contact',()=>
   morgan.pos=[p.pos[0]-1.5,0,p.pos[2]];morgan.vel=[14,0,0];morgan.check=.3;morgan.checkPower=1;
   resolveContacts(sim,DT);
   assert.ok(!p.ragdoll&&!shaw.ragdoll);
+});
+
+// Fights playtest fixes.
+test('the box clock starts with the call, so the skate over counts as time served',()=>{
+  const sim=liveMatch(),p=sim.player;
+  p.pos=[20,0,-BOX_SIDE*8];p.vel=[0,0,0];
+  callPenaltyFor(sim,p,'Declined a fight',PENALTY.minor);
+  assert.equal(p.boxed.phase,'going');
+  let skated=0;run(sim,12,{},()=>{skated+=DT;return p.boxed?.phase==='seated'});
+  assert.ok(skated>1,'a real skate over');
+  assert.ok(Math.abs(p.boxed.time-(PENALTY.minor-skated))<.1,'time left '+p.boxed.time+' after '+skated);
+  // Off the ice for the penalty's length, not the length plus the skate.
+  let total=skated;run(sim,PENALTY.minor,{},()=>{total+=DT;return !p.boxed});
+  assert.ok(!p.boxed&&Math.abs(total-PENALTY.minor)<.2,'off for '+total);
+});
+test('a grudge waits for both skaters to get up, and the offer reaches a skater who slid away',()=>{
+  const sim=liveMatch(),p=sim.player,shaw=bot(sim,'SHAW');
+  noteBigHit(sim,shaw,p,10);
+  const g=fights(sim).grudges[0],until=g.until;
+  shaw.ragdoll={points:[[0,0,0]]};
+  updateFights(sim,1,{},true);
+  assert.ok(Math.abs(g.until-(until+1))<1e-9,'the timer held while he was down');
+  shaw.ragdoll=null;
+  // Big hits slide the other skater about ten metres.
+  p.pos=[-14,0,2];shaw.pos=[-14+9.5,0,2];
+  assert.ok(FIGHT.reach>=10);
+  assert.equal(rival(sim,p),shaw);
+  assert.equal(fightPrompt(sim).kind,'offer');
+});
+// A player who jabs at a human pace and dodges most haymakers they see coming.
+function playerFight(seed,smart){
+  const sim=liveMatch(),p=sim.player,shaw=bot(sim,'SHAW');
+  let s=seed>>>0;const rnd=()=>{s^=s<<13;s>>>=0;s^=s>>17;s^=s<<5;s>>>=0;return s/4294967296};
+  let r2=seed*31+7>>>0;const me=()=>{r2^=r2<<13;r2>>>=0;r2^=r2>>17;r2^=r2<<5;r2>>>=0;return r2/4294967296};
+  sim.random=rnd;faceOff(sim,p,shaw);startFight(sim,p,shaw);
+  let t=0,next=.3,seen=null,react=0;
+  while(p.fight&&t<40){
+    const f=p.fight,m=shaw.fight?.move,b=boutFor(sim,p);
+    if(f.grabbedBy){if(me()<.05)act(sim,p,'grab')}
+    else{
+      if(smart&&m&&m.kind==='haymaker'&&!m.done&&seen!==m){seen=m;react=me()<.7?.16+me()*.14:-1}
+      if(react>0){react-=DT;if(react<=0)act(sim,p,'dodge')}
+      if(smart&&b&&b.slow>0&&!f.move)act(sim,p,'haymaker',.6);
+      else if(t>=next){next=t+.45+me()*.35;act(sim,p,'jab')}
+    }
+    sim.step(DT,{});t+=DT;
+  }
+  return sim.feed.find(e=>e.type==='knockout')?.by==='you';
+}
+test('computer fighters go a little easier on you: good timing wins most fights',()=>{
+  let smart=0,jab=0;const N=24;
+  for(let i=1;i<=N;i++){smart+=playerFight(i*7919,true);jab+=playerFight(i*7919,false)}
+  assert.ok(smart/N>=.6,'dodging and punishing wins '+smart+'/'+N);
+  assert.ok(jab/N>=.25&&jab/N<smart/N,'jabbing alone wins sometimes '+jab+'/'+N);
+  // Standing there still loses, just not in a few seconds.
+  const sim=liveMatch(),p=sim.player,shaw=bot(sim,'SHAW');
+  faceOff(sim,p,shaw);startFight(sim,p,shaw);let t=0;
+  while(p.fight&&t<40){sim.step(DT,{});t+=DT}
+  assert.equal(sim.feed.find(e=>e.type==='knockout')?.who,'you');
+  assert.ok(t>5,'idle lasts '+t.toFixed(1)+' s');
+});
+test('two computer skaters still fight each other at full strength',()=>{
+  assert.ok(AI.full.haymaker>AI.vsYou.haymaker&&AI.full.dodgeHay>AI.vsYou.dodgeHay&&AI.full.breakFree>AI.vsYou.breakFree);
+});
+test("in the box at a faceoff, the draw is a teammate's",()=>{
+  const sim=liveMatch(),p=sim.player;
+  assert.equal(takesDraw(sim),true);
+  p.boxed={phase:'seated',time:10,total:10,call:'Declined a fight',slot:0};
+  assert.equal(takesDraw(sim),false);
 });

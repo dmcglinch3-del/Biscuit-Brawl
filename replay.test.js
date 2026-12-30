@@ -112,3 +112,16 @@ test('a goal takes the scorer\'s trick off the Jumbotron, so the goal is not rep
   old.supersede('you',6);
   assert.equal(old.queue.length,1);
 });
+
+test('a fight replay frames the fighters, not the puck at the other end',()=>{
+  const sim=new Simulation();sim.startMode('free');
+  const rec=new ReplayRecorder(),p=sim.player;
+  p.pos=[-18,0,6];sim.pucks[0].pos=[22,.1,-8];
+  for(let i=0;i<Math.round(5/DT);i++){sim.step(DT,{});p.pos=[-18,0,6];sim.pucks[0].pos=[22,.1,-8];sim.pucks[0].vel=[0,0,0];rec.record(sim)}
+  const t=rec.frames.at(-1).t-1.8,h=highlightFor({type:'knockout',who:'you',by:'SHAW'});
+  const plan=planReplay(h.kind,rec.frames,t,h);
+  const cam=replayCamera(plan,sampleClip(plan.frames,plan.start),0);
+  assert.equal(cam.shot,'broadcast');
+  assert.ok(Math.hypot(cam.at[0]-p.pos[0],cam.at[2]-p.pos[2])<.5,'looking at the fighter');
+  assert.ok(Math.hypot(cam.eye[0]-cam.at[0],cam.eye[1]-cam.at[1],cam.eye[2]-cam.at[2])<9,'close enough to see them');
+});

@@ -17,7 +17,8 @@ import {createTouchControls} from './touch.js';
 import {ReplayRecorder,Jumbotron,planReplay,sampleClip,replayTime,playbackRate,replayCamera,highlightFor} from './replay.js';
 import {CELEBRATIONS,signatureFor,nextCelebration,celebrationName,celebrationPose,celebrationCamera} from './celebrations.js';
 import {fightPrompt} from './fights.js';
-import {BOXES,BOX_SIDE,boxTime} from './penalties.js';
+import {BOXES,BOX_SIDE,boxTime,takesDraw,faceoffCenter} from './penalties.js';
+import {belowBanners,insetAllowed,fightKeys,drawKicker} from './hud.js';
 import {zamboniFor,canDrive,driving,cleanShare,driveTimeLeft,zamboniCamera,drawZamboni,drawIceWear} from './zamboni.js';
 import {drawHeatFlair,drawPuckFire,heatState} from './heat.js';
 import {rivalryLevel,RIVAL} from './rivalries.js';
@@ -272,16 +273,10 @@ function drawFrameActors(b,frame){
 }
 // Top of the Jumbotron inset: under the match banner or save callout when one is showing,
 // so neither covers the replay. Draw banners sit at the bottom of the screen and don't count.
-function insetTop(base){
-  let top=base;
-  for(const id of ['match-banner','save-pop']){
-    const el=$(id);
-    if(!el||el.classList.contains('hidden')||el.classList.contains('draw-banner'))continue;
-    const r=el.getBoundingClientRect();
-    if(r.height>0&&r.top<base+140)top=Math.max(top,Math.round(r.bottom+30));
-  }
-  return top;
-}
+// The fight offer counts too: a big hit puts the offer and its replay up together.
+const has=(el,c)=>!!el?.classList?.contains?.(c),rectOf=el=>el?.getBoundingClientRect?.()||{top:0,bottom:0,height:0};
+const bannerRects=ids=>ids.map($).filter(el=>el&&!has(el,'hidden')&&!has(el,'draw-banner')).map(rectOf);
+function insetTop(base){return belowBanners(base,bannerRects(['match-banner','save-pop','fight-prompt']))}
 const scorerName=id=>id==='you'?'#9  YOU':id||'';
 function startReplay(plan){
   if(!plan)return false;
@@ -833,7 +828,7 @@ function render(dt){
       // Harbor Park shows it on the center scoreboard; the backyard has only the inset.
       screens=sim.arena.jumbotron?JUMBO_QUADS.map(quad=>({tex:screen.tex,quad})):[];
       // The inset waits out the goal celebration (the goal replay follows it) and sits below a banner.
-      if(!drawing&&(!fanView||fan.tv)&&match?.phase!=='goal'){
+      if(insetAllowed({drawing,fanView,tv:fan.tv,phase:match?.phase,fight:fanView||paused?null:fightPrompt(sim)})){
         const iw=Math.min(w*.26,340),ih=iw/2.745,x0=(w-iw)/2,y0=insetTop(96);
         overlay={tex:screen.tex,rect:[x0/w*2-1,1-(y0+ih)/h*2,(x0+iw)/w*2-1,1-y0/h*2]};
         const fr=$('jumbo-frame');fr.classList.remove('hidden');
@@ -888,22 +883,27 @@ function render(dt){
   $('match-banner').classList.toggle('hidden',!banner);
   const drivingNow=driving(sim);
   $('match-banner').classList.toggle('draw-banner',drawing||drivingNow);
-  $('match-banner').classList.toggle('draw-now',drawing&&match.draw.live&&match.draw.reaction===null);
-  $('match-banner').classList.toggle('draw-early',drawing&&match.draw.reaction<0);
+  // In the box or a fight, a teammate takes the draw: no key to press, no early or late.
+  const yours=drawing&&takesDraw(sim);
+  $('match-banner').classList.toggle('draw-now',yours&&match.draw.live&&match.draw.reaction===null);
+  $('match-banner').classList.toggle('draw-early',yours&&match.draw.reaction<0);
   if(match){
     const seconds=Math.ceil(match.clock),clock=Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
     $('score-line').textContent=match.score.join(' – ');
     $('match-clock').textContent=(match.period===4?(match.chaosOT?'OT CHAOS':'OT'):'P'+match.period)+' · '+clock;
     if(banner){
       const team=match.lastScorer===0?'HARBOR':'EMBER';
-      const message=drawing?(match.draw.reaction!==null?(match.draw.reaction<0?'Too early!':'Got it!'):match.draw.live?'Draw!':'Wait for drop'):
+      const message=drawing&&!yours?(match.draw.live?'Puck down!':'Wait for drop'):drawing?(match.draw.reaction!==null?(match.draw.reaction<0?'Too early!':'Got it!'):match.draw.live?'Draw!':'Wait for drop'):
         match.phase==='goal'?team+' scores!':match.phase==='intermission'?'Intermission':
         match.phase==='stoppage'?(match.stop?.reason==='glass'?'Glass down!':'Net off its pegs!'):
         match.phase==='final'?(match.winner===0?'Harbor wins!':'Ember wins!'):
         match.phase==='attempt'?'Shootout · '+(match.shootout.team===0?'Your attempt':'Ember shooting'):
         'Shootout';
       $('match-kicker').textContent=match.phase==='goal'?(match.scorerId==='you'?'#9  /  YOU':match.scorerId||'BISCUIT BRAWL LIVE'):match.phase==='final'?'FINAL  /  '+match.score.join(' - '):'BISCUIT BRAWL LIVE';
-      if(drawing)$('match-kicker').textContent=match.draw.reaction!==null?'FACEOFF':touch.visible?'FACEOFF  /  TAP SHOOT':padSeen?'FACEOFF  /  SHOOT OR INTERACT':'FACEOFF  /  '+pretty(binds.shoot)+' OR SPACE';
+      if(drawing){
+        const mate=faceoffCenter(sim,0);
+        $('match-kicker').textContent=drawKicker({yours,reacted:match.draw.reaction!==null,touch:touch.visible,pad:padSeen,shootKey:pretty(binds.shoot),teammate:mate&&mate!==sim.player?mate.id:null});
+      }
       if(match.phase==='goal'&&match.goalSpeed)$('match-kicker').textContent+='  /  '+match.goalSpeed+' MPH';
       if(match.phase==='goal'&&match.trick)$('match-kicker').textContent+='  /  '+match.trick.toUpperCase();
       if(match.phase==='stoppage'){
@@ -976,6 +976,23 @@ function intermissionKicker(match){
   return next+(canDrive(sim)?'ZAMBONI ON THE ICE  /  '+key('DRIVE')+' TO DRIVE IT':'ZAMBONI ON THE ICE');
 }
 const clockText=n=>Math.floor(n/60)+':'+String(n%60).padStart(2,'0');
+// The fight bars and the challenge keep their place at the top, moved down under a goal
+// banner or save callout so neither covers them.
+function placeUnderBanners(el){
+  if(!el?.style)return;
+  el.style.top='';
+  if(has(el,'hidden'))return;
+  const base=rectOf(el).top,top=belowBanners(base,bannerRects(['match-banner','save-pop']),{gap:10});
+  if(top>base)el.style.top=top+'px';
+}
+// The quick-keys bar shows the fight buttons while you're fighting.
+const quickKeysHtml=$('quickkeys')?.innerHTML;let quickFight=null;
+function showFightKeys(on,key){
+  const bar=$('quickkeys'),sig=on?fightKeys(key).join('|'):'';
+  if(!bar||sig===quickFight)return;quickFight=sig;
+  bar.innerHTML=on?fightKeys(key).map(([k,label])=>'<span><kbd>'+k+'</kbd> '+label+'</span>').join(''):quickKeysHtml;
+  bar.classList.toggle('fight-keys',on);
+}
 // Phase 3: the fight HUD (balance and wind for both fighters) and the challenge prompt.
 function updateFightHud(p){
   const f=fanView||paused?null:fightPrompt(sim),who=id=>id==='you'?'#9  YOU':id||'';
@@ -991,11 +1008,14 @@ function updateFightHud(p){
       touch.visible?'JAB  /  hold HAYMAKER  /  DODGE  /  GRAB':
       key('shoot')+' jab  /  hold '+key('check')+' haymaker  /  '+key('deke')+' dodge  /  '+key('pass')+' grab  /  A D circle';
   }
+  placeUnderBanners($('fight-hud'));
+  showFightKeys(f?.kind==='fighting',key);
   const prompt=$('fight-prompt');
   const text=f?.kind==='incoming'?who(f.other)+' wants to fight!  '+key('fight')+' to drop the gloves  /  '+Math.ceil(f.timer)+'s, or 10 s minor':
     f?.kind==='outgoing'?'Gloves off?  Waiting on '+who(f.other):
     f?.kind==='offer'?key('fight')+'  Drop the gloves with '+who(f.other):'';
   prompt.textContent=text;prompt.classList.toggle('hidden',!text);prompt.classList.toggle('urgent',f?.kind==='incoming');
+  placeUnderBanners(prompt);
 }
 function frame(now){
   // Up to 0.1 s per frame keeps game time real down to 10 fps; the old .05 cap ran fan view

@@ -318,6 +318,8 @@ body:has(#replay-overlay:not(.hidden)) :is(.telemetry,.quickkeys,.charge,#reticl
 .fight-prompt{position:fixed;top:118px;left:50%;transform:translateX(-50%);z-index:3;padding:9px 16px;background:#3b1220ee;border:1px solid #ff8a6a;border-radius:9px;color:#fff1e8;font:800 14px system-ui,sans-serif;pointer-events:none;white-space:nowrap}
 .fight-prompt.urgent{animation:fight-pulse .5s ease-in-out infinite alternate;background:#7a1e12f2}
 .fight-prompt.hidden{display:none}
+/* During a fight the quick-keys bar lists all five fight keys: none of them get trimmed like the skating keys. */
+.quickkeys.fight-keys span:nth-child(-n+2),body:has(.scoreboard:not(.hidden)) .quickkeys.fight-keys span:nth-last-child(-n+2){display:inline}
 .box-line{display:block;color:#ffb3a1}
 .box-line:empty{display:none}
 body.slowmo #game{filter:saturate(.75) contrast(1.08)}
@@ -437,7 +439,7 @@ body.touch-ui .telemetry .heat-head{margin-top:3px}
       <div class="status"><i id="stride-dot"></i><span id="stride">READY</span></div>
     </div>
   </section>
-  <section class="quickkeys" aria-label="Quick controls">
+  <section id="quickkeys" class="quickkeys" aria-label="Quick controls">
     <span><kbd>W A S D</kbd> Skate</span><span><kbd>LMB</kbd> Shoot</span><span><kbd>RMB</kbd> Pass</span><span><kbd>C</kbd> Poke</span><span><kbd>X</kbd> Check</span><span><kbd>Q</kbd>+dir Trick</span><span><kbd>G</kbd> Fight</span><span><kbd>R</kbd> Replay</span><span><kbd>E</kbd> Station / Zamboni</span><span><kbd>P</kbd> Physics</span>
   </section>
   <div id="impact-pop" aria-hidden="true"><strong id="impact-word"></strong></div>
@@ -528,7 +530,8 @@ const {createTouchControls} = requireModule("touch.js");
 const {ReplayRecorder,Jumbotron,planReplay,sampleClip,replayTime,playbackRate,replayCamera,highlightFor} = requireModule("replay.js");
 const {CELEBRATIONS,signatureFor,nextCelebration,celebrationName,celebrationPose,celebrationCamera} = requireModule("celebrations.js");
 const {fightPrompt} = requireModule("fights.js");
-const {BOXES,BOX_SIDE,boxTime} = requireModule("penalties.js");
+const {BOXES,BOX_SIDE,boxTime,takesDraw,faceoffCenter} = requireModule("penalties.js");
+const {belowBanners,insetAllowed,fightKeys,drawKicker} = requireModule("hud.js");
 const {zamboniFor,canDrive,driving,cleanShare,driveTimeLeft,zamboniCamera,drawZamboni,drawIceWear} = requireModule("zamboni.js");
 const {drawHeatFlair,drawPuckFire,heatState} = requireModule("heat.js");
 const {rivalryLevel,RIVAL} = requireModule("rivalries.js");
@@ -782,16 +785,10 @@ function drawFrameActors(b,frame){
 }
 // Top of the Jumbotron inset: under the match banner or save callout when one is showing,
 // so neither covers the replay. Draw banners sit at the bottom of the screen and don't count.
-function insetTop(base){
-  let top=base;
-  for(const id of ['match-banner','save-pop']){
-    const el=$(id);
-    if(!el||el.classList.contains('hidden')||el.classList.contains('draw-banner'))continue;
-    const r=el.getBoundingClientRect();
-    if(r.height>0&&r.top<base+140)top=Math.max(top,Math.round(r.bottom+30));
-  }
-  return top;
-}
+// The fight offer counts too: a big hit puts the offer and its replay up together.
+const has=(el,c)=>!!el?.classList?.contains?.(c),rectOf=el=>el?.getBoundingClientRect?.()||{top:0,bottom:0,height:0};
+const bannerRects=ids=>ids.map($).filter(el=>el&&!has(el,'hidden')&&!has(el,'draw-banner')).map(rectOf);
+function insetTop(base){return belowBanners(base,bannerRects(['match-banner','save-pop','fight-prompt']))}
 const scorerName=id=>id==='you'?'#9  YOU':id||'';
 function startReplay(plan){
   if(!plan)return false;
@@ -1343,7 +1340,7 @@ function render(dt){
       // Harbor Park shows it on the center scoreboard; the backyard has only the inset.
       screens=sim.arena.jumbotron?JUMBO_QUADS.map(quad=>({tex:screen.tex,quad})):[];
       // The inset waits out the goal celebration (the goal replay follows it) and sits below a banner.
-      if(!drawing&&(!fanView||fan.tv)&&match?.phase!=='goal'){
+      if(insetAllowed({drawing,fanView,tv:fan.tv,phase:match?.phase,fight:fanView||paused?null:fightPrompt(sim)})){
         const iw=Math.min(w*.26,340),ih=iw/2.745,x0=(w-iw)/2,y0=insetTop(96);
         overlay={tex:screen.tex,rect:[x0/w*2-1,1-(y0+ih)/h*2,(x0+iw)/w*2-1,1-y0/h*2]};
         const fr=$('jumbo-frame');fr.classList.remove('hidden');
@@ -1398,22 +1395,27 @@ function render(dt){
   $('match-banner').classList.toggle('hidden',!banner);
   const drivingNow=driving(sim);
   $('match-banner').classList.toggle('draw-banner',drawing||drivingNow);
-  $('match-banner').classList.toggle('draw-now',drawing&&match.draw.live&&match.draw.reaction===null);
-  $('match-banner').classList.toggle('draw-early',drawing&&match.draw.reaction<0);
+  // In the box or a fight, a teammate takes the draw: no key to press, no early or late.
+  const yours=drawing&&takesDraw(sim);
+  $('match-banner').classList.toggle('draw-now',yours&&match.draw.live&&match.draw.reaction===null);
+  $('match-banner').classList.toggle('draw-early',yours&&match.draw.reaction<0);
   if(match){
     const seconds=Math.ceil(match.clock),clock=Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
     $('score-line').textContent=match.score.join(' – ');
     $('match-clock').textContent=(match.period===4?(match.chaosOT?'OT CHAOS':'OT'):'P'+match.period)+' · '+clock;
     if(banner){
       const team=match.lastScorer===0?'HARBOR':'EMBER';
-      const message=drawing?(match.draw.reaction!==null?(match.draw.reaction<0?'Too early!':'Got it!'):match.draw.live?'Draw!':'Wait for drop'):
+      const message=drawing&&!yours?(match.draw.live?'Puck down!':'Wait for drop'):drawing?(match.draw.reaction!==null?(match.draw.reaction<0?'Too early!':'Got it!'):match.draw.live?'Draw!':'Wait for drop'):
         match.phase==='goal'?team+' scores!':match.phase==='intermission'?'Intermission':
         match.phase==='stoppage'?(match.stop?.reason==='glass'?'Glass down!':'Net off its pegs!'):
         match.phase==='final'?(match.winner===0?'Harbor wins!':'Ember wins!'):
         match.phase==='attempt'?'Shootout · '+(match.shootout.team===0?'Your attempt':'Ember shooting'):
         'Shootout';
       $('match-kicker').textContent=match.phase==='goal'?(match.scorerId==='you'?'#9  /  YOU':match.scorerId||'BISCUIT BRAWL LIVE'):match.phase==='final'?'FINAL  /  '+match.score.join(' - '):'BISCUIT BRAWL LIVE';
-      if(drawing)$('match-kicker').textContent=match.draw.reaction!==null?'FACEOFF':touch.visible?'FACEOFF  /  TAP SHOOT':padSeen?'FACEOFF  /  SHOOT OR INTERACT':'FACEOFF  /  '+pretty(binds.shoot)+' OR SPACE';
+      if(drawing){
+        const mate=faceoffCenter(sim,0);
+        $('match-kicker').textContent=drawKicker({yours,reacted:match.draw.reaction!==null,touch:touch.visible,pad:padSeen,shootKey:pretty(binds.shoot),teammate:mate&&mate!==sim.player?mate.id:null});
+      }
       if(match.phase==='goal'&&match.goalSpeed)$('match-kicker').textContent+='  /  '+match.goalSpeed+' MPH';
       if(match.phase==='goal'&&match.trick)$('match-kicker').textContent+='  /  '+match.trick.toUpperCase();
       if(match.phase==='stoppage'){
@@ -1486,6 +1488,23 @@ function intermissionKicker(match){
   return next+(canDrive(sim)?'ZAMBONI ON THE ICE  /  '+key('DRIVE')+' TO DRIVE IT':'ZAMBONI ON THE ICE');
 }
 const clockText=n=>Math.floor(n/60)+':'+String(n%60).padStart(2,'0');
+// The fight bars and the challenge keep their place at the top, moved down under a goal
+// banner or save callout so neither covers them.
+function placeUnderBanners(el){
+  if(!el?.style)return;
+  el.style.top='';
+  if(has(el,'hidden'))return;
+  const base=rectOf(el).top,top=belowBanners(base,bannerRects(['match-banner','save-pop']),{gap:10});
+  if(top>base)el.style.top=top+'px';
+}
+// The quick-keys bar shows the fight buttons while you're fighting.
+const quickKeysHtml=$('quickkeys')?.innerHTML;let quickFight=null;
+function showFightKeys(on,key){
+  const bar=$('quickkeys'),sig=on?fightKeys(key).join('|'):'';
+  if(!bar||sig===quickFight)return;quickFight=sig;
+  bar.innerHTML=on?fightKeys(key).map(([k,label])=>'<span><kbd>'+k+'</kbd> '+label+'</span>').join(''):quickKeysHtml;
+  bar.classList.toggle('fight-keys',on);
+}
 // Phase 3: the fight HUD (balance and wind for both fighters) and the challenge prompt.
 function updateFightHud(p){
   const f=fanView||paused?null:fightPrompt(sim),who=id=>id==='you'?'#9  YOU':id||'';
@@ -1501,11 +1520,14 @@ function updateFightHud(p){
       touch.visible?'JAB  /  hold HAYMAKER  /  DODGE  /  GRAB':
       key('shoot')+' jab  /  hold '+key('check')+' haymaker  /  '+key('deke')+' dodge  /  '+key('pass')+' grab  /  A D circle';
   }
+  placeUnderBanners($('fight-hud'));
+  showFightKeys(f?.kind==='fighting',key);
   const prompt=$('fight-prompt');
   const text=f?.kind==='incoming'?who(f.other)+' wants to fight!  '+key('fight')+' to drop the gloves  /  '+Math.ceil(f.timer)+'s, or 10 s minor':
     f?.kind==='outgoing'?'Gloves off?  Waiting on '+who(f.other):
     f?.kind==='offer'?key('fight')+'  Drop the gloves with '+who(f.other):'';
   prompt.textContent=text;prompt.classList.toggle('hidden',!text);prompt.classList.toggle('urgent',f?.kind==='incoming');
+  placeUnderBanners(prompt);
 }
 function frame(now){
   // Up to 0.1 s per frame keeps game time real down to 10 fps; the old .05 cap ran fan view
@@ -2548,7 +2570,7 @@ const {RINK,BENCH_SIDE} = requireModule("rink.js");
 const {feed} = requireModule("hits.js");
 // Phase 3: the penalty box and the referee's calls. The boxes sit across the ice from
 // the benches, one per team. A penalized skater skates to their box door, sits out the
-// time (which only runs during live play) and comes back on through the same door.
+// time (which starts with the call and only runs during live play) and comes back on through the same door.
 const BOX_SIDE=-BENCH_SIDE;
 const BOXES=[{team:0,x0:-6.2,x1:-2.2},{team:1,x0:2.2,x1:6.2}];
 const PENALTY={box:30,minor:10,fightLoser:30,interference:30};
@@ -2620,6 +2642,9 @@ function updatePenalties(sim,dt,live){
   for(const s of sim.skaters){
     const b=s.boxed;if(!b)continue;
     if(b.phase==='going'){
+      // The box clock starts with the call: getting up and skating over count as time served.
+      if(live)b.time=Math.max(0,b.time-dt);
+      if(b.time<=0&&!s.ragdoll&&!s.outside){release(sim,s);continue}
       // Down on the ice: wait to get up. Play stopped: skip the skate over.
       if(s.ragdoll||s.outside)continue;
       if(!live){seat(sim,s);continue}
@@ -2647,9 +2672,11 @@ function faceoffCenter(sim,team){
 function strength(sim){
   return [0,1].map(t=>sim.skaters.filter(s=>s.team===t&&!s.boxed).length);
 }
+// Whether you take the draw yourself: in the box or in a fight, a teammate takes it.
+const takesDraw=sim=>faceoffCenter(sim,0)===sim.player;
 const boxTime=s=>s?.boxed?Math.ceil(s.boxed.time):0;
 
-return {boxDoor,boxSeat,callPenalty,sendToBox,clearPenalties,updatePenalties,faceoffCenter,strength,BOX_SIDE,BOXES,PENALTY,boxFor,boxed,seated,inPlay,boxTime};
+return {boxDoor,boxSeat,callPenalty,sendToBox,clearPenalties,updatePenalties,faceoffCenter,strength,BOX_SIDE,BOXES,PENALTY,boxFor,boxed,seated,inPlay,takesDraw,boxTime};
 },
 "actors.js":function(requireModule){
 const {add,sub,mul,norm,forward,right,clamp,cross,color} = requireModule("geometry.js");
@@ -4559,7 +4586,7 @@ const {callPenalty,PENALTY} = requireModule("penalties.js");
 // winner goes straight back to play and the loser sits 30 seconds. Play goes on around
 // the fight. A dodge slows the fight down for both fighters; the rest of the rink keeps
 // normal speed. Everything is plain data on sim.fights and on each fighter's s.fight.
-const FIGHT={bigHit:8,grudge:7,reach:7,answer:3.2,gap:1.24,cap:24,regen:.24,slowRate:.35,slowTime:.9};
+const FIGHT={bigHit:8,grudge:7,reach:11,answer:3.2,gap:1.24,cap:24,regen:.24,slowRate:.35,slowTime:.9};
 const MOVES={
   jab:{impact:.16,dur:.34,dmg:.075,extra:0,cost:.05},
   haymaker:{impact:.42,dur:.72,dmg:.13,extra:.17,cost:.12}
@@ -4736,23 +4763,29 @@ function land(sim,bout,att,def){
   if(df.balance<=0)knockout(sim,bout,def,att,n,move.kind==='haymaker'?move.power:.5);
 }
 // Computer fighters: read the opponent's wind-up, dodge some haymakers, mix jabs,
-// haymakers and grabs, and try to break a grab.
+// haymakers and grabs, and try to break a grab. Against you they go a little easier
+// (fewer haymakers, fewer dodges, a beat slower, and they hang on in a grab longer);
+// two computer skaters fight each other at full strength.
+const AI={
+  full:{dodgeHay:.5,dodgeJab:.15,think:.3,thinkSpread:.4,grab:.14,haymaker:.42,breakFree:.45},
+  vsYou:{dodgeHay:.36,dodgeJab:.1,think:.4,thinkSpread:.45,grab:.1,haymaker:.3,breakFree:.25}
+};
 function brain(sim,s,o,bout,dt){
-  const f=s.fight,of=o.fight;
+  const f=s.fight,of=o.fight,ai=human(sim,o)?AI.vsYou:AI.full;
   f.circle=Math.sin(bout.t*.7+bout.seed+f.side)*.45;
   if(of.move&&!of.move.read&&!of.move.done){
     of.move.read=true;
-    const chance=(of.move.kind==='haymaker'?.5:.15)*(.6+.4*f.wind);
+    const chance=(of.move.kind==='haymaker'?ai.dodgeHay:ai.dodgeJab)*(.6+.4*f.wind);
     if(f.dodgeCd<=0&&!f.grabbedBy&&sim.random()<chance)f.dodgeAt=Math.max(0,of.move.impact-of.move.t-.13);
   }
   if(f.dodgeAt!==null){f.dodgeAt-=dt;if(f.dodgeAt<=0){f.dodgeAt=null;act(sim,s,'dodge')}}
   f.think-=dt;
   if(f.think>0||f.move||f.flinch>0||f.dodge>0)return;
-  f.think=.3+sim.random()*.4+(1-f.wind)*.35;
+  f.think=ai.think+sim.random()*ai.thinkSpread+(1-f.wind)*.35;
   const r=sim.random();
-  if(f.grabbedBy){if(r<.45)act(sim,s,'grab');else act(sim,s,'jab');return}
-  if(r<.14&&f.grabCd<=0)act(sim,s,'grab');
-  else if(r<.42)act(sim,s,'haymaker',.55+sim.random()*.45);
+  if(f.grabbedBy){if(r<ai.breakFree)act(sim,s,'grab');else act(sim,s,'jab');return}
+  if(r<ai.grab&&f.grabCd<=0)act(sim,s,'grab');
+  else if(r<ai.haymaker)act(sim,s,'haymaker',.55+sim.random()*.45);
   else act(sim,s,'jab');
 }
 // The player's buttons in a fight: shoot jabs, a held and released check is a haymaker,
@@ -4817,6 +4850,12 @@ function updateFights(sim,dt,input={},isLive=live(sim)){
   }
   for(const bout of [...f.bouts])stepBout(sim,bout,dt,input);
   if(!isLive)return;
+  // A grudge's few seconds don't run while either skater is still down: a big hit slides
+  // the other skater a long way, and the chance to drop the gloves starts once both are up.
+  for(const g of f.grudges){
+    const h=byId(sim,g.hitter),v=byId(sim,g.victim);
+    if(h?.ragdoll||h?.outside||v?.ragdoll||v?.outside)g.until+=dt;
+  }
   f.grudges=f.grudges.filter(g=>g.until>sim.time);
   const me=sim.player;
   const c=f.challenge;
@@ -4866,7 +4905,7 @@ function fightPrompt(sim){
   return null;
 }
 
-return {initFights,fights,canFight,noteBigHit,rival,challenge,answer,startFight,boutFor,clearFights,knockout,act,updateFights,fightPrompt,FIGHT,MOVES,DODGE,GRAB,human,grudge};
+return {initFights,fights,canFight,noteBigHit,rival,challenge,answer,startFight,boutFor,clearFights,knockout,act,updateFights,fightPrompt,FIGHT,MOVES,DODGE,GRAB,human,grudge,AI};
 },
 "simulation.js":function(requireModule){
 const {add,mul,forward,right} = requireModule("geometry.js");
@@ -6835,8 +6874,10 @@ function replayCamera(plan,frame,elapsed){
   const t=replayTime(plan,elapsed),puck=frame.pucks[0]?.pos||[0,0,0];
   const who=subjectPos(frame,plan.subject);
   if(t<plan.focus-.75&&plan.kind!=='instant'||plan.kind==='instant'&&elapsed<plan.duration*.55){
-    const at=add(mul(add(puck,who),.5),[0,.6,0]);
-    const eye=[at[0]*.82,7.2,at[2]+(at[2]>4?-14:14)];
+    // Play goes on around a fight, so the puck is usually somewhere else: frame the fighters.
+    const fight=plan.kind==='fight';
+    const at=fight?add(who,[0,.6,0]):add(mul(add(puck,who),.5),[0,.6,0]);
+    const eye=fight?[at[0]*.94,3.8,at[2]+(at[2]>4?-7:7)]:[at[0]*.82,7.2,at[2]+(at[2]>4?-14:14)];
     return {eye,at,shot:'broadcast'};
   }
   if(plan.kind==='goal'&&plan.dir&&t<plan.focus+.2){
@@ -7004,6 +7045,40 @@ function celebrationCamera(kind,c,t){
 }
 
 return {signatureFor,nextCelebration,wallSpot,celebrationPose,celebrationCamera,CELEBRATIONS,SIGNATURES,celebrationName};
+},
+"hud.js":function(requireModule){
+// Who gets the top of the screen. The fight bars, the challenge prompt, the match banner,
+// the save callout and the Jumbotron inset all want the top centre; these rules keep
+// each one readable (fixes from the fights playtest). Plain functions, so tests can run them.
+
+// The lowest top that clears every banner starting within `reach` pixels below `base`.
+// rects: the bounding boxes ({top,bottom,height}) of the banners that are showing.
+function belowBanners(base,rects,{reach=140,gap=30}={}){
+  let top=base;
+  for(const r of rects)if(r&&r.height>0&&r.top<base+reach)top=Math.max(top,Math.round(r.bottom+gap));
+  return top;
+}
+// The Jumbotron inset steps aside while you're in a fight or a challenge is waiting on
+// an answer: the fight bars and the challenge sit where the inset goes, and pushed lower
+// the inset would cover the fight itself. The big screen in the arena keeps playing.
+// fight: what fightPrompt() says about you (null, offer, incoming, outgoing or fighting).
+function insetAllowed({drawing=false,fanView=false,tv=false,phase=null,fight=null}={}){
+  if(drawing||fanView&&!tv||phase==='goal')return false;
+  return !fight||fight.kind==='offer';
+}
+// The quick-keys bar during a fight: the fight buttons in place of the skating ones.
+// key(action) gives the name of the key bound to that action.
+function fightKeys(key){
+  return [[key('shoot'),'Jab'],['Hold '+key('check'),'Haymaker'],[key('deke'),'Dodge'],[key('pass'),'Grab'],['A D','Circle']];
+}
+// The faceoff banner's top line: your own draw tells you which key, a teammate's says who.
+function drawKicker({yours,reacted,touch,pad,shootKey,teammate}){
+  if(!yours)return 'FACEOFF  /  '+(teammate?teammate+' TAKES THE DRAW':'TEAMMATE ON THE DRAW');
+  if(reacted)return 'FACEOFF';
+  return touch?'FACEOFF  /  TAP SHOOT':pad?'FACEOFF  /  SHOOT OR INTERACT':'FACEOFF  /  '+shootKey+' OR SPACE';
+}
+
+return {belowBanners,insetAllowed,fightKeys,drawKicker};
 }};
 const cache={};
 function requireModule(name){if(cache[name])return cache[name];if(!factories[name])throw Error("Missing module "+name);return cache[name]=factories[name](requireModule)}
