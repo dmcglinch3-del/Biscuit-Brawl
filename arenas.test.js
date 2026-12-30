@@ -29,10 +29,10 @@ function lineUp(sim,{x=0,z=RINK.halfWidth-1.5,toward=1,speed=12,check=true}={}){
 const run=(sim,seconds,fn)=>{for(let i=0;i<Math.round(seconds/DT);i++){sim.step(DT,{});if(fn&&fn())return true}return false};
 const finite=b=>{for(let i=0;i<b.used;i++)if(!Number.isFinite(b.buffer[i]))return false;return true};
 
-test('the backyard rink is the default arena, with Harbor Park picked from the menu and the pond still to come',()=>{
+test('the backyard rink is the default arena, with Harbor Park and the frozen pond picked from the menu',()=>{
   assert.equal(DEFAULT_ARENA,'backyard');
-  assert.deepEqual(ARENA_ORDER,['backyard','harbor']);
-  assert.deepEqual(COMING_SOON.map(a=>a.id),['pond']);
+  assert.deepEqual(ARENA_ORDER,['backyard','harbor','pond']);
+  assert.deepEqual(COMING_SOON,[],'nothing is left to come');
   assert.equal(new Simulation().arena.id,'backyard');
   assert.equal(new Simulation('harbor').arena.id,'harbor');
   assert.equal(arenaById('nowhere').id,'backyard');
@@ -46,7 +46,8 @@ test('the address picks the arena first, then the saved pick, then the default',
   assert.equal(chooseArena({stored:'harbor'}),'harbor');
   assert.equal(chooseArena({search:'?arena=harbor',stored:'backyard'}),'harbor');
   assert.equal(chooseArena({search:'?touch=1&arena=BACKYARD',stored:'harbor'}),'backyard');
-  assert.equal(chooseArena({search:'?arena=pond',stored:'harbor'}),'harbor','the pond is not built yet');
+  assert.equal(chooseArena({search:'?arena=pond',stored:'harbor'}),'pond');
+  assert.equal(chooseArena({stored:'pond'}),'pond');
   assert.equal(chooseArena({search:'?arena=moon',stored:'nonsense'}),'backyard');
   // Names every object has are not arenas.
   assert.equal(chooseArena({search:'?arena=constructor',stored:'toString'}),'backyard');

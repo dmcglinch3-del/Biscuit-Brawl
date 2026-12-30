@@ -132,6 +132,7 @@ export function highlightFor(e){
   if(e.type==='bench')return {kind:'hit',subject:e.who,priority:3,label:'BENCH LAUNCH'};
   // Backyard rink: over the boards into the snow. Play goes on, so it plays in the inset.
   if(e.type==='snowbank')return {kind:'glass',subject:e.who,priority:3,label:'SNOWBANKED'};
+  if(e.type==='drift')return {kind:'hit',subject:e.who,priority:3,label:'BURIED IN THE BANK'};
   if(e.type==='sinbin')return {kind:'hit',subject:e.who,priority:3,label:'INTO THE SIN BIN'};
   if(e.type==='injury'&&(e.power>=9||e.power>=7.5&&(e.who==='you'||e.by==='you')))
     return {kind:'hit',subject:e.who,priority:3,label:e.power>=12?'KNOCKOUT':'BIG HIT'};

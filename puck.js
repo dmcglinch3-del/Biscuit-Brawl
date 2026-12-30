@@ -2,6 +2,7 @@ import {add,sub,mul,dot,norm,forward,right,clamp,angleDelta} from './geometry.js
 import {RINK,constrainPoint} from './rink.js';
 import {goalieSave} from './goalies.js';
 import {lengthXZ,limitVector,sweepCapsule,sweepMovingCapsule,movePuckOnRink} from './physics.js';
+import {pondPuckDrag,pondBounce} from './pond.js';
 import {recordMatchGoal} from './match.js';
 import {maybeSnapOnShot,netOff,feed} from './hits.js';
 import {trickPuck,shielded} from './tricks.js';
@@ -259,7 +260,10 @@ export function updatePucks(sim,dt){
     p.spin=(p.spin||0)*Math.exp(-dt*.45);
     // Resolve the first board impact along the path, including its remaining time.
     const nextY=p.pos[1],nextVy=p.vel[1];p.pos=[...prev];p.pos[1]=nextY;
-    movePuckOnRink(p,dt);p.pos[1]=nextY;p.vel[1]=nextVy;
+    // At the frozen pond the edge is a snowbank: it slows the puck and barely sends it back (pond.js).
+    // A puck sliding through the snow doesn't hop either.
+    const pond=sim.arena?.edge==='snow',inSnow=pond&&pondPuckDrag(p,dt)>0;
+    movePuckOnRink(p,dt,pond?pondBounce:1.78);p.pos[1]=nextY;p.vel[1]=inSnow?Math.min(0,nextVy):nextVy;
     if(goalArea(sim,p,prev,dt))continue;
     if(p.scored&&Math.abs(p.pos[0])<RINK.goal-1.5)p.scored=0;
     if(p.lock>0||p.pos[1]>.65&&prev[1]>.65)continue;

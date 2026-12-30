@@ -47,7 +47,8 @@ export function updateSkating(sim,dt,input={}){
   s.turnRate=(s.turnRate||0)+(clamp(err*8,-turnLimit,turnLimit)-(s.turnRate||0))*(1-Math.exp(-dt*23));
   s.yaw+=s.turnRate*dt;
   s.pos=add(s.pos,mul(s.vel,dt));
-  constrainPoint(s.pos,s.vel,RINK.boardInset,.16);constrainGoal(s.pos,s.vel);
+  // The simulation knows the arena's edge (boards, or the frozen pond's snowbank).
+  if(sim.bound)sim.bound(s,dt);else{constrainPoint(s.pos,s.vel,RINK.boardInset,.16);constrainGoal(s.pos,s.vel)}
   if(lengthXZ(s.vel)>.25)s.stride+=dt*(3+lengthXZ(s.vel)*.85);
   // On fire (heat.js), sprinting costs nothing.
   if(s.sprint&&!(s.fire>0))s.stamina=Math.max(0,s.stamina-dt*.13);

@@ -126,7 +126,7 @@ function renderShop(){
   }
   const walk=()=>{closeShop();if(!walkable())return;if(!fanView)setFanView(true);fan.tv=false};
   if(page==='live'){
-    title('Game night',sim.match?'Harbor  '+sim.match.score.join(' - ')+'  Ember':walkable()?'Follow the puck or take a walk around Harbor Park.':'Follow the puck from above the backyard boards.');
+    title('Game night',sim.match?'Harbor  '+sim.match.score.join(' - ')+'  Ember':walkable()?'Follow the puck or take a walk around Harbor Park.':sim.arena.id==='pond'?'Follow the puck from the shore of the pond.':'Follow the puck from above the backyard boards.');
     const tv=card(sim.match?'Harbor vs Ember':'Practice rink','Watch the action from above the boards.','BRAWL TV');
     if(walkable())tv(fan.tv?'Back to plaza':'Watch live',()=>{closeShop();toggleTV()});
     else tv(fanView?'Back to skating':'Watch live',()=>{closeShop();setFanView(!fanView)});
@@ -217,6 +217,7 @@ function applyArena(id,{save=false}={}){
   if(a.id!==was){const s=buildScene(a.id);renderer.updateMesh(solid,s.solid);renderer.updateMesh(glass,s.glass);glassKey=''}
   renderer.setFog(a.fog,a.sky);
   document.body?.classList?.toggle('arena-backyard',a.id==='backyard');
+  document.body?.classList?.toggle('arena-pond',a.id==='pond');
   $('menu-league').textContent=a.league;
   $('phone-eyebrow').textContent=a.name.toUpperCase()+'  /  FAN PHONE';
   if(!fanView)$('fan-view-btn').textContent=fanViewName();
@@ -752,6 +753,7 @@ function render(dt){
     for(const e of fresh>0?sim.feed.slice(-fresh):[]){
       if(e.type==='glass'){audio.roar(1.5)}
       else if(e.type==='bench')audio.roar(.8);
+      else if(e.type==='drift')audio.slam(.6);
       else if(e.type==='goalie'){audio.slam(1.3);audio.roar(1.1)}
       else if(e.type==='stick')audio.snap();
       else if(e.type==='knockout'){audio.slam(1.4);audio.roar(1.6)}

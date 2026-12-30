@@ -32,7 +32,9 @@ export function sweepMovingCapsule(start,end,a0,b0,a1,b1,radius){
   return sweepCapsule(start,sub(end,motion),a0,b0,radius);
 }
 // The rink is convex. Find the first board contact, then consume remaining time.
-export function movePuckOnRink(p,dt){
+// bounce: how much of the puck's speed into the boards turns around (1.78 off the boards;
+// the frozen pond passes a function of the contact point, since snow and logs differ).
+export function movePuckOnRink(p,dt,bounce=1.78){
   let remaining=dt;
   for(let i=0;i<3&&remaining>1e-7;i++){
     const start=[...p.pos],end=add(start,mul(p.vel,remaining)),probe=[...end];
@@ -49,7 +51,7 @@ export function movePuckOnRink(p,dt){
     const n=[dx/len,0,dz/len],t=[-n[2],0,n[0]],vn=dot(p.vel,n);
     p.pos=inside;
     if(vn<=0)break;
-    const normalImpulse=1.78*vn,spin=p.spin||0,r=.115;
+    const normalImpulse=(typeof bounce==='function'?bounce(inside):bounce)*vn,spin=p.spin||0,r=.115;
     const slip=dot(p.vel,t)-spin*r;
     const jt=clamp(-slip/3,-.12*normalImpulse,.12*normalImpulse);
     p.vel=add(sub(p.vel,mul(n,normalImpulse)),mul(t,jt));

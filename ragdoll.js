@@ -1,5 +1,6 @@
 import {add,sub,mul,dot,cross,norm,forward,right,clamp} from './geometry.js';
 import {constrainPoint,constrainGoal,escapeBound} from './rink.js';
+import {driftBound} from './pond.js';
 // Position-based articulated bodies. Each joint carries its own velocity.
 const NAMES=['hip','chest','head','ls','rs','le','re','lh','rh','lhip','rhip','lk','rk','lf','rf'];
 const RAD=[.21,.24,.29,.13,.13,.10,.10,.09,.09,.13,.13,.12,.12,.09,.09];
@@ -45,7 +46,7 @@ export function stepRagdoll(s,dt){
     }
     for(let i=0;i<rag.points.length;i++){
       const p=rag.points[i],old=rag.prev[i],v=sub(p,old);
-      if(rag.escape)escapeBound(p,v,RAD[i],rag.escape);
+      if(rag.escape)(rag.escape.kind==='drift'?driftBound:escapeBound)(p,v,RAD[i],rag.escape);
       else constrainPoint(p,v,Math.max(.16,RAD[i]),.1);
       constrainGoal(p,v,RAD[i]);
       if(p[1]<RAD[i]){

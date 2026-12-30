@@ -3,6 +3,7 @@ import {RINK,STRAIGHT,BENCHES,BENCH_SIDE,SNOW_PEAK,SNOW_HALF,SNOW_HEIGHT,snowTop
 import {BOXES,BOX_SIDE} from './penalties.js';
 import {buildArena,buildNet,buildCones,iceSurface,perimeter,strip,crease,sign,fitScale,spectator} from './arena.js';
 import {buildPlaza} from './concourse.js';
+import {buildPond} from './pondscene.js';
 
 // Phase 7: the backyard rink, the default arena. Same ice as Harbor Park, but the boards are
 // painted plywood with nothing on top, snowbanks sit behind them, and the rink lives in a
@@ -284,8 +285,9 @@ export function buildBackyard(){
   boards(b);snowbanks(b);backstops(b);benches(b);sinBins(b);lights(b);house(b);fence(b);
   return {solid:b,glass:new Batch(),nets:[buildNet(-1),buildNet(1)],cones:buildCones()};
 }
-// The static meshes for an arena: Harbor Park with its plaza, or the backyard rink.
+// The static meshes for an arena: Harbor Park with its plaza, the frozen pond, or the backyard rink.
 export function buildScene(id){
   if(id==='harbor'){const a=buildArena();buildPlaza(a.solid);return a}
+  if(id==='pond')return buildPond();
   return buildBackyard();
 }
