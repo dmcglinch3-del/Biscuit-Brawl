@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 
 test('standalone bundle starts and fan controls work with a mock canvas',()=>{
-  const html=readFileSync(new URL('./Rinkside.html',import.meta.url),'utf8');
+  const html=readFileSync(new URL('./BiscuitBrawl.html',import.meta.url),'utf8');
   const script=html.match(/<script>\s*([\s\S]*?)<\/script>/)?.[1];
   assert.ok(script,'Build the standalone HTML before running this test');
   const noop=()=>{},listeners={},elements=new Map();let frame;
@@ -51,7 +51,7 @@ test('standalone bundle starts and fan controls work with a mock canvas',()=>{
   assert.equal(id('fan-shop').open,false);
   assert.equal(id('fan-view-btn').textContent,'Skater view');
   frame(now+=20);
-  assert.equal(id('fan-location').textContent,'Rinkside TV');
+  assert.equal(id('fan-location').textContent,'Brawl TV');
   id('start-match-btn').click();
   const message=()=>document.getElementById('match-message').textContent;
   frame(now+=20);assert.equal(message(),'Wait for drop');

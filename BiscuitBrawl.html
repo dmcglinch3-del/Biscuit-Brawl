@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0b1728">
-  <title>Rinkside | Hockey Club</title>
+  <title>Biscuit Brawl | Hockey Club</title>
   <style>
 :root {
   font-family: Inter, "Segoe UI", Arial, sans-serif;
@@ -243,7 +243,7 @@ body:has(#fan-banner:not(.hidden)) .prompt{bottom:109px}
           <path d="m24 12-4 7m10-6-4 7" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>
         </svg>
       </span>
-      <span>RINKSIDE<small>HOCKEY CLUB</small></span>
+      <span>BISCUIT BRAWL<small>HOCKEY CLUB</small></span>
     </div>
     <div class="session"><i></i><span>LOCAL SESSION</span><span class="divider"></span><span>HOCKEY CLUB</span></div>
     <nav aria-label="Game controls">
@@ -267,7 +267,7 @@ body:has(#fan-banner:not(.hidden)) .prompt{bottom:109px}
     <small id="match-clock">P1 · 3:00</small>
   <small id="hits"></small></aside>
   <div id="match-banner" class="match-banner hidden" role="status">
-    <small id="match-kicker">RINKSIDE LIVE</small><strong id="match-message"></strong>
+    <small id="match-kicker">BISCUIT BRAWL LIVE</small><strong id="match-message"></strong>
     <button id="rematch-btn" class="hidden">Play again</button>
   </div>
   <section class="intro" id="intro">
@@ -309,7 +309,7 @@ body:has(#fan-banner:not(.hidden)) .prompt{bottom:109px}
   <div id="reticle" aria-hidden="true"><b></b></div>
   <div id="charge" class="charge hidden"><span>SLAPSHOT</span><div class="track"><div id="charge-fill"></div></div></div>
   <div id="toast" role="status"></div>
-  <dialog id="fan-shop" class="fan-shop" aria-label="Rinkside phone">
+  <dialog id="fan-shop" class="fan-shop" aria-label="Biscuit Brawl phone">
     <div class="panel-top"><div class="eyebrow">HARBOR PARK &nbsp; / &nbsp; FAN PHONE</div><button id="shop-close" aria-label="Close">×</button></div>
     <div class="fan-wallet"><i class="gold-puck"></i><strong id="wallet-balance">120</strong> COINS <span id="earn-timer"></span></div>
     <div id="phone-nav"><button id="live-tab">Live</button><button id="bag-tab">Bag</button><button id="coins-tab">Wallet</button><button id="stand-tab">Stand</button></div>
@@ -319,7 +319,7 @@ body:has(#fan-banner:not(.hidden)) .prompt{bottom:109px}
   </dialog>
   <dialog id="panel">
     <div class="panel-top">
-      <div class="eyebrow"><span class="accent-line"></span> RINKSIDE</div>
+      <div class="eyebrow"><span class="accent-line"></span> BISCUIT BRAWL</div>
       <button id="close-btn" aria-label="Close">×</button>
     </div>
     <h2 id="panel-title">Controls</h2>
@@ -328,10 +328,10 @@ body:has(#fan-banner:not(.hidden)) .prompt{bottom:109px}
     <div class="panel-actions"><button id="resume-btn" class="primary">Resume skating</button><button id="reset-btn">Reset position</button></div>
     <p class="fine">Controller detected automatically. Press a button on your controller to connect.</p>
   </dialog>
-  <dialog id="match-menu" class="match-menu" aria-label="Rinkside hockey">
+  <dialog id="match-menu" class="match-menu" aria-label="Biscuit Brawl hockey">
     <div class="homecard">
       <div class="league">HARBOR PARK &nbsp; / &nbsp; SUNSET SERIES</div>
-      <div class="titlemark">RINKSIDE</div>
+      <div class="titlemark">BISCUIT BRAWL</div>
       <div class="club">HOCKEY CLUB</div>
       <div class="fixture"><span>HARBOR</span> <i>vs</i> <span>EMBER</span></div>
       <p>3 on 3 &nbsp; • &nbsp; AI goalies &nbsp; • &nbsp; Three 3-minute periods</p>
@@ -447,7 +447,7 @@ function renderShop(){
   const walk=()=>{closeShop();if(!fanView)setFanView(true);fan.tv=false};
   if(page==='live'){
     title('Game night',sim.match?'Harbor  '+sim.match.score.join(' - ')+'  Ember':'Follow the puck or take a walk around Harbor Park.');
-    const tv=card(sim.match?'Harbor vs Ember':'Practice rink','Watch the action from above the boards.','RINKSIDE TV');
+    const tv=card(sim.match?'Harbor vs Ember':'Practice rink','Watch the action from above the boards.','BRAWL TV');
     tv(fan.tv?'Back to plaza':'Watch live',()=>{closeShop();toggleTV()});
     if(!fanView)tv('Walk the stadium',walk);
     if(sim.match){
@@ -941,7 +941,7 @@ function render(dt){
         match.phase==='final'?(match.winner===0?'Harbor wins!':'Ember wins!'):
         match.phase==='attempt'?'Shootout · '+(match.shootout.team===0?'Your attempt':'Ember shooting'):
         'Shootout';
-      $('match-kicker').textContent=match.phase==='goal'?(match.scorerId==='you'?'#9  /  YOU':match.scorerId||'RINKSIDE LIVE'):match.phase==='final'?'FINAL  /  '+match.score.join(' - '):'RINKSIDE LIVE';
+      $('match-kicker').textContent=match.phase==='goal'?(match.scorerId==='you'?'#9  /  YOU':match.scorerId||'BISCUIT BRAWL LIVE'):match.phase==='final'?'FINAL  /  '+match.score.join(' - '):'BISCUIT BRAWL LIVE';
       if(drawing)$('match-kicker').textContent=match.draw.reaction!==null?'FACEOFF':padSeen?'FACEOFF  /  SHOOT OR INTERACT':'FACEOFF  /  '+pretty(binds.shoot)+' OR SPACE';
       if(match.phase==='goal'&&match.goalSpeed)$('match-kicker').textContent+='  /  '+match.goalSpeed+' MPH';
       $('match-message').textContent=message;
@@ -968,7 +968,7 @@ function render(dt){
   if(fanView){
     const {stall,dist,atCounter}=nearestStall(fan);
     const exterior=Math.abs(fan.z)>32||Math.abs(fan.x)>47;
-    $('fan-location').textContent=fan.tv?'Rinkside TV':atCounter?stall.name:exterior?'Harbor Plaza':Math.abs(fan.z)<22&&Math.abs(fan.x)<2?'Lower bowl':'Main concourse';
+    $('fan-location').textContent=fan.tv?'Brawl TV':atCounter?stall.name:exterior?'Harbor Plaza':Math.abs(fan.z)<22&&Math.abs(fan.x)<2?'Lower bowl':'Main concourse';
     $('fan-guide').textContent=fan.tv?'Live puck camera  /  T to return':atCounter?'Press E to order  /  B for your bag':'WASD walk  /  B phone  /  '+stall.name+' '+Math.ceil(dist)+' m';
     $('tv-btn').textContent=fan.tv?'T / Walk':'T / Live TV';
     $('rotate-btn').classList.toggle('hidden',fan.tv);
@@ -1322,7 +1322,7 @@ function buildArena(){
     // The public plaza and its vendors are built alongside this mesh.
     for(let x=-20;x<=20;x+=8){
       b.box([x,.7,side*(hz-.025)],[5,.55,.025],x%16===0?'#22597a':'#52768a');
-      sign(b,x%16===0?'RINKSIDE':'HOCKEY',[x,.7,side*(hz-.05)],[-side,0,0],[0,1,0],.075,white);
+      sign(b,x%16===0?'BISCUIT BRAWL':'HOCKEY',[x,.7,side*(hz-.05)],[-side,0,0],[0,1,0],.075,white);
     }
     for(let row=0;row<4;row++){
       const x=side*(34+row*1.7),y=.18+row*.48;
@@ -1350,7 +1350,7 @@ function buildArena(){
     }
     b.box([side*46.6,5.45,0],[.14,2.55,19],navy);
     b.box([side*46.48,4.18,0],[.09,.11,19],blue);
-    sign(b,'RINKSIDE',[side*46.42,5.65,0],[0,0,side],[0,1,0],.36,'#c0eaf4');
+    sign(b,'BISCUIT BRAWL',[side*46.42,5.65,0],[0,0,side],[0,1,0],.36,'#c0eaf4');
   }
   // Original skyline beyond the open-air rink, visible from either end.
   for(const side of [-1,1]){
@@ -3509,7 +3509,7 @@ function buildPlaza(b){
     box(0,5.82,d*32,8.5,1.17,.47,blue);
     box(0,5.19,d*32,8.5,.13,.5,gold);
     box(d*47,5.52,0,.54,.45,8.5,gold);
-    for(const side of [-1,1])sign(b,side===d?'RINKSIDE':'PLAZA',[0,5.85,d*32+side*.26],[side,0,0],[0,1,0],.14,cream);
+    for(const side of [-1,1])sign(b,side===d?'BISCUIT BRAWL':'PLAZA',[0,5.85,d*32+side*.26],[side,0,0],[0,1,0],.14,cream);
     for(let j=-6;j<=6;j++){
       const x=j*8;
       box(x,2.05,d*43.7,7.86,.62,.55,blue);

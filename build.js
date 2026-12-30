@@ -27,6 +27,6 @@ let html=await readFile(path.join(root,'index.html'),'utf8');
 const css=await readFile(path.join(root,'style.css'),'utf8');
 html=html.replace(/<link rel="stylesheet" href="\.\/style\.css">/,()=>'<style>\n'+css+'\n</style>');
 html=html.replace(/<script type="module" src="\.\/game\.js"><\/script>/,()=>'<script>\n'+bundle.replace(/<\/script/gi,'<\\/script')+'\n</script>');
-await writeFile(path.join(root,'Rinkside.html'),html);
-console.log('Built Rinkside.html ('+Buffer.byteLength(html)+' bytes, '+modules.size+' modules)');
+await writeFile(path.join(root,'BiscuitBrawl.html'),html);
+console.log('Built BiscuitBrawl.html ('+Buffer.byteLength(html)+' bytes, '+modules.size+' modules)');
 

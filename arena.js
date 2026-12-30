@@ -193,7 +193,7 @@ export function buildArena(){
     // The public plaza and its vendors are built alongside this mesh.
     for(let x=-20;x<=20;x+=8){
       b.box([x,.7,side*(hz-.025)],[5,.55,.025],x%16===0?'#22597a':'#52768a');
-      sign(b,x%16===0?'RINKSIDE':'HOCKEY',[x,.7,side*(hz-.05)],[-side,0,0],[0,1,0],.075,white);
+      sign(b,x%16===0?'BISCUIT BRAWL':'HOCKEY',[x,.7,side*(hz-.05)],[-side,0,0],[0,1,0],.075,white);
     }
     for(let row=0;row<4;row++){
       const x=side*(34+row*1.7),y=.18+row*.48;
@@ -221,7 +221,7 @@ export function buildArena(){
     }
     b.box([side*46.6,5.45,0],[.14,2.55,19],navy);
     b.box([side*46.48,4.18,0],[.09,.11,19],blue);
-    sign(b,'RINKSIDE',[side*46.42,5.65,0],[0,0,side],[0,1,0],.36,'#c0eaf4');
+    sign(b,'BISCUIT BRAWL',[side*46.42,5.65,0],[0,0,side],[0,1,0],.36,'#c0eaf4');
   }
   // Original skyline beyond the open-air rink, visible from either end.
   for(const side of [-1,1]){

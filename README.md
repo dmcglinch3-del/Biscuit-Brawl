@@ -1,4 +1,4 @@
-# Rinkside Hockey Club
+# Biscuit Brawl Hockey Club
 
 Local 3D hockey game with a 3-on-3 exhibition match, AI goalies, practice drills and a fan club.
 

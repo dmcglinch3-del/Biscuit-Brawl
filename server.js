@@ -18,4 +18,4 @@ const server=http.createServer(async(req,res)=>{
   }catch{res.writeHead(404).end('Not found')}
 });
 const port=Number(process.env.PORT||5173);
-server.listen(port,'127.0.0.1',()=>console.log('Rinkside Practice Lab · http://127.0.0.1:'+port));
+server.listen(port,'127.0.0.1',()=>console.log('Biscuit Brawl Practice Lab · http://127.0.0.1:'+port));

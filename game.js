@@ -97,7 +97,7 @@ function renderShop(){
   const walk=()=>{closeShop();if(!fanView)setFanView(true);fan.tv=false};
   if(page==='live'){
     title('Game night',sim.match?'Harbor  '+sim.match.score.join(' - ')+'  Ember':'Follow the puck or take a walk around Harbor Park.');
-    const tv=card(sim.match?'Harbor vs Ember':'Practice rink','Watch the action from above the boards.','RINKSIDE TV');
+    const tv=card(sim.match?'Harbor vs Ember':'Practice rink','Watch the action from above the boards.','BRAWL TV');
     tv(fan.tv?'Back to plaza':'Watch live',()=>{closeShop();toggleTV()});
     if(!fanView)tv('Walk the stadium',walk);
     if(sim.match){
@@ -591,7 +591,7 @@ function render(dt){
         match.phase==='final'?(match.winner===0?'Harbor wins!':'Ember wins!'):
         match.phase==='attempt'?'Shootout · '+(match.shootout.team===0?'Your attempt':'Ember shooting'):
         'Shootout';
-      $('match-kicker').textContent=match.phase==='goal'?(match.scorerId==='you'?'#9  /  YOU':match.scorerId||'RINKSIDE LIVE'):match.phase==='final'?'FINAL  /  '+match.score.join(' - '):'RINKSIDE LIVE';
+      $('match-kicker').textContent=match.phase==='goal'?(match.scorerId==='you'?'#9  /  YOU':match.scorerId||'BISCUIT BRAWL LIVE'):match.phase==='final'?'FINAL  /  '+match.score.join(' - '):'BISCUIT BRAWL LIVE';
       if(drawing)$('match-kicker').textContent=match.draw.reaction!==null?'FACEOFF':padSeen?'FACEOFF  /  SHOOT OR INTERACT':'FACEOFF  /  '+pretty(binds.shoot)+' OR SPACE';
       if(match.phase==='goal'&&match.goalSpeed)$('match-kicker').textContent+='  /  '+match.goalSpeed+' MPH';
       $('match-message').textContent=message;
@@ -618,7 +618,7 @@ function render(dt){
   if(fanView){
     const {stall,dist,atCounter}=nearestStall(fan);
     const exterior=Math.abs(fan.z)>32||Math.abs(fan.x)>47;
-    $('fan-location').textContent=fan.tv?'Rinkside TV':atCounter?stall.name:exterior?'Harbor Plaza':Math.abs(fan.z)<22&&Math.abs(fan.x)<2?'Lower bowl':'Main concourse';
+    $('fan-location').textContent=fan.tv?'Brawl TV':atCounter?stall.name:exterior?'Harbor Plaza':Math.abs(fan.z)<22&&Math.abs(fan.x)<2?'Lower bowl':'Main concourse';
     $('fan-guide').textContent=fan.tv?'Live puck camera  /  T to return':atCounter?'Press E to order  /  B for your bag':'WASD walk  /  B phone  /  '+stall.name+' '+Math.ceil(dist)+' m';
     $('tv-btn').textContent=fan.tv?'T / Walk':'T / Live TV';
     $('rotate-btn').classList.toggle('hidden',fan.tv);

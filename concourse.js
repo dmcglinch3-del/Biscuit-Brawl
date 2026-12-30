@@ -124,7 +124,7 @@ export function buildPlaza(b){
     box(0,5.82,d*32,8.5,1.17,.47,blue);
     box(0,5.19,d*32,8.5,.13,.5,gold);
     box(d*47,5.52,0,.54,.45,8.5,gold);
-    for(const side of [-1,1])sign(b,side===d?'RINKSIDE':'PLAZA',[0,5.85,d*32+side*.26],[side,0,0],[0,1,0],.14,cream);
+    for(const side of [-1,1])sign(b,side===d?'BISCUIT BRAWL':'PLAZA',[0,5.85,d*32+side*.26],[side,0,0],[0,1,0],.14,cream);
     for(let j=-6;j<=6;j++){
       const x=j*8;
       box(x,2.05,d*43.7,7.86,.62,.55,blue);
