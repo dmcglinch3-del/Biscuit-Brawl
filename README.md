@@ -52,6 +52,24 @@ Wait for the referee to release the puck. Press once on the green DRAW cue. Earl
 
 With the net in view, the gold sight shows the intended shot placement. Aim with A/D or the left and right arrows and move the mouse vertically to pick the height. Click for a wrist shot, or hold to power up. A click just before receiving a pass also works. The goalie can still save the shot. While skating backward at speed the camera lifts to show the ice behind you. A quick tap back or a bump doesn't move it. Speed is displayed in MPH.
 
+## Touch controls
+
+On a phone or tablet, on-screen controls appear by themselves. Turn the device sideways (landscape).
+
+| Action | Touch |
+| --- | --- |
+| Skate | Put a thumb anywhere in the lower-left area and slide it; the stick follows your thumb |
+| Look | Drag a finger on open ice |
+| Shoot / slapshot / win the faceoff | Tap **SHOOT**, or hold and release for a slapshot |
+| Pass, poke check, deke | **PASS**, **POKE**, **DEKE** |
+| Body check | Tap **CHECK** to bump, hold and release for a charged hit |
+| Switch stick side | **FLIP** |
+| Backward stance | Hold **BACK** |
+| Station, order at a counter | **USE** |
+| Fan view | The Fan view button, then the stick to walk and the banner buttons for TV, cheer, throw and turn |
+
+Add `?touch=1` to the address to show the touch controls on a computer (for example with the browser's device emulation), or `?touch=0` to hide them. Connecting a controller hides them until the screen is touched again. On Android, **Full screen** in the top bar hides the browser's bars.
+
 ## Arcade controls
 
 Forward speed and coasting are unchanged. Steering eases into turns and the skater can keep sprinting on diagonals. Hold X while lining up a hit. Release near an opponent to drive through the check. Knockdowns count toward Your Hits in local matches. A short recovery window helps skaters get moving again. Harbor wears blue and Ember wears red throughout play.

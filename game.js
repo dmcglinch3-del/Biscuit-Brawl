@@ -11,6 +11,7 @@ import {RinkAudio} from './audio.js';
 import {IceEffects} from './effects.js';
 import {FanClub,fanItems} from './fans.js';
 import {buildPlaza,makeFan,moveFan,nearestStall,fanCamera,drawFans,stalls,floorAt} from './concourse.js';
+import {createTouchControls} from './touch.js';
 
 const $=id=>document.getElementById(id),canvas=$('game'),sim=new Simulation();
 const audio=new RinkAudio();
@@ -43,6 +44,7 @@ function setFanView(on){
   $('look-btn').classList.toggle('hidden',on);
   $('fan-banner').classList.toggle('hidden',!on);
   $('poke-btn').classList.toggle('hidden',on);
+  touch.setFanView(on);
   if(on)$('toast').classList.remove('show');else toast('Skater view');
 }
 function toggleTV(){
@@ -190,7 +192,7 @@ let aimSide=0,padTurn=0,showPhysics=false;
 let padMove=[0,0],padLook=0,padSeen=false,checkReleased=false,checkPower=0,previousShoot=false,padValues=[];
 const pretty=k=>k.replace('Key','').replace('Digit','').replace('Mouse0','LMB').replace('Mouse2','RMB').replace('ShiftLeft','L Shift').replace('ShiftRight','R Shift').replace('Space','Space').replace('Arrow','');
 function toast(s){$('toast').textContent=s;$('toast').classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').classList.remove('show'),1800)}
-function clearInput(){held.clear();edges.clear();padHeld.clear();padEdges.clear();checkHeld=0;checkReleased=false;previousShoot=false;sim.shootDown=false;sim.chargeTime=0;sim.player.quickRelease=null}
+function clearInput(){touch?.reset();held.clear();edges.clear();padHeld.clear();padEdges.clear();checkHeld=0;checkReleased=false;previousShoot=false;sim.shootDown=false;sim.chargeTime=0;sim.player.quickRelease=null}
 function down(code){
   if(rebinding&&tab==='keys'){
     binds[rebinding]=code;saveBinds();rebinding=null;renderControls();return;
@@ -198,6 +200,14 @@ function down(code){
   if(!held.has(code))edges.add(code);held.add(code);
 }
 function up(code){held.delete(code)}
+// Phone and tablet controls: buttons press the bound key for their action, the stick adds to the analog move.
+const touch=createTouchControls(window,document,canvas,{
+  onButton:(action,isDown)=>isDown?down(binds[action]):up(binds[action]),
+  onLook:(dx,dy)=>{
+    if(menuOpen||paused||shopOpen||fanView||sim.match?.phase==='faceoff')return;
+    cameraState.lookYaw-=dx*.0062;pitch=clamp(pitch-dy*.0038,-.16,.42);
+  }});
+window.addEventListener('touchend',()=>audio.unlock(),true);
 function keyCode(e){
   if(validBinding(e.code))return e.code;
   if(/^[a-z]$/i.test(e.key))return 'Key'+e.key.toUpperCase();
@@ -227,10 +237,10 @@ window.addEventListener('keydown',e=>{
 });
 window.addEventListener('keyup',e=>up(keyCode(e)));
 canvas.addEventListener('pointerdown',e=>{
-  if(paused||shopOpen||fanView)return;
+  if(e.pointerType==='touch'||paused||shopOpen||fanView)return;
   e.preventDefault();canvas.focus();down('Mouse'+e.button);
 });
-window.addEventListener('pointerup',e=>up('Mouse'+e.button));
+window.addEventListener('pointerup',e=>{if(e.pointerType!=='touch')up('Mouse'+e.button)});
 canvas.addEventListener('contextmenu',e=>e.preventDefault());
 window.addEventListener('mousemove',e=>{
   if(!menuOpen&&!paused&&!shopOpen&&!fanView&&sim.match?.phase!=='faceoff'&&(document.pointerLockElement===canvas||e.target===canvas)){
@@ -629,7 +639,7 @@ function render(dt){
         match.phase==='attempt'?'Shootout · '+(match.shootout.team===0?'Your attempt':'Ember shooting'):
         'Shootout';
       $('match-kicker').textContent=match.phase==='goal'?(match.scorerId==='you'?'#9  /  YOU':match.scorerId||'BISCUIT BRAWL LIVE'):match.phase==='final'?'FINAL  /  '+match.score.join(' - '):'BISCUIT BRAWL LIVE';
-      if(drawing)$('match-kicker').textContent=match.draw.reaction!==null?'FACEOFF':padSeen?'FACEOFF  /  SHOOT OR INTERACT':'FACEOFF  /  '+pretty(binds.shoot)+' OR SPACE';
+      if(drawing)$('match-kicker').textContent=match.draw.reaction!==null?'FACEOFF':touch.visible?'FACEOFF  /  TAP SHOOT':padSeen?'FACEOFF  /  SHOOT OR INTERACT':'FACEOFF  /  '+pretty(binds.shoot)+' OR SPACE';
       if(match.phase==='goal'&&match.goalSpeed)$('match-kicker').textContent+='  /  '+match.goalSpeed+' MPH';
       if(match.phase==='stoppage'){
         const pen=match.stop?.penalty;
@@ -688,6 +698,7 @@ function render(dt){
 function frame(now){
   const dt=last?Math.min(.05,(now-last)/1000):1/60;last=now;
   pollPad(dt);
+  if(touch.visible)padMove=[padMove[0]+touch.move[0],padMove[1]+touch.move[1]];
   if(!paused&&(!shopOpen||fanView)&&!menuOpen){
     acc+=dt;let steps=0;
     while(acc>=DT&&steps++<8){tick(DT);acc-=DT}
