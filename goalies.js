@@ -6,10 +6,18 @@ export function resetKeeper(g,full=false){
   Object.assign(g,{lastShot:null,reaction:0,butterfly:0,reach:0,saveSide:1,
     saveFlash:0,saveKind:null,saveHeight:1,anticipate:0,saveAge:2,leveled:false});
 }
+// Stand on the line from the middle of the net to the puck, so the goalie
+// covers both posts instead of leaning toward the near one.
+export function squareUp(dir,puck){
+  const out=(RINK.goal-puck[0]*dir);
+  if(out<=SAVE_DEPTH+.25)return clamp(puck[2],-1,1);
+  return clamp(puck[2]*SAVE_DEPTH/out,-1.07,1.07);
+}
+export const SAVE_DEPTH=1.17;
 export function updateGoalies(sim,dt){
   for(const g of sim.goalies){
     if(!g.level)resetKeeper(g,true);
-    const dir=g.goalDir,gx=dir*(RINK.goal-1.17),rank=g.level-1;
+    const dir=g.goalDir,gx=dir*(RINK.goal-SAVE_DEPTH),rank=g.level-1;
     g.saveAge+=dt;g.saveFlash=Math.max(0,g.saveFlash-dt);
     const threats=sim.pucks.filter(p=>!p.owner&&p.vel[0]*dir>3&&
       (gx-p.pos[0])*dir>0).map(p=>({p,t:(gx-p.pos[0])/p.vel[0]}))
@@ -18,7 +26,8 @@ export function updateGoalies(sim,dt){
     const shot=threats[0];
     const carrier=sim.skaters.filter(s=>s.team!==g.team&&sim.owned(s.id))
       .sort((a,b)=>Math.abs(gx-a.pos[0])-Math.abs(gx-b.pos[0]))[0];
-    const z=shot?shot.p.pos[2]+shot.p.vel[2]*shot.t:carrier?carrier.pos[2]*(Math.abs(carrier.pos[0]-gx)<7?.82:.49):0;
+    const held=carrier&&sim.owned(carrier.id);
+    const z=shot?shot.p.pos[2]+shot.p.vel[2]*shot.t:held?squareUp(dir,held.pos):0;
     const y=shot?Math.max(.1,shot.p.pos[1]+shot.p.vel[1]*shot.t-4.9*shot.t*shot.t):1;
     g.reaction=Math.max(0,g.reaction-dt);
     const key=shot?sim.pucks.indexOf(shot.p):null;
@@ -45,10 +54,11 @@ export function goalieSave(sim,p,prev){
     const t=(plane-prev[0])/(p.pos[0]-prev[0]),z=prev[2]+(p.pos[2]-prev[2])*t,y=prev[1]+(p.pos[1]-prev[1])*t;
     const dz=z-g.pos[2],lateral=Math.abs(dz),rank=(g.level||1)-1;
     const read=g.reach||0;
-    // Set pads cover the five-hole. A read buys extra reach, especially down low.
-    const pad=y<.69&&lateral<.65+read*.34+rank*.045;
+    // Set pads cover the five-hole. A read buys a little extra reach. The goalie
+    // squares up to the puck, so a big read bonus would leave no corner open.
+    const pad=y<.69&&lateral<.65+read*.085+rank*.045;
     const body=y<1.54&&lateral<.41+rank*.02;
-    const stretch=.64+read*.34+rank*.05;
+    const stretch=.64+read*.085+rank*.05;
     const glove=y>=.51&&y<=1.49+rank*.055&&lateral<stretch;
     const kind=pad?'pad':body?'body':glove?'glove':null;
     if(!kind)continue;

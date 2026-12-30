@@ -84,6 +84,9 @@ export function advanceMatch(sim,dt,input={}){
   }
   return m.phase==='play';
 }
+// Squared-up goalies cover the corners from close in, so shootout bots shoot
+// from farther out and aim tighter to the posts.
+const SHOOTOUT_RANGE=6;
 function startShootoutAttempt(sim){
   const m=sim.match,so=m.shootout,team=so.team;
   resetFaceoff(sim);
@@ -121,8 +124,8 @@ export function updateMatchBots(sim,dt){
       const lane=(so.attempts[so.team]+so.team)%2?1:-1;
       sh.side=-lane*sign;
       driveBot(sim,sh,[sign*(RINK.goal-2),0,lane*1.55],null,dt,6);
-      if(sh.pos[0]*sign>RINK.goal-4.3){
-        const corner=(sim.random()<.58?-lane:lane)*(.75+sim.random()*.22);
+      if(sh.pos[0]*sign>RINK.goal-SHOOTOUT_RANGE){
+        const corner=(sim.random()<.58?-lane:lane)*(.86+sim.random()*.12);
         const aim=norm(flat(sub([sign*RINK.goal,0,corner],p.pos)));
         const flight=(sign*RINK.goal-p.pos[0])/(aim[0]*31);
         sim.shoot(sh,p,aim,31,1.1/flight+4.9*flight);
