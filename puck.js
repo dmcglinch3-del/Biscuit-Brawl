@@ -10,13 +10,16 @@ const TARGETS=[[-.83,.43],[-.83,1.23],[.83,.43],[.83,1.23]];
 export function shoot(sim,s,p,direction,power,height=0,guided=false){
   if(!p||p.owner!==s.id||s.stickBroken)return false;
   const dir=norm(flat(direction));if(speed(dir)<.5)return false;
-  p.owner=null;p.lastTouch=s.id;p.lock=.22;p.life=0;p.scored=0;p.passTarget=null;p.trick=null;
+  // Phase 4: shots (not passes, which go flat and unguided) from a skater on fire go 12% harder.
+  const fire=s.fire>0&&(guided||height>.5),base=power;
+  if(fire)power*=1.12;
+  p.owner=null;p.lastTouch=s.id;p.lock=.22;p.life=0;p.scored=0;p.passTarget=null;p.trick=null;p.fire=fire;
   if(!guided&&Math.hypot(...sub(p.pos,sim.blade(s)))>1.2)p.pos=sim.blade(s);
   p.pos[1]=.1;p.vel=guided?mul(dir,power+.3*dot(s.vel,dir)):add(mul(dir,power),mul(s.vel,.3));p.vel[1]=height;
   p.spin=clamp((s.stickSide||1)*power*.65,-40,40);p.pitchSpin=height>1?4:0;p.stickSlip=0;
   s.possessCooldown=.24;s.action=.3;
   if(s.id==='you')sim.shots++;
-  maybeSnapOnShot(sim,s,p,power);
+  maybeSnapOnShot(sim,s,p,base);
   return true;
 }
 // Target the closest eligible teammate in the viewing cone.
@@ -142,7 +145,7 @@ function deflectBlade(p,prev,old,blade,axis,dt){
 }
 function receive(p,s){
   // The hands absorb most of the incoming velocity on a controlled catch.
-  p.owner=s.id;p.lastTouch=s.id;p.passTarget=null;p.scored=0;p.stickSlip=0;p.trick=null;
+  p.owner=s.id;p.lastTouch=s.id;p.passTarget=null;p.scored=0;p.stickSlip=0;p.trick=null;p.fire=false;
   p.vel=add(s.vel,mul(sub(p.vel,s.vel),.22));p.vel[1]=0;
 }
 function crossing(a,b,x,dir){
@@ -160,6 +163,12 @@ function goalCollision(sim,p,prev){
         p.pos=[gx-dir*.08,hit[1],hit[2]];p.vel=[-p.vel[0]*.25,p.vel[1]*.15,p.vel[2]*.15];p.lock=.3;
         return true;
       }
+    }
+    // Phase 4 chaos overtime: once one puck has scored, a second one crossing before the
+    // whistle counts for nothing (it just drops in the net).
+    if(sim.mode==='match'&&!['play','attempt'].includes(sim.match?.phase)){
+      p.scored=dir;p.pos=[gx+dir*.16,hit[1],hit[2]];p.vel=[p.vel[0]*.14,p.vel[1]*.15,p.vel[2]*.15];p.lock=.45;
+      return true;
     }
     p.scored=dir;
     const goalSpeed=Math.round(Math.hypot(...p.vel)*2.23693629);

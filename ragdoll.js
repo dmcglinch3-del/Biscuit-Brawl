@@ -90,7 +90,8 @@ export function resolveContacts(sim,dt){
     const closing=dot(sub(a.vel,b.vel),n),enemy=a.team!==b.team;
     const aFacing=clamp((dot(forward(a.yaw),n)+.25)/1.25,0,1);
     const bFacing=clamp((dot(forward(b.yaw),mul(n,-1))+.25)/1.25,0,1);
-    const aCheck=a.check>0?(a.checkPower||0)*aFacing:0,bCheck=b.check>0?(b.checkPower||0)*bFacing:0;
+    // Phase 4: checks from a skater on fire (heat.js) land 35% harder.
+    const aCheck=a.check>0?(a.checkPower||0)*aFacing*(a.fire>0?1.35:1):0,bCheck=b.check>0?(b.checkPower||0)*bFacing*(b.fire>0?1.35:1):0;
     if(closing>0){
       const aApproach=dot(a.vel,n),bApproach=-dot(b.vel,n);
       const ma=clamp(a.mass||85,55,125),mb=clamp(b.mass||85,55,125);

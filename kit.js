@@ -13,7 +13,19 @@ export function kit(s){
   if(s.id==='REF')return {jersey:'#151c30',trim:'#ff7024',dark:'#14192a',helmet:'#202639',
     stripe:'#fff9ec',number:'1',skin:'#cd8055',hair:'#30202a'};
   const [number,skin,hair]=roster[s.id]||['1','#b96943','#2d1b21'];
-  return {...uniforms[s.team],number,skin,hair};
+  return fireKit({...uniforms[s.team],number,skin,hair},s);
+}
+// Phase 4: a skater on fire (heat.js) glows. The pulse runs off the fire clock in eight
+// steps, so the renderer's color cache stays small.
+const hex=c=>[1,3,5].map(i=>parseInt(c.slice(i,i+2),16));
+const toHex=v=>'#'+v.map(x=>Math.round(Math.max(0,Math.min(255,x))).toString(16).padStart(2,'0')).join('');
+export function mix(a,b,t){const x=hex(a),y=hex(b);return toHex(x.map((v,i)=>v+(y[i]-v)*t))}
+export const fireLevel=s=>s?.fire>0?Math.round((.5+.5*Math.sin(s.fire*9))*7):-1;
+export function fireKit(base,s){
+  if(!(s?.fire>0))return base;
+  const pulse=fireLevel(s)/7;
+  return {...base,jersey:mix(base.jersey,'#ff8a1a',.32+.22*pulse),helmet:mix(base.helmet,'#ffb020',.45+.3*pulse),
+    trim:mix(base.trim,'#fff06a',.6),stripe:mix(base.stripe,'#ffd84a',.5),dark:mix(base.dark,'#ff5a14',.25*pulse)};
 }
 const shape=(t,p)=>Math.sign(t)*Math.pow(Math.abs(t),p);
 const local=(origin,[r,u,f])=>(x,y,z)=>[
@@ -50,7 +62,7 @@ function numeral(b,at,k,y,z,size){
 }
 const meshes=new Map(),unit=[[1,0,0],[0,1,0],[0,0,1]],zero=[0,0,0];
 function part(b,s,origin,axes,key,draw){
-  const id=s.team+'-'+s.id+'-'+key;
+  const fire=fireLevel(s),id=s.team+'-'+s.id+'-'+key+(fire>=0?'-fire'+fire:'');
   if(!meshes.has(id)){
     const source=new Batch();draw(source);meshes.set(id,source.data.slice());
   }

@@ -18,6 +18,8 @@ export const TOUCH_BUTTONS=[
 ];
 // In a fight the same buttons throw punches: the labels change, the actions don't.
 export const FIGHT_LABELS={shoot:'JAB',check:'HAY­MAKER',deke:'DODGE',pass:'GRAB'};
+// Phase 4: in an intermission USE takes the Zamboni's wheel, then finishes the drive.
+export const DRIVE_LABELS={offer:'DRIVE',driving:'DONE'};
 
 // ?touch=1 / ?touch=0 in the address: true or false, or null when the address doesn't say.
 export function touchOverride(win){
@@ -104,8 +106,8 @@ export function touchLayout(w,h){
 //   onLook(dx,dy)            a finger dragged on open ice (pixels)
 // Returns {enabled, move, setFanView(on), show(), hide(), reset(), layout()}.
 export function createTouchControls(win,doc,canvas,{onButton=()=>{},onLook=()=>{},enabled=isTouchDevice(win)}={}){
-  const api={enabled:false,move:[0,0],fan:false,visible:false,fight:null,
-    setFanView(){},setFight(){},show(){},hide(){},reset(){},layout(){return null}};
+  const api={enabled:false,move:[0,0],fan:false,visible:false,fight:null,drive:null,
+    setFanView(){},setFight(){},setDrive(){},show(){},hide(){},reset(){},layout(){return null}};
   if(!doc?.createElement||!doc.body)return api;
   const root=doc.createElement('div');root.id='touch-controls';root.className='touch-controls hidden';
   root.setAttribute('aria-hidden','true');
@@ -257,7 +259,17 @@ export function createTouchControls(win,doc,canvas,{onButton=()=>{},onLook=()=>{
     // Going into or out of a fight lets go of everything, so a held SHOOT doesn't jab.
     if((was==='fighting')!==(state==='fighting'))reset();
   }
-  Object.assign(api,{show,hide,reset,setFanView,setFight,layout});
+  // null, 'offer' (the Zamboni is out and you can drive it) or 'driving'. The stick steers
+  // and throttles; USE reads DRIVE, then DONE.
+  function setDrive(state){
+    state=state||null;if(state===api.drive)return;
+    api.drive=state;
+    buttons.interact.textContent=DRIVE_LABELS[state]||'USE';
+    buttons.interact.classList.toggle('drive',!!state);
+    buttons.interact.classList.toggle('urgent',state==='offer');
+    root.classList.toggle('driving',state==='driving');
+  }
+  Object.assign(api,{show,hide,reset,setFanView,setFight,setDrive,layout});
   win.addEventListener?.('resize',()=>{if(api.visible)layout()});
   win.addEventListener?.('orientationchange',()=>{if(api.visible)setTimeout(layout,250)});
   // A controller takes over: tuck the buttons away until the screen is touched again.

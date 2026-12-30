@@ -22,7 +22,7 @@ The original visual design uses a warm sunset, an open-air rink, colorful stands
 | Deke / switch stick side | Q / F |
 | Backward stance | Hold left Shift |
 | Drop the gloves after a big hit, or accept a fight | G |
-| Activate station | E |
+| Activate station, or drive the Zamboni between periods | E |
 | Fan view (the broadcast camera, TV view, outside Harbor Park) | V |
 | Fan phone | B |
 | Walk and rotate the view in fan mode (Harbor Park) | WASD and Q |
@@ -77,6 +77,7 @@ On a phone or tablet, on-screen controls appear by themselves. Turn the device s
 | Switch stick side | **FLIP** |
 | Backward stance | Hold **BACK** |
 | Station, order at a counter | **USE** |
+| Drive the Zamboni between periods | **DRIVE** (then the stick steers and throttles, **DONE** to finish) |
 | Fight | **FIGHT** appears after a big hit (it pulses when someone challenges you). In a fight the buttons become **JAB**, **HAYMAKER** (hold and release), **DODGE** and **GRAB**; the stick circles |
 | Fan view | The Fan view button, then the stick to walk and the banner buttons for TV, cheer, throw and turn |
 | Instant replay | **Replay** in the top bar (tap the screen to skip a replay) |
@@ -136,6 +137,18 @@ The bars show each fighter's balance (empty means down) and wind (punches, dodge
 **The penalty box.** The boxes sit across the ice from the benches, Harbor's on the left and Ember's on the right. The referee only calls obvious fouls: goaltender interference (30 seconds), losing a fight (30 seconds) and refusing one (10 seconds). Penalty time only counts down during live play, the scoreboard shows who's in the box, and a team a skater short sends its next skater to take the faceoff. You watch from the box until your time is up, then come back on through the box door. Penalties are wiped for a shootout. Outside a match, fights still happen but nobody goes to the box.
 
 Fights, challenges, dodges, haymakers, knockouts and penalties all go in `sim.feed`.
+
+## Match flow
+
+**The Zamboni.** After each period (and before overtime) the players head to the benches and the Zamboni comes out for a quick lap. Press E (controller: A, touch: **DRIVE**) while it's out to take the wheel. W and S are throttle and brake (reverse when stopped), A and D steer (touch: the stick). The intermission waits while you drive, for up to 25 seconds; press E again (touch: **DONE**) to finish early. Clean ice pays up to 30 coins, plus 10 more for 90% clean. Chaos pays too, up to 30 coins: bowling a net off its pegs (6), slamming the boards (2), flinging gear left on the ice (1 each) and donuts (1 every second and a half, but donuts scuff clean ice back up). The scuffed patches on the ice are what's still dirty. The nets go back on for the next faceoff.
+
+**Sudden-death chaos.** Overtime drops an extra puck from above every 10 seconds, up to 6 pucks. The first goal with any puck wins. A whistle resets to one puck for the faceoff and the dropped pucks come back right after. It's on by default; switch it in the pause menu (**Overtime: Chaos pucks / Classic**). The setting is saved in the browser, and a match that hasn't reached overtime picks up a change.
+
+**The heat meter.** Goals, big hits, trick shots, sending someone over the boards (through the glass, into a bench, a snowbank or the sin bin), crashing the goalie, dodging a punch and winning a fight fill the HEAT bar under stamina. When it's full you're on fire for 7 seconds: 12% faster, 12% harder shots with a flaming puck, 35% harder checks, free sprinting, glowing gear and flames at your skates. A goal while on fire adds 2 seconds. Taking a penalty halves your heat, and losing a fight or going to the box puts the fire out. The meter cools slowly when nothing happens. Computer skaters have heat meters too.
+
+**Rivalries.** Computer skaters remember who embarrassed them: scoring past them, laying them out, sending them over the boards or knocking them out. Enough of a grudge makes a rival, shown as **RIVAL** on their name tag. Rivals drop the gloves more often after a big hit, call you out when you skate close (answer with G, or skate away and take the 10-second minor), and the angriest ones skate after you for a hit. A rival who beats you in a fight lets it go; losing to you only makes it worse. Grudges fade over about a minute per level and reset each match.
+
+The Zamboni, puck drops, on-fire moments, rivalries and call-outs all go in `sim.feed`.
 
 ## Develop
 

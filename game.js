@@ -18,6 +18,10 @@ import {ReplayRecorder,Jumbotron,planReplay,sampleClip,replayTime,playbackRate,r
 import {CELEBRATIONS,signatureFor,nextCelebration,celebrationName,celebrationPose,celebrationCamera} from './celebrations.js';
 import {fightPrompt} from './fights.js';
 import {BOXES,BOX_SIDE,boxTime} from './penalties.js';
+import {zamboniFor,canDrive,driving,cleanShare,driveTimeLeft,zamboniCamera,drawZamboni,drawIceWear} from './zamboni.js';
+import {drawHeatFlair,drawPuckFire,heatState} from './heat.js';
+import {rivalryLevel,RIVAL} from './rivalries.js';
+import {chaosOvertime} from './overtime.js';
 
 const $=id=>document.getElementById(id),canvas=$('game');
 // Phase 7: the arena to open in. The backyard rink unless ?arena= or a saved pick says otherwise.
@@ -235,6 +239,19 @@ function setCelebration(id){
 }
 $('celebration-btn').onclick=()=>setCelebration(nextCelebration(celebrationPick));
 setCelebration(celebrationPick);
+// Phase 4: sudden-death chaos overtime (extra pucks) or a classic one. On unless switched off.
+let chaosOT=true;
+try{chaosOT=localStorage.getItem('biscuit-overtime')!=='classic'}catch{}
+function setOvertime(on){
+  chaosOT=!!on;
+  try{localStorage.setItem('biscuit-overtime',chaosOT?'chaos':'classic')}catch{}
+  // A match that hasn't reached overtime yet picks up the change.
+  if(sim.match&&sim.match.period<4)sim.match.chaosOT=chaosOT;
+  $('overtime-btn').textContent='Overtime: '+(chaosOT?'Chaos pucks':'Classic');
+  $('overtime-btn').setAttribute('aria-pressed',String(chaosOT));
+}
+$('overtime-btn').onclick=()=>setOvertime(!chaosOT);
+setOvertime(chaosOT);
 const jumbo=()=>jumboTarget===undefined?(jumboTarget=renderer.target(560,204)):jumboTarget;
 // The center scoreboard's two faces. Each corner list runs bottom-left, bottom-right,
 // top-right, top-left as seen by someone looking at that face.
@@ -494,7 +511,7 @@ function setMode(mode){
   pick=null;fans.props=[];sim.fanEvents=[];
   if(mode==='match'){
     sim.rng=(Math.random()*4294967296)>>>0||1;
-    sim.startMatch();
+    sim.startMatch({chaosOT});
   }else sim.startMode(mode);
   cameraState.reverse=0;effects.bursts=[];effects.chips=[];kick=0;
   if(fullReplay)endReplay();recorder.clear();jumbotron.clear();goalMoment=null;watchPhase=null;
@@ -558,7 +575,7 @@ function drawMap(){
       c.fillStyle=col;c.fill();c.strokeStyle='#10203b';c.lineWidth=2;c.stroke();
     }
     for(const s of [...sim.bots,...sim.goalies])marker(s,6,s.team?'#ff6654':'#65baff');
-    marker(sim.pucks[0],7,'#ffdc57');
+    for(const q of sim.pucks)marker(q,7,'#ffdc57');
   }else for(const st of stations){
     c.fillStyle=st.col;c.beginPath();c.arc(mx(st.pos[0]),mz(st.pos[2]),5.5,0,Math.PI*2);c.fill();
   }
@@ -598,6 +615,8 @@ function tick(dt){
   if(shopOpen&&page==='live'&&phonePhase!==sim.match?.phase)renderShop();
   if(fans.update(dt))showCoins();
   for(const reward of sim.fanEvents.splice(0)){
+    // Phase 4: the Zamboni pays with {n, why}.
+    if(typeof reward==='object'){fans.earn(reward.n,reward.why);showCoins();audio.hit(.4);continue}
     fans.earn(reward,reward===20?'Goal':'Goalie save');showCoins();
     if(reward===20&&pick!==null){
       if(sim.match?.lastScorer===pick){fans.earn(15,'Correct fan pick');showCoins()}
@@ -645,7 +664,9 @@ function tick(dt){
   const poke=pressed('poke')||pokeClick;pokeClick=false;
   if(poke)audio.hit(.3);
   pitch=clamp(pitch+((held.has(binds.aimUp)?1:0)-(held.has(binds.aimDown)?1:0))*dt*.65,-.16,.42);
-  sim.step(dt,{move,back:active('back'),shoot:shooting,pass:pressed('pass'),
+  // Raw stick for the Zamboni: steer on left and right, throttle on forward and back.
+  const drive=[Number(active('right'))-Number(active('left'))+padMove[0],Number(active('forward'))-Number(active('backward'))+padMove[1]];
+  sim.step(dt,{move,drive,interact:pressed('interact'),back:active('back'),shoot:shooting,pass:pressed('pass'),
     deke:pressed('deke'),dekeHeld:active('deke'),switch:pressed('switch'),poke,fight:pressed('fight'),chargingCheck:checking,checkRelease:checkReleased,checkPower,
     side:aimSide,pitch,viewYaw:camYaw});
   if(sim.shots>shotsBefore)audio.hit(.55+powerBefore*.45);
@@ -657,7 +678,7 @@ function placeLabel(el,p,vp,w,h,visible,nearby=false){
   if(xy){el.style.left=xy[0]+'px';el.style.top=xy[1]+'px';el.classList.toggle('near',nearby)}
 }
 const dynamicBatch=new Batch();
-let lastEvent='',kick=0;
+let lastEvent='',kick=0,flares=[];
 function render(dt){
   const p=sim.player;
   if(showPhysics){
@@ -688,6 +709,9 @@ function render(dt){
     const g=sim.chaos.glass[0],x=panelX(g.index),z=g.side*RINK.halfWidth;
     eye=[x+3.5,3.1,z-g.side*7.5];at=[x,1.6,z+g.side*1.8];
   }
+  // Intermission: follow the Zamboni (a chase camera while you drive it).
+  const zam=zamboniFor(sim);
+  if(zam&&!fanView)({eye,at}=zamboniCamera(zam));
   if(fanView){
     ({eye,at}=fanCamera(fan,sim.pucks[0],dt));
   }
@@ -738,6 +762,9 @@ function render(dt){
       else if(e.type==='knockout'){audio.slam(1.4);audio.roar(1.6)}
       else if(e.type==='fight')audio.roar(1);
       else if(e.type==='dodge')audio.scrape(.18,.12,2600);
+      else if(e.type==='on-fire'){audio.roar(1.2);flares.push({who:e.who,age:0})}
+      else if(e.type==='puck-drop')audio.hit(.7);
+      else if(e.type==='rivalry'&&e.target==='you')toast(e.who+' has a score to settle with you');
       else if(e.type==='penalty'&&e.boxed&&sim.match?.phase==='play')audio.whistle();
       // Match goals, glass and net crashes get the full screen; the rest go up on the Jumbotron.
       const h=highlightFor(e);
@@ -762,6 +789,7 @@ function render(dt){
     b.ring(x,.044,0,r+.22,r+.22,.075,'#ffbb3e',32);
   }
   if(sim.arena.crowd)drawCrowdMotion(b,sim.time,match?.phase==='goal'||sim.chaos.hype>0);
+  if(zam){drawIceWear(b,zam);drawZamboni(b,zam,sim.time)}
   for(const q of sim.chaos.props)drawProp(b,q);
   for(const net of sim.chaos.nets)if(net.off)drawLooseNet(b,net);
   if(p.stickBroken&&!fanView){
@@ -780,7 +808,15 @@ function render(dt){
   if(target)b.ring(target.pos[0],.035,target.pos[2],.85,.85,.075,'#edbb56',32);
   for(const goalie of sim.goalies)if(goalie.ragdoll)drawRagdoll(b,goalie);else drawGoalie(b,goalie,sim.time);
   if(sim.mode==='targets')drawTargets(b,sim.targetFlash);
-  for(const puck of sim.pucks)drawPuck(b,puck);
+  for(const puck of sim.pucks){drawPuck(b,puck);drawPuckFire(b,puck)}
+  // Phase 4: skaters on fire, and the flare when one catches fire.
+  for(const s of sim.skaters)if(s.fire>0&&!s.ragdoll&&!s.boxed)drawHeatFlair(b,posed(s,cel),sim.time);
+  flares=flares.filter(f=>(f.age+=paused?0:dt)<.8);
+  for(const f of flares){
+    const s=sim.skaters.find(k=>k.id===f.who);if(!s)continue;
+    const r=.6+f.age*6,w=.35*(1-f.age/.8);
+    b.ring(s.pos[0],.06,s.pos[2],r,r,w,'#ff7a1a',36);b.ring(s.pos[0],.062,s.pos[2],r*.8,r*.8,w*.6,'#fff06a',36);
+  }
   fans.draw(b);
   // The walking fans live on Harbor Park's concourse.
   if(fanView&&walkable())drawFans(b,fan,fans.team,sim.time,fans.celebrate>0,!fan.tv);
@@ -835,7 +871,10 @@ function render(dt){
     const pos=[s.pos[0],s.ragdoll?Math.max(...s.ragdoll.points.map(q=>q[1]))+.4:2.25,s.pos[2]],point=project(pos,vp,w,h);
     const overlap=point&&stationPoints.some(q=>Math.abs(q[0]-point[0])<100&&Math.abs(q[1]-point[1])<28);
     placeLabel(botLabels[i],pos,vp,w,h,(!fanView||fan.tv)&&!drawing&&!overlap&&Math.hypot(s.pos[0]-p.pos[0],s.pos[2]-p.pos[2])<18);
-    botLabels[i].textContent=s===target?'PASS · '+s.id:s.id;
+    // Phase 4: a bot with a grudge against you shows it.
+    const grudge=s.team!==p.team&&rivalryLevel(sim,s,p)>=RIVAL.rival;
+    botLabels[i].textContent=s===target?'PASS · '+s.id:grudge?s.id+' · RIVAL':s.id;
+    botLabels[i].classList.toggle('rival',grudge);
     botLabels[i].classList.toggle('pass-target',s===target);
     botLabels[i].style.borderColor=s.team?'#ff604e':'#569aff';
   });
@@ -847,13 +886,14 @@ function render(dt){
   $('box-line').textContent=match?sim.skaters.filter(s=>s.boxed).map(s=>'BOX  '+(s.id==='you'?'#9':s.id)+' '+(s.boxed.phase==='seated'?clockText(boxTime(s)):'')).join('   ').trim():'';
   const banner=!!match&&match.phase!=='play'&&(!fanView||match.phase==='final'||(fan.tv&&match.phase==='goal'));
   $('match-banner').classList.toggle('hidden',!banner);
-  $('match-banner').classList.toggle('draw-banner',drawing);
+  const drivingNow=driving(sim);
+  $('match-banner').classList.toggle('draw-banner',drawing||drivingNow);
   $('match-banner').classList.toggle('draw-now',drawing&&match.draw.live&&match.draw.reaction===null);
   $('match-banner').classList.toggle('draw-early',drawing&&match.draw.reaction<0);
   if(match){
     const seconds=Math.ceil(match.clock),clock=Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
     $('score-line').textContent=match.score.join(' – ');
-    $('match-clock').textContent=(match.period===4?'OT':'P'+match.period)+' · '+clock;
+    $('match-clock').textContent=(match.period===4?(match.chaosOT?'OT CHAOS':'OT'):'P'+match.period)+' · '+clock;
     if(banner){
       const team=match.lastScorer===0?'HARBOR':'EMBER';
       const message=drawing?(match.draw.reaction!==null?(match.draw.reaction<0?'Too early!':'Got it!'):match.draw.live?'Draw!':'Wait for drop'):
@@ -871,7 +911,8 @@ function render(dt){
         $('match-kicker').textContent=match.stop?.reason==='glass'?'WHISTLE  /  NEW PANEL GOING IN':
           pen?'GOALTENDER INTERFERENCE  /  '+(pen.player==='you'?'#9  YOU':pen.player):'WHISTLE  /  RESETTING THE NET';
       }
-      $('match-message').textContent=message;
+      if(match.phase==='intermission')$('match-kicker').textContent=intermissionKicker(match);
+      $('match-message').textContent=drivingNow?Math.round(cleanShare(zam)*100)+'% clean':message;
       $('rematch-btn').classList.toggle('hidden',match.phase!=='final');
     }
   }
@@ -883,9 +924,13 @@ function render(dt){
   if(near)$('prompt-text').textContent='Start '+near.label.toLowerCase();
   $('speed').textContent=Math.round(Math.hypot(p.vel[0],p.vel[2])*2.23693629);
   $('stamina-value').textContent=Math.round(p.stamina*100)+'%';$('stamina-fill').style.width=p.stamina*100+'%';
+  const heat=heatState(p);
+  $('heat-value').textContent=heat.on?'ON FIRE':Math.round(heat.heat*100)+'%';$('heat-fill').style.width=heat.heat*100+'%';
+  $('heat-fill').classList.toggle('on-fire',heat.on);document.body?.classList?.toggle('on-fire',heat.on&&!fanView);
+  touch.setDrive?.(fanView?null:drivingNow?'driving':canDrive(sim)?'offer':null);
   updateFightHud(p);
   $('stride').textContent=p.boxed?(p.boxed.phase==='seated'?'IN THE BOX  '+clockText(boxTime(p)):'TO THE BOX'):p.fight?'FIGHTING':p.stickBroken?'NO STICK  /  GO TO BENCH':p.outside?'CLIMBING BACK':dazed(p)?'DAZED':injuryLoad(p)>0?'SHAKEN UP':
-    p.exhausted?'RECOVERING':p.sprint?'SPRINTING':Math.hypot(p.vel[0],p.vel[2])>1?'GLIDING':'READY';
+    p.fire>0?'ON FIRE':p.exhausted?'RECOVERING':p.sprint?'SPRINTING':Math.hypot(p.vel[0],p.vel[2])>1?'GLIDING':'READY';
   const saved=sim.goalies.find(g=>g.saveAge<1.08&&g.saveKind);
   $('save-pop').classList.toggle('hidden',!saved||drawing||match?.phase==='goal');
   if(saved){
@@ -920,6 +965,15 @@ function render(dt){
   $('reticle').style.display=xy&&!fanView&&sim.owned('you')?'block':'none';
   if(sim.eventTime>0&&(!fanView||fan.tv&&sim.lastEvent!=='Poke check')&&sim.lastEvent!=='Goalie save'&&!(fanView&&sim.lastEvent.startsWith('Draw'))&&!sim.lastEvent.startsWith('Big hit on')&&sim.lastEvent!==lastEvent&&!(match&&sim.lastEvent==='Goal!')){lastEvent=sim.lastEvent;toast(lastEvent)}
   if(sim.eventTime<=0)lastEvent='';
+}
+// Phase 4: what the intermission banner says about the Zamboni and the coming overtime.
+function intermissionKicker(match){
+  const z=zamboniFor(sim),key=k=>touch.visible?'TAP '+k:padSeen?'PRESS A':'PRESS '+pretty(binds.interact);
+  const next=match.period===4&&match.chaosOT?'SUDDEN DEATH CHAOS NEXT  /  ':match.period===4?'SUDDEN DEATH NEXT  /  ':'';
+  if(!z)return next+'BISCUIT BRAWL LIVE';
+  if(z.driver==='you')return 'ZAMBONI  /  '+Math.ceil(driveTimeLeft(z))+' s  /  '+key('DONE')+' TO FINISH'+(z.chaos?'  /  CHAOS +'+z.chaos:'');
+  if(z.driver==='done')return next+'ZAMBONI  /  +'+(z.coins+z.chaos)+' COINS';
+  return next+(canDrive(sim)?'ZAMBONI ON THE ICE  /  '+key('DRIVE')+' TO DRIVE IT':'ZAMBONI ON THE ICE');
 }
 const clockText=n=>Math.floor(n/60)+':'+String(n%60).padStart(2,'0');
 // Phase 3: the fight HUD (balance and wind for both fighters) and the challenge prompt.

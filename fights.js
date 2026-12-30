@@ -36,6 +36,8 @@ export function noteBigHit(sim,victim,hitter,power){
   f.grudges.push(g);
   return g;
 }
+// How much a holds against b (rivalries.js writes sim.rivals; read here without an import).
+export const grudge=(sim,a,b)=>sim.rivals?.[a.id]?.[b.id]||0;
 const pair=(g,a,b)=>g.hitter===a&&g.victim===b||g.hitter===b&&g.victim===a;
 const other=(g,id)=>g.hitter===id?g.victim:g.hitter;
 // The skater s could challenge right now, if anyone.
@@ -295,8 +297,9 @@ export function updateFights(sim,dt,input={},isLive=live(sim)){
     if(!canFight(h)||!canFight(v)||dist(h,v)>FIGHT.reach)continue;
     g.wait-=dt;if(g.wait>0)continue;
     g.rolled=true;
-    if(!human(sim,v)&&sim.random()<.32){challenge(sim,v,h);return}
-    if(!human(sim,h)&&sim.random()<.12){challenge(sim,h,v);return}
+    // Phase 4 rivalries (rivalries.js): a grudge makes dropping the gloves likelier.
+    if(!human(sim,v)&&sim.random()<Math.min(.85,.32+.16*grudge(sim,v,h))){challenge(sim,v,h);return}
+    if(!human(sim,h)&&sim.random()<Math.min(.85,.12+.16*grudge(sim,h,v))){challenge(sim,h,v);return}
   }
 }
 // What the HUD should show the player about fights right now.

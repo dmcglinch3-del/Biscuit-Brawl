@@ -35,7 +35,8 @@ export function injuryLoad(s){
   const j=s.injury;if(!j||!(j.time>0))return 0;
   return j.severity*clamp(j.time/j.dur,0,1);
 }
-export function speedFactor(s){return 1-.42*injuryLoad(s)}
+// Phase 4: a skater on fire (heat.js) skates 12% faster.
+export function speedFactor(s){return (1-.42*injuryLoad(s))*(s.fire>0?1.12:1)}
 export const dazed=s=>injuryLoad(s)>.32;
 export const limping=s=>!!s.injury&&s.injury.time>0&&s.injury.limp;
 
@@ -214,7 +215,7 @@ function checkGoalies(sim){
     }
   }
 }
-function updateNets(sim,dt){
+export function updateNets(sim,dt){
   for(const n of chaos(sim).nets){
     if(!n.off)continue;
     n.offset=add(n.offset,mul(n.vel,dt));n.vel=mul(n.vel,Math.exp(-2.6*dt));
@@ -223,7 +224,7 @@ function updateNets(sim,dt){
     n.offset[0]=clamp(n.offset[0]*n.dir,-.6,2.1)*n.dir;n.offset[2]=clamp(n.offset[2],-3,3);
   }
 }
-function updateProps(sim,dt){
+export function updateProps(sim,dt){
   const c=chaos(sim);
   for(const q of c.props){
     q.life+=dt;q.vel[1]-=9.8*dt;q.pos=add(q.pos,mul(q.vel,dt));q.yaw+=q.spin*dt;q.roll+=q.rollSpin*dt;
