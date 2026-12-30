@@ -227,7 +227,7 @@ body.touch-ui{--tb:60px;-webkit-user-select:none;user-select:none;-webkit-touch-
 @media(max-height:520px){body.touch-ui{--tb:48px}}
 body.touch-ui #game{height:100dvh}
 body.touch-ui .touch-only{display:flex}
-body.touch-ui .quickkeys,body.touch-ui .poke-btn,body.touch-ui #look-btn,body.touch-ui #controls-btn,body.touch-ui .tips,body.touch-ui .speed-block{display:none!important}
+body.touch-ui:not(.touch-off) .quickkeys,body.touch-ui:not(.touch-off) .poke-btn,body.touch-ui:not(.touch-off) #look-btn,body.touch-ui:not(.touch-off) #controls-btn,body.touch-ui:not(.touch-off) .tips,body.touch-ui:not(.touch-off) .speed-block{display:none!important}
 body.touch-ui .topbar{height:calc(var(--tb) + env(safe-area-inset-top));padding:env(safe-area-inset-top) max(10px,env(safe-area-inset-right)) 0 max(10px,env(safe-area-inset-left));gap:8px;overflow-x:auto;scrollbar-width:none}
 body.touch-ui .topbar nav{gap:4px}
 body.touch-ui .topbar nav button{padding:6px 8px;font-size:11px;white-space:nowrap}

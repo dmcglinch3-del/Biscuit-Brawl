@@ -1,4 +1,5 @@
 import {clamp} from './geometry.js';
+import {initChaos} from './hits.js';
 
 const FIELDS=['time','spectating','mode','match','player','bots','goalies','pucks','rng','viewYaw','score','shots',
   'targetHits','targetFlash','savesFaced','stationTimer','shootDown','chargeTime','shotCharge',
@@ -15,7 +16,11 @@ export function restoreState(sim,state){
     !Array.isArray(state.goalies)||!Array.isArray(state.pucks))throw Error('Invalid simulation snapshot');
   const next=copy(state);
   for(const key of FIELDS){if(key in next)sim[key]=next[key];else delete sim[key]}
-  sim.goalie=sim.goalies[0];sim.impacts=[];sim.fanEvents=[];
+  // Snapshots from before Phase 1 have no arena state; start from an intact arena
+  // so the renderer never reads a missing sim.chaos.
+  if(!sim.chaos){const feed=sim.feed;initChaos(sim);if(feed)sim.feed=feed}
+  // Effects still queued from the predicted steps belong to a timeline we just discarded.
+  sim.goalie=sim.goalies[0];sim.impacts=[];sim.fanEvents=[];sim.shatters=[];
 }
 // Buffer fixed-tick inputs until a server acknowledges them. Transport is intentionally separate.
 export class PredictionBuffer{
@@ -36,7 +41,7 @@ export class PredictionBuffer{
     restoreState(sim,state);
     sim.replaying=true;
     try{for(const c of this.pending)sim.step(this.step,c.input)}
-    finally{sim.replaying=false;sim.impacts=[];sim.fanEvents=[]}
+    finally{sim.replaying=false;sim.impacts=[];sim.fanEvents=[];sim.shatters=[]}
     return this.pending.length;
   }
 }

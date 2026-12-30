@@ -120,6 +120,8 @@ test('deke with no direction juggles the puck, and a shot while it is up bats it
   step(calm.sim,{deke:true,dekeHeld:true});
   step(calm.sim,{},Math.round(JUGGLE_PERIOD*1.2/DT));
   assert.equal(calm.s.trick,null);assert.equal(calm.p.owner,'you');
+  step(calm.sim);
+  assert.ok(Math.abs(calm.p.pos[1]-.1)<.02,'the puck is back on the ice, at '+calm.p.pos[1]);
 });
 test('goalies read trick shots a beat late',()=>{
   const reaction=trick=>{
@@ -138,4 +140,20 @@ test('getting knocked down mid-trick drops the puck, and trick state survives sn
   assert.equal(s.trick,null);
   restoreState(sim,snap);
   assert.equal(sim.player.trick.kind,'cradle');assert.ok(sim.player.trickLift>0);
+});
+
+test('a whistle clears any trick, so nobody starts the faceoff mid-spin',()=>{
+  const {sim,s}=carry({match:true});
+  const side=right(s.yaw);
+  step(sim,{move:side,deke:true});
+  assert.equal(s.trick?.kind,'spin');
+  step(sim,{move:side},10);
+  assert.ok(Math.abs(s.spinYaw)>0);
+  // A net comes off: whistle, stoppage, then the faceoff reset.
+  sim.match.stop={reason:'net',delay:0};
+  step(sim,{},2);
+  assert.equal(sim.match.phase,'stoppage');
+  for(let i=0;i<400&&sim.match.phase==='stoppage';i++)step(sim);
+  assert.equal(sim.match.phase,'faceoff');
+  assert.equal(s.trick,null);assert.equal(s.spinYaw,0);assert.equal(s.trickLift,0);
 });

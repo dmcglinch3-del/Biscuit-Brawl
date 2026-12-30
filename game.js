@@ -276,14 +276,16 @@ try{
   for(const k in padDefaults)if(Number.isInteger(saved.pad?.[k])&&saved.pad[k]>=0&&saved.pad[k]<28)pads[k]=saved.pad[k];
 }catch{}
 const saveBinds=()=>{try{localStorage.setItem('rinkside-bindings',JSON.stringify({keys:binds,pad:pads}))}catch{}};
-const held=new Set(),edges=new Set(),padHeld=new Set(),padEdges=new Set();
+// Keyboard/mouse, controller and touch buttons each keep their own held state, so letting
+// go of one never releases an action another is still holding.
+const held=new Set(),edges=new Set(),padHeld=new Set(),padEdges=new Set(),touchHeld=new Set();
 let paused=false,menuOpen=false,rebinding=null,tab='keys',pitch=0,camYaw=sim.player.yaw,last=0,acc=0,near=null,toastTimer=0,checkHeld=0;
 const cameraState={yaw:sim.player.yaw,lookYaw:sim.player.yaw};
 let aimSide=0,padTurn=0,showPhysics=false;
 let padMove=[0,0],padLook=0,padSeen=false,checkReleased=false,checkPower=0,previousShoot=false,padValues=[];
 const pretty=k=>k.replace('Key','').replace('Digit','').replace('Mouse0','LMB').replace('Mouse2','RMB').replace('ShiftLeft','L Shift').replace('ShiftRight','R Shift').replace('Space','Space').replace('Arrow','');
 function toast(s){$('toast').textContent=s;$('toast').classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').classList.remove('show'),1800)}
-function clearInput(){touch?.reset();held.clear();edges.clear();padHeld.clear();padEdges.clear();checkHeld=0;checkReleased=false;previousShoot=false;sim.shootDown=false;sim.chargeTime=0;sim.player.quickRelease=null}
+function clearInput(){touch?.reset();held.clear();touchHeld.clear();edges.clear();padHeld.clear();padEdges.clear();checkHeld=0;checkReleased=false;previousShoot=false;sim.shootDown=false;sim.chargeTime=0;sim.player.quickRelease=null}
 function down(code){
   if(rebinding&&tab==='keys'){
     binds[rebinding]=code;saveBinds();rebinding=null;renderControls();return;
@@ -291,9 +293,13 @@ function down(code){
   if(!held.has(code))edges.add(code);held.add(code);
 }
 function up(code){held.delete(code)}
-// Phone and tablet controls: buttons press the bound key for their action, the stick adds to the analog move.
+// Phone and tablet controls: buttons hold their action (as if its key were down), the stick adds to the analog move.
 const touch=createTouchControls(window,document,canvas,{
-  onButton:(action,isDown)=>isDown?down(binds[action]):up(binds[action]),
+  onButton:(action,isDown)=>{
+    if(!isDown){touchHeld.delete(action);return}
+    if(!active(action))edges.add(binds[action]);
+    touchHeld.add(action);
+  },
   onLook:(dx,dy)=>{
     if(menuOpen||paused||shopOpen||fanView||sim.match?.phase==='faceoff')return;
     cameraState.lookYaw-=dx*.0062;pitch=clamp(pitch-dy*.0038,-.16,.42);
@@ -374,7 +380,7 @@ function pollPad(dt){
   if(!paused&&!menuOpen){pitch=clamp(pitch+padLook*dt*.65,-.16,.42);cameraState.lookYaw-=padTurn*dt*2.5}
   if(!padSeen){padSeen=true;toast('Controller connected')}
 }
-const active=k=>held.has(binds[k])||(k!=='forward'&&k!=='backward'&&k!=='left'&&k!=='right'&&padHeld.has(pads[k]));
+const active=k=>held.has(binds[k])||touchHeld.has(k)||(k!=='forward'&&k!=='backward'&&k!=='left'&&k!=='right'&&padHeld.has(pads[k]));
 const pressed=k=>edges.has(binds[k])||padEdges.has(pads[k]);
 function renderControls(){
   const list=$('control-list');list.replaceChildren();

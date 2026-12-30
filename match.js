@@ -2,7 +2,8 @@ import {add,sub,mul,norm,clamp,angleDelta} from './geometry.js';
 import {RINK} from './rink.js';
 
 import {resetKeeper} from './goalies.js';
-import {clearHitState,repairArena,chaos,speedFactor,benchTarget} from './hits.js';
+import {clearHitState,repairArena,chaos,speedFactor,benchTarget,netOff} from './hits.js';
+import {clearTrick} from './tricks.js';
 const flat=v=>[v[0],0,v[2]];
 const dist=(a,b)=>Math.hypot(a[0]-b[0],a[2]-b[2]);
 const positions=[
@@ -19,7 +20,7 @@ function resetFaceoff(sim){
     s.stamina=1;s.exhausted=false;s.sprint=false;
     s.checkCooldown=s.recovery=s.steer=s.turnRate=s.strideWeight=s.aiHold=s.edge=s.deke=s.dekeReturn=0;
     s.side=s.stickSide=1;s.quickRelease=null;s.drive=0;s.skid=false;
-    clearHitState(s);
+    clearHitState(s);clearTrick(s);
   }
   const m=sim.match;
   // Stoppages give time to replace glass, re-peg the nets and hand out new sticks.
@@ -42,9 +43,12 @@ export function advanceMatch(sim,dt,input={}){
   const m=sim.match;if(!m)return false;
   if(m.phase==='play'){
     // A broken pane or a dislodged net blows the whistle once the body has landed.
-    if(m.stop&&(m.stop.delay-=dt)<=0){
+    // Play stops the simulation, so a skater still flying over the boards or onto
+    // the bench would freeze in mid-air: hold the whistle until they come down.
+    if(m.stop&&(m.stop.delay-=dt)<=0&&!sim.skaters.some(s=>s.ragdoll?.escape)){
       m.phase='stoppage';m.timer=m.stop.reason==='glass'?3.8:3;
-      if(m.stop.penalty)(m.penalties||(m.penalties=[])).push({...m.stop.penalty,period:m.period,clock:Math.round(m.clock)});
+      const calls=m.stop.penalties||(m.stop.penalty?[m.stop.penalty]:[]);
+      for(const call of calls)(m.penalties||(m.penalties=[])).push({...call,period:m.period,clock:Math.round(m.clock)});
       return false;
     }
     m.clock=Math.max(0,m.clock-dt);
@@ -148,7 +152,10 @@ export function updateMatchBots(sim,dt){
         sim.shoot(sh,p,aim,31,1.1/flight+4.9*flight);
       }
     }
-    if(m.timer<=0||(!p.owner&&p.life>1.5))finishShootoutAttempt(sim,false);
+    // Crashing the goalie knocks the net off, and an open net can't count a goal:
+    // the attempt is over, no goal, instead of running out the clock at an empty net.
+    const attacked=so.team===0?1:-1;
+    if(m.timer<=0||(!p.owner&&p.life>1.5)||netOff(sim,attacked))finishShootoutAttempt(sim,false);
     return;
   }
   if(m.phase!=='play')return;

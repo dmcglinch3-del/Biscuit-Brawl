@@ -15,11 +15,18 @@ export const TOUCH_BUTTONS=[
   {action:'interact',label:'USE',size:'small',fan:true},
 ];
 
+// ?touch=1 / ?touch=0 in the address: true or false, or null when the address doesn't say.
+export function touchOverride(win){
+  try{
+    const force=/[?&]touch=([01])/.exec(win?.location?.search||'');
+    return force?force[1]==='1':null;
+  }catch{return null}
+}
 // Decide whether to show touch controls. ?touch=1 / ?touch=0 in the address forces it either way.
 export function isTouchDevice(win){
   try{
-    const force=/[?&]touch=([01])/.exec(win?.location?.search||'');
-    if(force)return force[1]==='1';
+    const force=touchOverride(win);
+    if(force!==null)return force;
     if(win?.matchMedia?.('(pointer: coarse)')?.matches)return true;
     return (win?.navigator?.maxTouchPoints||0)>0&&!!win?.matchMedia?.('(hover: none)')?.matches;
   }catch{return false}
@@ -222,9 +229,11 @@ export function createTouchControls(win,doc,canvas,{onButton=()=>{},onLook=()=>{
 
   function show(){
     api.enabled=true;api.visible=true;
-    doc.body.classList.add('touch-ui');root.classList.remove('hidden');layout();
+    doc.body.classList.add('touch-ui');doc.body.classList.remove('touch-off');root.classList.remove('hidden');layout();
   }
-  function hide(){reset();api.visible=false;root.classList.add('hidden')}
+  // Hidden for a controller: touch-off brings back the HUD that touch-ui tucks away
+  // (speed, quick keys, controls button) while keeping the phone-sized layout.
+  function hide(){reset();api.visible=false;root.classList.add('hidden');doc.body.classList.add('touch-off')}
   function setFanView(on){
     api.fan=!!on;root.classList.toggle('fan',api.fan);doc.body.classList.toggle('touch-fan',api.fan);
     reset();if(api.visible)layout();
@@ -234,8 +243,11 @@ export function createTouchControls(win,doc,canvas,{onButton=()=>{},onLook=()=>{
   win.addEventListener?.('orientationchange',()=>{if(api.visible)setTimeout(layout,250)});
   // A controller takes over: tuck the buttons away until the screen is touched again.
   win.addEventListener?.('gamepadconnected',()=>{if(api.visible)hide()});
-  // A touchscreen laptop or a phone the media queries missed: show on first real touch.
-  win.addEventListener?.('touchstart',()=>{if(!api.visible&&!api.enabled)show()},{passive:true,once:true});
+  // A touchscreen laptop or a phone the media queries missed: show on a real touch.
+  // This also brings the controls back after a controller, wherever the screen is touched.
+  // ?touch=0 in the address always wins.
+  const forcedOff=touchOverride(win)===false;
+  win.addEventListener?.('touchstart',()=>{if(!api.visible&&!forcedOff)show()},{passive:true});
   if(enabled)show();
   return api;
 }

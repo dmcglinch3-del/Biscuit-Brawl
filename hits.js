@@ -177,8 +177,12 @@ function crashGoalie(sim,g,s,closing,n){
   const penalty=attacker&&!s.ragdoll&&(s.check>0||closing>8.4);
   feed(sim,'goalie',{who:s.id,goalie:g.id,penalty});
   sim.emit(penalty?'Goaltender interference':'Goalie down!');
-  if(sim.mode==='match'&&sim.match?.phase==='play'&&!sim.match.stop){
-    sim.match.stop={reason:'net',delay:.9,penalty:penalty?{team:s.team,player:s.id,call:'Goaltender interference'}:null};
+  if(sim.mode==='match'&&sim.match?.phase==='play'){
+    // One whistle covers everything before it, but every call still goes on the sheet.
+    const m=sim.match,call=penalty?{team:s.team,player:s.id,call:'Goaltender interference'}:null;
+    if(!m.stop)m.stop={reason:'net',delay:.9,penalty:call};
+    else if(call&&!m.stop.penalty)m.stop.penalty=call;
+    if(call)(m.stop.penalties||(m.stop.penalties=[])).push(call);
   }
 }
 function checkGoalies(sim){
