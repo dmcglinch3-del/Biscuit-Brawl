@@ -1460,7 +1460,7 @@ function render(dt){
   $('stride').textContent=p.boxed?(p.boxed.phase==='seated'?'IN THE BOX  '+clockText(boxTime(p)):'TO THE BOX'):p.fight?'FIGHTING':p.stickBroken?'NO STICK  /  GO TO BENCH':p.outside?'CLIMBING BACK':dazed(p)?'DAZED':injuryLoad(p)>0?'SHAKEN UP':
     p.fire>0?'ON FIRE':p.exhausted?'RECOVERING':p.sprint?'SPRINTING':Math.hypot(p.vel[0],p.vel[2])>1?'GLIDING':'READY';
   const saved=sim.goalies.find(g=>g.saveAge<1.08&&g.saveKind);
-  $('save-pop').classList.toggle('hidden',!saved||drawing||match?.phase==='goal');
+  $('save-pop').classList.toggle('hidden',!saved||drawing||match?.phase==='goal'||match?.phase==='intermission');
   if(saved){
     $('save-name').textContent=saved.saveKind+' save!';
     $('save-info').textContent=(saved.team?'EMBER':'HARBOR')+'  /  '+(saved.leveled?'LEVEL UP  ':'LV ')+saved.level+'  /  '+saved.stops+(saved.stops===1?' SAVE':' SAVES');
