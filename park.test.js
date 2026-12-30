@@ -46,7 +46,8 @@ test('close-range shot matrix has both real saves and beatable openings',()=>{
     s.step(DT,{side});for(let i=0;i<150&&s.match.phase==='play'&&!s.savesFaced;i++)s.step(DT);
     saves+=s.savesFaced;goals+=s.match.score[0];
   }
-  assert.ok(saves>=9&&goals>=7);
+  // Goalies were eased after the Phase 1 playtest: 8 saves and 16 goals here, was 10 and 14.
+  assert.ok(saves>=7&&goals>=7,`saves ${saves}, goals ${goals}`);
 });
 test('a visitor can walk from spawn to a counter, gate and exterior loop',()=>{
   const f=makeFan();

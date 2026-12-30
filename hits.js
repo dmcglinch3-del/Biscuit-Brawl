@@ -1,5 +1,5 @@
 import {add,sub,mul,dot,norm,clamp} from './geometry.js';
-import {RINK,constrainPoint,STRAIGHT,BENCHES,BENCH_SIDE,BENCH_SEAT,STANDS,benchAt} from './rink.js';
+import {RINK,constrainPoint,STRAIGHT,BENCHES,BENCH_SIDE,BENCH_SEAT,STAND_FRONT,STAND_ROW,standFloor,benchAt} from './rink.js';
 import {createRagdoll,stepRagdoll} from './ragdoll.js';
 
 // Phase 1: bigger hits. Injuries, glass, bench launches, goalie crashes and broken sticks
@@ -91,7 +91,8 @@ function launchRagdoll(s,dv,flip=0){
 function launch(sim,s,kind,side,dir,power){
   const rag=s.ragdoll;if(!rag)return;
   const glass=kind==='glass';
-  rag.escape={kind,side,limit:glass?STANDS:BENCH_SEAT+.65};
+  // Glass sends the skater over the walkway into the first two rows of seats.
+  rag.escape={kind,side,limit:glass?STAND_FRONT+2*STAND_ROW:BENCH_SEAT+.65};
   rag.maxAge=glass?3.4:2.8;
   const out=glass?6.2+clamp(power-HIT.glass,0,6)*.25:4.4;
   launchRagdoll(s,[dir[0]*1.2,glass?4.6:3.6,side*out],glass?4.5:3.2);
@@ -133,6 +134,8 @@ export function onRecover(sim,s,rag){
   const side=rag.escape.side;
   s.outside={kind:rag.escape.kind,side,t:0,from:[...s.pos]};
   s.pos[2]=side*Math.max(Math.abs(s.pos[2]),RINK.halfWidth+.9);
+  // Through the glass they end up standing on a seat, not under the stands.
+  s.pos[1]=rag.escape.kind==='glass'?standFloor(Math.abs(s.pos[2])):0;
   s.outside.from=[...s.pos];
   s.vel=[0,0,0];s.stun=9;
 }
@@ -144,7 +147,7 @@ function updateOutside(sim,s,dt){
   if(sim.mode==='match'&&o.kind==='glass')return; // play stops; the next faceoff brings everyone back
   if(o.t<wait)return;
   const k=clamp((o.t-wait)/CLIMB,0,1),to=landingSpot(s);
-  s.pos=add(o.from,mul(sub(to,o.from),k));s.pos[1]=Math.sin(k*Math.PI)*1.45;
+  s.pos=add(o.from,mul(sub(to,o.from),k));s.pos[1]=o.from[1]*(1-k)+Math.sin(k*Math.PI)*1.45;
   s.yaw=o.side>0?Math.PI:0;
   if(k>=1){s.pos=to;s.outside=null;s.stun=.25;s.recovery=1;if(s.id==='you')sim.emit('Back on the ice')}
 }

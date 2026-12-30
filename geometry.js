@@ -35,6 +35,19 @@ export function color(hex){
   const n=parseInt(hex.replace('#',''),16),c=[(n>>16&255)/255,(n>>8&255)/255,(n&255)/255];
   colorCache.set(hex,c);return c;
 }
+// actors.js draws through Object.create(batch) views; write to the batch that owns the buffer.
+function owner(b){while(b&&!Object.hasOwn(b,'buffer'))b=Object.getPrototypeOf(b);return b}
+// Unit-sphere grid (rings+1 by segments+1 corners), shared by every ellipsoid with that detail.
+const IDENTITY=[[1,0,0],[0,1,0],[0,0,1]],sphereCache=new Map();let scratch=new Float64Array(1024);
+function unitSphere(segments,rings){
+  const key=segments*1000+rings;let g=sphereCache.get(key);if(g)return g;
+  g=new Float64Array((rings+1)*(segments+1)*3);
+  for(let j=0;j<=rings;j++)for(let i=0;i<=segments;i++){
+    const a=2*Math.PI*i/segments,b=-Math.PI/2+Math.PI*j/rings,k=(j*(segments+1)+i)*3;
+    g[k]=Math.cos(b)*Math.cos(a);g[k+1]=Math.sin(b);g[k+2]=Math.cos(b)*Math.sin(a);
+  }
+  sphereCache.set(key,g);return g;
+}
 // All geometry is batched into interleaved position, normal and color vertices.
 export class Batch{
   constructor(){this.buffer=new Float32Array(16384);this.used=0}
@@ -69,29 +82,45 @@ export class Batch{
     const q=[at(-1,-1,-1),at(1,-1,-1),at(1,1,-1),at(-1,1,-1),at(-1,-1,1),at(1,-1,1),at(1,1,1),at(-1,1,1)];
     [[0,3,2,1],[4,5,6,7],[0,4,7,3],[1,2,6,5],[3,7,6,2],[0,1,5,4]].forEach(f=>this.quad(...f.map(i=>q[i]),col));
   }
+  // Each corner of the grid is computed once and written straight into the buffer.
+  // Fan view draws about 130 of these a frame, and the old version, which built four
+  // corners per quad from small arrays, cost about as much as every skater put together.
   ellipsoid(p,s,col,segments=10,rings=7,axes=null){
-    const [u,v,w]=axes||[[1,0,0],[0,1,0],[0,0,1]];
-    const point=(a,b)=>{
-      const n=[Math.cos(b)*Math.cos(a),Math.sin(b),Math.cos(b)*Math.sin(a)];
-      return [add(p,add(mul(u,n[0]*s[0]),add(mul(v,n[1]*s[1]),mul(w,n[2]*s[2])))),
-        norm(add(mul(u,n[0]/s[0]),add(mul(v,n[1]/s[1]),mul(w,n[2]/s[2]))))];
-    };
-    for(let j=0;j<rings;j++)for(let i=0;i<segments;i++){
-      const a=2*Math.PI*i/segments,b=-Math.PI/2+Math.PI*j/rings,da=2*Math.PI/segments,db=Math.PI/rings;
-      const [p0,n0]=point(a,b),[p1,n1]=point(a+da,b),[p2,n2]=point(a+da,b+db),[p3,n3]=point(a,b+db);
-      this.tri(p0,p1,p2,col,n0,n1,n2);this.tri(p0,p2,p3,col,n0,n2,n3);
+    const [u,v,w]=axes||IDENTITY,c=color(col),g=unitSphere(segments,rings),W=segments+1,count=g.length/3;
+    if(scratch.length<count*6)scratch=new Float64Array(count*12);
+    const P=scratch;
+    for(let k=0;k<count;k++){
+      const x=g[k*3],y=g[k*3+1],z=g[k*3+2],sx=x*s[0],sy=y*s[1],sz=z*s[2],nx=x/s[0],ny=y/s[1],nz=z/s[2];
+      const o=k*6;
+      P[o]=p[0]+u[0]*sx+v[0]*sy+w[0]*sz;P[o+1]=p[1]+u[1]*sx+v[1]*sy+w[1]*sz;P[o+2]=p[2]+u[2]*sx+v[2]*sy+w[2]*sz;
+      const a=u[0]*nx+v[0]*ny+w[0]*nz,b=u[1]*nx+v[1]*ny+w[1]*nz,d=u[2]*nx+v[2]*ny+w[2]*nz,l=1/(Math.hypot(a,b,d)||1);
+      P[o+3]=a*l;P[o+4]=b*l;P[o+5]=d*l;
     }
+    const t=owner(this);let i=t.used;t.reserve(i+rings*segments*54);const buf=t.buffer;
+    const put=k=>{const o=k*6;buf[i++]=P[o];buf[i++]=P[o+1];buf[i++]=P[o+2];buf[i++]=P[o+3];buf[i++]=P[o+4];buf[i++]=P[o+5];buf[i++]=c[0];buf[i++]=c[1];buf[i++]=c[2]};
+    for(let j=0;j<rings;j++)for(let q=0;q<segments;q++){
+      const k0=j*W+q,k1=k0+1,k2=k1+W,k3=k0+W;
+      put(k0);put(k1);put(k2);put(k0);put(k2);put(k3);
+    }
+    t.used=i;
   }
+  // Same triangles as before (including the side normals' order), built without temporary arrays.
   tube(a,b,ra,rb,col,seg=8){
-    const axis=norm(sub(b,a)),u=norm(cross(axis,Math.abs(axis[1])>.9?[1,0,0]:[0,1,0])),v=cross(axis,u);
-    for(let i=0;i<seg;i++){
-      const n=t=>add(mul(u,Math.cos(t)),mul(v,Math.sin(t)));
-      const n0=n(2*Math.PI*i/seg),n1=n(2*Math.PI*(i+1)/seg);
-      const p0=add(a,mul(n0,ra)),p1=add(a,mul(n1,ra)),p2=add(b,mul(n1,rb)),p3=add(b,mul(n0,rb));
-      this.tri(p0,p1,p2,col,n0,n1,n1);this.tri(p0,p2,p3,col,n0,n1,n0);
-      this.tri(a,p1,p0,col,mul(axis,-1),mul(axis,-1),mul(axis,-1));
-      this.tri(b,p3,p2,col,axis,axis,axis);
+    const axis=norm(sub(b,a)),u=norm(cross(axis,Math.abs(axis[1])>.9?[1,0,0]:[0,1,0])),v=cross(axis,u),c=color(col);
+    const t=owner(this);let i=t.used;t.reserve(i+seg*108);const buf=t.buffer;
+    const put=(x,y,z,nx,ny,nz)=>{buf[i++]=x;buf[i++]=y;buf[i++]=z;buf[i++]=nx;buf[i++]=ny;buf[i++]=nz;buf[i++]=c[0];buf[i++]=c[1];buf[i++]=c[2]};
+    const ax=axis[0],ay=axis[1],az=axis[2];
+    for(let k=0;k<seg;k++){
+      const t0=2*Math.PI*k/seg,t1=2*Math.PI*(k+1)/seg,c0=Math.cos(t0),s0=Math.sin(t0),c1=Math.cos(t1),s1=Math.sin(t1);
+      const n0x=u[0]*c0+v[0]*s0,n0y=u[1]*c0+v[1]*s0,n0z=u[2]*c0+v[2]*s0,n1x=u[0]*c1+v[0]*s1,n1y=u[1]*c1+v[1]*s1,n1z=u[2]*c1+v[2]*s1;
+      const p0x=a[0]+n0x*ra,p0y=a[1]+n0y*ra,p0z=a[2]+n0z*ra,p1x=a[0]+n1x*ra,p1y=a[1]+n1y*ra,p1z=a[2]+n1z*ra;
+      const p2x=b[0]+n1x*rb,p2y=b[1]+n1y*rb,p2z=b[2]+n1z*rb,p3x=b[0]+n0x*rb,p3y=b[1]+n0y*rb,p3z=b[2]+n0z*rb;
+      put(p0x,p0y,p0z,n0x,n0y,n0z);put(p1x,p1y,p1z,n1x,n1y,n1z);put(p2x,p2y,p2z,n1x,n1y,n1z);
+      put(p0x,p0y,p0z,n0x,n0y,n0z);put(p2x,p2y,p2z,n1x,n1y,n1z);put(p3x,p3y,p3z,n0x,n0y,n0z);
+      put(a[0],a[1],a[2],-ax,-ay,-az);put(p1x,p1y,p1z,-ax,-ay,-az);put(p0x,p0y,p0z,-ax,-ay,-az);
+      put(b[0],b[1],b[2],ax,ay,az);put(p3x,p3y,p3z,ax,ay,az);put(p2x,p2y,p2z,ax,ay,az);
     }
+    t.used=i;
   }
   disc(x,y,z,rx,rz,col,n=32){
     for(let i=0;i<n;i++){
