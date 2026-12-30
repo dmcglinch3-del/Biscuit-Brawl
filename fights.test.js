@@ -24,7 +24,7 @@ const bot=(sim,id)=>sim.skaters.find(s=>s.id===id);
 // Two skaters standing face to face away from everyone, ready to go.
 function faceOff(sim,a,b,x=-14){
   a.pos=[x,0,2];b.pos=[x+1.2,0,2];a.vel=[0,0,0];b.vel=[0,0,0];
-  for(const s of sim.skaters)if(s!==a&&s!==b&&s.pos[0]<x+6&&s.pos[0]>x-6)s.pos=[x+16,0,-6+Math.random()];
+  let k=0;for(const s of sim.skaters)if(s!==a&&s!==b&&s.pos[0]<x+6&&s.pos[0]>x-6)s.pos=[x+16,0,-6+1.4*k++];
 }
 
 test('a big hit starts a grudge that either skater can turn into a challenge',()=>{
@@ -135,7 +135,8 @@ test('jabs, haymakers and grabs wear down balance until a knockout',()=>{
   assert.ok(!p.boxed);
   assert.equal(shaw.boxed.total,PENALTY.fightLoser);
   assert.ok(run(sim,12,{},()=>shaw.boxed?.phase==='seated'));
-  assert.ok(run(sim,PENALTY.fightLoser+.5,{},()=>!shaw.boxed));
+  // Box time only runs in live play, so a goal or whistle along the way stretches it.
+  assert.ok(run(sim,PENALTY.fightLoser+20,{},()=>!shaw.boxed));
 });
 test('a dodge makes a punch miss and slows the fight, not the rink',()=>{
   const sim=liveMatch(),p=sim.player,shaw=bot(sim,'SHAW');
