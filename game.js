@@ -678,6 +678,7 @@ function render(dt){
       const h=highlightFor(e);
       // Shootout goals have no celebration break, so they go up on the Jumbotron too.
       const fullscreen=h?.full&&sim.mode==='match'&&!(e.type==='goal'&&sim.match?.shootout);
+      if(e.type==='goal')jumbotron.supersede(e.who,e.t);
       if(h&&!fullscreen)jumbotron.notice(h,e.t);
     }
     if(match&&match.phase!==lastPhase&&match.phase==='stoppage')audio.whistle();

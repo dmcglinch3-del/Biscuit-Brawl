@@ -146,6 +146,13 @@ export class Jumbotron{
     this.queue.length=Math.min(this.queue.length,3);
   }
   clear(){this.queue.length=0;this.plan=null}
+  // A goal replaces the smaller moments that led to it: the trick that scored was
+  // going up on the screen during the celebration and then again in the goal replay.
+  supersede(subject,t,within=3){
+    const near=(who,at)=>who===subject&&Math.abs(at-t)<within;
+    this.queue=this.queue.filter(q=>!(q.h.kind!=='goal'&&near(q.h.subject,q.t)));
+    if(this.plan&&this.plan.kind!=='goal'&&near(this.plan.subject,this.plan.focus))this.plan=null;
+  }
   // Put a replay straight up on the screen (fans in the stands see match replays here).
   play(plan){if(!plan)return;plan.elapsed=0;plan.priority=plan.priority??9;this.queue.length=0;this.plan=plan}
   update(recorder,now,dt){

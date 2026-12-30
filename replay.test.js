@@ -92,3 +92,23 @@ test('the Jumbotron waits for the end of the play, then shows the biggest moment
   for(let i=0;i<1000&&jumbo.plan;i++)jumbo.update(rec,6.1+i*.016,.016);
   assert.equal(jumbo.plan,null);
 });
+test('a goal takes the scorer\'s trick off the Jumbotron, so the goal is not replayed twice',()=>{
+  const frames=Array.from({length:481},(_,i)=>({t:i/60,player:{id:'you',pos:[i/60,0,0]},bots:[],goalies:[],pucks:[{pos:[0,.1,0]}]}));
+  const rec={frames},jumbo=new Jumbotron();
+  // Waiting in the queue when the puck goes in.
+  jumbo.notice(highlightFor({type:'trick',who:'you',kind:'Michigan'}),3);
+  jumbo.notice(highlightFor({type:'injury',who:'PARK',by:'RIVERA',power:12.5}),2.6);
+  jumbo.supersede('you',3.4);
+  assert.deepEqual(jumbo.queue.map(q=>q.h.label),['KNOCKOUT'],'someone else\'s hit stays');
+  // Already on the screen when the puck goes in.
+  const live=new Jumbotron();
+  live.notice(highlightFor({type:'trick',who:'you',kind:'Batted puck'}),3);
+  assert.equal(live.update(rec,4.2,.016)?.kind,'trick');
+  live.supersede('you',4.3);
+  assert.equal(live.plan,null);
+  // An older trick by the same skater is a different play and stays.
+  const old=new Jumbotron();
+  old.notice(highlightFor({type:'trick',who:'you',kind:'Batted puck'}),1);
+  old.supersede('you',6);
+  assert.equal(old.queue.length,1);
+});
