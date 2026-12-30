@@ -33,3 +33,12 @@ test('every sign word has a glyph for each letter',()=>{
     assert.ok(canDraw(txt),`${txt} has a letter the sign font can't draw`);
   for(const c of 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789')assert.ok(canDraw(c),`missing glyph ${c}`);
 });
+test('backyard bench names sit above the boards, where the ice can read them',async()=>{
+  const {BOARD_TOP,BENCH_NAME_Y,BENCH_NAME_SCALE}=await import('./backyard.js');
+  for(const txt of ['HARBOR','EMBER']){
+    const ys=[];
+    sign({box:(p,size)=>ys.push(p[1]-size[1]/2,p[1]+size[1]/2)},txt,[0,BENCH_NAME_Y,0],[1,0,0],[0,1,0],BENCH_NAME_SCALE,'#fff');
+    assert.ok(Math.min(...ys)>BOARD_TOP,txt+' bottom row clears the boards: '+Math.min(...ys));
+    assert.ok(Math.max(...ys)<1.51,txt+' stays under the team stripe: '+Math.max(...ys));
+  }
+});

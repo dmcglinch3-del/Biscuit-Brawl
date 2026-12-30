@@ -892,7 +892,9 @@ function render(dt){
   const banner=!!match&&match.phase!=='play'&&(!fanView||match.phase==='final'||(fan.tv&&match.phase==='goal'));
   $('match-banner').classList.toggle('hidden',!banner);
   const drivingNow=driving(sim);
-  $('match-banner').classList.toggle('draw-banner',drawing||drivingNow);
+  // Driving, the chase camera puts the Zamboni at the bottom middle, so the banner goes up top.
+  $('match-banner').classList.toggle('draw-banner',drawing);
+  $('match-banner').classList.toggle('drive-banner',drivingNow);
   // In the box or a fight, a teammate takes the draw: no key to press, no early or late.
   const yours=drawing&&takesDraw(sim);
   $('match-banner').classList.toggle('draw-now',yours&&match.draw.live&&match.draw.reaction===null);

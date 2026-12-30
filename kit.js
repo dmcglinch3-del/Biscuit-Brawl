@@ -21,11 +21,31 @@ const hex=c=>[1,3,5].map(i=>parseInt(c.slice(i,i+2),16));
 const toHex=v=>'#'+v.map(x=>Math.round(Math.max(0,Math.min(255,x))).toString(16).padStart(2,'0')).join('');
 export function mix(a,b,t){const x=hex(a),y=hex(b);return toHex(x.map((v,i)=>v+(y[i]-v)*t))}
 export const fireLevel=s=>s?.fire>0?Math.round((.5+.5*Math.sin(s.fire*9))*7):-1;
+// Glowing keeps the team's own color and brightens it: mixing blue toward orange made a
+// muddy gray, so the jersey and helmet get lighter at the same hue, and the fire colors go
+// on the trim and stripes.
+function hsl(c){
+  const [r,g,b]=hex(c).map(v=>v/255),mx=Math.max(r,g,b),mn=Math.min(r,g,b),l=(mx+mn)/2,d=mx-mn;
+  if(!d)return [0,0,l];
+  const s=d/(1-Math.abs(2*l-1));
+  const h=mx===r?((g-b)/d+6)%6:mx===g?(b-r)/d+2:(r-g)/d+4;
+  return [h*60,s,l];
+}
+function fromHsl([h,s,l]){
+  const c=(1-Math.abs(2*l-1))*s,x=c*(1-Math.abs((h/60)%2-1)),m=l-c/2;
+  const [r,g,b]=h<60?[c,x,0]:h<120?[x,c,0]:h<180?[0,c,x]:h<240?[0,x,c]:h<300?[x,0,c]:[c,0,x];
+  return toHex([r,g,b].map(v=>(v+m)*255));
+}
+// Warm colors (within 90 degrees of flame orange) turn a little toward it; cool ones keep their hue.
+export function glow(c,amount){
+  const [h,s,l]=hsl(c),d=((30-h+540)%360)-180,turn=Math.abs(d)<90?d:0;
+  return fromHsl([(h+Math.sign(turn)*Math.min(Math.abs(turn),amount*80)+360)%360,Math.min(1,s*1.08),Math.min(.72,l+amount)]);
+}
 export function fireKit(base,s){
   if(!(s?.fire>0))return base;
   const pulse=fireLevel(s)/7;
-  return {...base,jersey:mix(base.jersey,'#ff8a1a',.32+.22*pulse),helmet:mix(base.helmet,'#ffb020',.45+.3*pulse),
-    trim:mix(base.trim,'#fff06a',.6),stripe:mix(base.stripe,'#ffd84a',.5),dark:mix(base.dark,'#ff5a14',.25*pulse)};
+  return {...base,jersey:glow(base.jersey,.07+.07*pulse),helmet:glow(base.helmet,.1+.1*pulse),
+    trim:mix(base.trim,'#fff06a',.6),stripe:mix(base.stripe,'#ffd84a',.5),dark:glow(base.dark,.06+.06*pulse)};
 }
 const shape=(t,p)=>Math.sign(t)*Math.pow(Math.abs(t),p);
 const local=(origin,[r,u,f])=>(x,y,z)=>[

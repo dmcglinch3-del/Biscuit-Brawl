@@ -110,8 +110,10 @@ function drive(sim,z,dt,input){
   const want=throttle>0?ZAMBONI.max*throttle:throttle<0?-ZAMBONI.reverse*-throttle:0;
   const rate=throttle&&Math.sign(want)!==Math.sign(z.speed)&&Math.abs(z.speed)>.3?ZAMBONI.brake:throttle?ZAMBONI.accel:ZAMBONI.drag;
   z.speed+=clamp(want-z.speed,-rate*dt,rate*dt);
-  // Steering bites with speed, and reverses when backing up, like a real cart.
-  const grip=clamp(Math.abs(z.speed)/4,0,1)*Math.sign(z.speed||1);
+  // Steering bites with speed, and reverses when backing up, like a real cart. Holding the
+  // throttle gives the wheels some bite even when the machine isn't moving, so a nose
+  // pushed into the boards can turn away instead of being stuck until you back up.
+  const grip=Math.max(clamp(Math.abs(z.speed)/4,0,1),.5*Math.abs(throttle))*Math.sign(z.speed||throttle||1);
   z.turnRate+=(-clamp(steer,-1,1)*ZAMBONI.turn*grip-z.turnRate)*(1-Math.exp(-dt*7));
   z.yaw+=z.turnRate*dt;
   z.pos=add(z.pos,mul(forward(z.yaw),z.speed*dt));

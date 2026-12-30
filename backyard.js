@@ -10,6 +10,8 @@ import {buildPond} from './pondscene.js';
 // snowy yard: the house and its deck at one end, a fence, pine trees, floodlights and string lights.
 const rnd=i=>{const x=Math.sin(i*91.71+7.37)*43758.5453;return x-Math.floor(x)};
 export const BOARD_TOP=1.05;
+// The team name on the fence behind each bench: its bottom row clears the boards.
+export const BENCH_NAME_Y=1.28,BENCH_NAME_SCALE=.085;
 const SNOW='#eef3f8',SNOW_SHADE='#d9e3ee',WOOD='#a8744a',DARK_WOOD='#6f4b31',PINE='#2b5a45',PINE_DARK='#21473a';
 
 function pine(b,x,z,h,seed){
@@ -136,11 +138,13 @@ function benches(b){
     for(const x of [bench.x0+.6,cx,bench.x1-.6])b.box([x,.2,z*(hz+1.35)],[.4,.4,.4],'#8d949b');
     b.box([cx,.45,z*(hz+1.35)],[w-.2,.1,.5],WOOD);
     b.box([cx,.51,z*(hz+1.35)],[w-1.6,.03,.54],team);
-    // A low pallet fence behind the bench with the team's name painted on.
-    b.box([cx,.55,z*(hz+2.15)],[w+.2,1.1,.1],'#b99266');
-    for(let x=bench.x0;x<=bench.x1+.01;x+=1)b.box([x,.55,z*(hz+2.22)],[.12,1.1,.06],DARK_WOOD);
-    b.box([cx,.95,z*(hz+2.09)],[w-.6,.24,.03],team);
-    sign(b,bench.team?'EMBER':'HARBOR',[cx,.6,z*(hz+2.08)],[-z,0,0],[0,1,0],.1,'#fff6da');
+    // A pallet fence behind the bench with the team's name painted on. The name sits above
+    // the boards (BOARD_TOP): lower down, the boards hid the bottom of the letters and from
+    // the ice only their tops showed, which read like garbled or upside-down text.
+    b.box([cx,.85,z*(hz+2.15)],[w+.2,1.7,.1],'#b99266');
+    for(let x=bench.x0;x<=bench.x1+.01;x+=1)b.box([x,.85,z*(hz+2.22)],[.12,1.7,.06],DARK_WOOD);
+    b.box([cx,1.6,z*(hz+2.09)],[w-.6,.18,.03],team);
+    sign(b,bench.team?'EMBER':'HARBOR',[cx,BENCH_NAME_Y,z*(hz+2.08)],[-z,0,0],[0,1,0],BENCH_NAME_SCALE,'#fff6da');
     cooler(b,bench.x1-.7,z*(hz+.8),bench.team?'#c4363a':'#2a5f99');
     for(let k=0;k<4;k++)b.tube([bench.x0+.9+k*.35,.5,z*(hz+1.2)],[bench.x0+.9+k*.35,.76,z*(hz+1.2)],.04,.04,k%2?'#f2f2ea':team,6);
   }
