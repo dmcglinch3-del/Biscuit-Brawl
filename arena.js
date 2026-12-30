@@ -1,5 +1,6 @@
 import {Batch,add,mul,cross} from './geometry.js';
-import {RINK} from './rink.js';
+import {RINK,STRAIGHT,BENCHES,BENCH_SIDE,benchAt} from './rink.js';
+import {PANELS,PANEL_WIDTH} from './hits.js';
 const rnd=i=>{const x=Math.sin(i*78.233+19.19)*43758.5453;return x-Math.floor(x)};
 function perimeter(hx,hz,r){
   const out=[];
@@ -60,11 +61,15 @@ function arc(b,x,z,r,a0,a1,col,width,y=.018){
     b.line([x+r*Math.cos(a),y,z+r*Math.sin(a)],[x+r*Math.cos(c),y,z+r*Math.sin(c)],width,col);
   }
 }
-function goal(b,x,dir){
-  const red='#d64743',net='#92b2c1',z=1.22,h=1.62,back=x+dir*1.05;
+function crease(b,x,dir){
   // The entire goal and the ice behind it remain inside the boards.
   b.disc(x,.012,0,1.28,1.58,'#84c5df');
   arc(b,x,0,1.58,dir>0?Math.PI/2:-Math.PI/2,dir>0?Math.PI*1.5:Math.PI/2,'#c34b4d',.08);
+}
+// The net frame is its own mesh so a crash can knock it off its pegs.
+function netFrame(batch,x,dir,xf=p=>p){
+  const b={tube:(a,c,ra,rb,col,seg)=>batch.tube(xf(a),xf(c),ra,rb,col,seg)};
+  const red='#d64743',net='#92b2c1',z=1.22,h=1.62,back=x+dir*1.05;
   for(const s of [-1,1]){
     b.tube([x,.04,s*z],[x,h,s*z],.055,.055,red,10);
     b.tube([x,h,s*z],[back,1.35,s*z*.82],.035,.035,red,8);
@@ -84,6 +89,18 @@ function goal(b,x,dir){
     b.tube([x,h,zz/.82],[back,1.35,zz],.009,.009,net,4);
   }
   for(let j=1;j<9;j++)b.tube([back,j*1.35/9,-z*.82],[back,j*1.35/9,z*.82],.009,.009,net,4);
+}
+export function buildNet(dir){
+  const b=new Batch();netFrame(b,dir*RINK.goal,dir);return b;
+}
+// A dislodged net slides back and twists about its mouth.
+export function drawLooseNet(b,net){
+  const dir=net.dir,x=dir*RINK.goal,c=Math.cos(net.tilt),s=Math.sin(net.tilt),lean=Math.min(.5,Math.abs(net.tilt)*.5);
+  netFrame(b,x,dir,p=>{
+    const dx=p[0]-x,dz=p[2];
+    const rx=dx*c-dz*s,rz=dx*s+dz*c,y=p[1]*Math.cos(lean)+Math.abs(rx)*Math.sin(lean)*.25;
+    return [x+rx+net.offset[0],y,rz+net.offset[2]];
+  });
 }
 export const stations=[
   {id:'targets',label:'TARGET SHOOTING',pos:[17,0,9],col:'#eab758'},
@@ -115,8 +132,38 @@ function spectator(b,x,y,z,i,side){
   b.ellipsoid([x-side*.085,y+1.06,z],[.18,.195,.18],skin,6,4);
   b.ellipsoid([x-side*.045,y+1.17,z],[.19,.12,.19],i%3?'#36233a':coat,6,3);
 }
+// Glass runs around the corners and ends, and in panels along the sides.
+// Benches have no glass, and broken panels stay open until play stops.
+export function buildGlass(broken=[]){
+  const g=new Batch(),hx=RINK.halfLength,hz=RINK.halfWidth,path=perimeter(hx,hz,RINK.corner),col='#75a9bf';
+  for(let i=0;i<path.length;i++){
+    const a=path[i],c=path[(i+1)%path.length];
+    if(Math.abs(Math.abs(a[1])-hz)<1e-6&&Math.abs(Math.abs(c[1])-hz)<1e-6)continue;
+    g.quad([a[0],1.28,a[1]],[c[0],1.28,c[1]],[c[0],3.03,c[1]],[a[0],3.03,a[1]],col);
+  }
+  for(const side of [-1,1])for(let i=0;i<PANELS;i++){
+    const x0=-STRAIGHT+i*PANEL_WIDTH,x1=x0+PANEL_WIDTH,z=side*hz;
+    if(benchAt((x0+x1)/2,side)||broken.some(p=>p.side===side&&p.index===i))continue;
+    const [a,c]=side>0?[x1,x0]:[x0,x1];
+    g.quad([a,1.28,z],[c,1.28,z],[c,3.03,z],[a,3.03,z],col);
+  }
+  return g;
+}
+function benches(b){
+  const hz=RINK.halfWidth,z=BENCH_SIDE;
+  for(const bench of BENCHES){
+    const w=bench.x1-bench.x0,cx=(bench.x0+bench.x1)/2,team=bench.team?'#c62525':'#103eb2';
+    b.box([cx,-.02,z*(hz+1.25)],[w,.08,2.3],'#2c3a46');
+    b.box([cx,.45,z*(hz+1.35)],[w-.2,.1,.5],'#b48a58');
+    b.box([cx,.22,z*(hz+1.35)],[w-.2,.44,.4],'#3c4b57');
+    b.box([cx,.6,z*(hz+2.05)],[w+.2,1.2,.14],team);
+    b.box([cx,1.23,z*(hz+2.05)],[w+.2,.06,.2],'#edbb56');
+    for(const x of [bench.x0,bench.x1])b.box([x,.6,z*(hz+1.1)],[.14,1.2,2.1],team);
+    sign(b,bench.team?'EMBER':'HARBOR',[cx,.62,z*(hz+1.97)],[-z,0,0],[0,1,0],.1,'#fff6da');
+  }
+}
 export function buildArena(){
-  const b=new Batch(),g=new Batch();
+  const b=new Batch();
   const hx=RINK.halfLength,hz=RINK.halfWidth,path=perimeter(hx,hz,RINK.corner);
   const ice='#b9dce7',white='#e6f2f4',navy='#18374f',steel='#365773',blue='#286a9b',red='#c34b4d',gold='#edbb56';
   b.box([0,-.5,0],[94,.85,64],'#30475a');
@@ -155,9 +202,14 @@ export function buildArena(){
   }
   strip(b,path,0,.19,gold);strip(b,path,.19,1.18,white);
   strip(b,path,1.18,1.27,blue);rail(b,path,1.28,.055,blue);
-  strip(g,path,1.28,3.03,'#75a9bf');rail(b,path,3.04,.045,'#809dae');
+  rail(b,path,3.04,.045,'#809dae');
+  for(const side of [-1,1])for(let i=0;i<=PANELS;i++){
+    const x=-STRAIGHT+i*PANEL_WIDTH;
+    if(!benchAt(x-.01,side)||!benchAt(x+.01,side))b.tube([x,1.22,side*hz],[x,3.05,side*hz],.03,.03,'#66869c',5);
+  }
   for(let i=0;i<path.length;i+=3){const [x,z]=path[i];b.tube([x,1.22,z],[x,3.05,z],.036,.036,'#66869c',6)}
-  goal(b,-RINK.goal,-1);goal(b,RINK.goal,1);
+  crease(b,-RINK.goal,-1);crease(b,RINK.goal,1);
+  benches(b);
   // Local rink seating, structure, and fascia.
   for(const side of [-1,1]){
     for(const end of [-1,1]){
@@ -258,6 +310,6 @@ export function buildArena(){
       cones.tube([x,.19,z],[x,.25,z],.1,.08,white,8);
     }
   }
-  return {solid:b,glass:g,cones};
+  return {solid:b,glass:buildGlass(),nets:[buildNet(-1),buildNet(1)],cones};
 }
 

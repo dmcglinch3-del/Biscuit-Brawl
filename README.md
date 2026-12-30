@@ -56,6 +56,17 @@ With the net in view, the gold sight shows the intended shot placement. Aim with
 
 Forward speed and coasting are unchanged. Steering eases into turns and the skater can keep sprinting on diagonals. Hold X while lining up a hit. Release near an opponent to drive through the check. Knockdowns count toward Your Hits in local matches. A short recovery window helps skaters get moving again. Harbor wears blue and Ember wears red throughout play.
 
+## Bigger hits
+
+Big hits now leave marks. A knocked-down skater gets back up shaken: slower for a few seconds, with a limp or circling stars after the hardest hits. The hardest checks can knock a helmet off.
+
+- **Glass:** drive a hard check (a strong closing hit or a charged check, about the BOOM level) into the side glass and the panel shatters. The skater flies into the front rows, the crowd erupts and the referee stops play while the panel is replaced. Outside a match the skater climbs back over and the pane is swapped after a few seconds.
+- **Benches:** Harbor's and Ember's benches sit along the far boards with no glass. A solid hit there flips the skater onto the bench, and they climb back over the boards while play goes on.
+- **Goalie crashes:** skating hard into a goalie, or sliding into one after a hit, knocks the goalie down, sends the glove, blocker, stick and mask flying and pushes the net off its pegs. No goal counts while the net is off. In a match the whistle goes, and a deliberate crash by the attacking team is called goaltender interference (the penalty box arrives with fights).
+- **Broken sticks:** a full-power slapshot or a big hit can snap a stick. Without a stick you can't shoot, pass, poke check or pick up the puck. Skate to your bench gate (the gold ring, also marked on the map) for a new one. The next stoppage also hands everyone a new stick and their helmet.
+
+Every one of these is recorded in the simulation's event feed (`sim.feed`) for replays, stats and challenges in later phases.
+
 ## Develop
 
 With Node.js 20 or later, run `npm start` and open http://127.0.0.1:5173. Run `npm run build` to regenerate the standalone HTML and `npm test` to run the tests.

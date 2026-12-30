@@ -17,6 +17,7 @@ export const SAVE_DEPTH=1.17;
 export function updateGoalies(sim,dt){
   for(const g of sim.goalies){
     if(!g.level)resetKeeper(g,true);
+    if(g.ragdoll)continue;
     const dir=g.goalDir,gx=dir*(RINK.goal-SAVE_DEPTH),rank=g.level-1;
     g.saveAge+=dt;g.saveFlash=Math.max(0,g.saveFlash-dt);
     const threats=sim.pucks.filter(p=>!p.owner&&p.vel[0]*dir>3&&
@@ -49,7 +50,7 @@ export function updateGoalies(sim,dt){
 export function goalieSave(sim,p,prev){
   for(const g of sim.goalies){
     const dir=g.goalDir,plane=dir*(RINK.goal-1.17);
-    if(sim.mode==='targets'&&dir===1)continue;
+    if(sim.mode==='targets'&&dir===1||g.ragdoll)continue;
     if(p.vel[0]*dir<=0||(plane-prev[0])*dir<0||(p.pos[0]-plane)*dir<0)continue;
     const t=(plane-prev[0])/(p.pos[0]-prev[0]),z=prev[2]+(p.pos[2]-prev[2])*t,y=prev[1]+(p.pos[1]-prev[1])*t;
     const dz=z-g.pos[2],lateral=Math.abs(dz),rank=(g.level||1)-1;

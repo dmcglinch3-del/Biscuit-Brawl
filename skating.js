@@ -1,6 +1,7 @@
 import {add,sub,mul,dot,norm,forward,right,clamp,angleDelta,mix} from './geometry.js';
 import {RINK,constrainPoint,constrainGoal} from './rink.js';
 import {lengthXZ,limitVector} from './physics.js';
+import {speedFactor,injuryLoad} from './hits.js';
 
 // Resolve drive and blade-edge traction separately in the skater's frame.
 export function updateSkating(sim,dt,input={}){
@@ -17,12 +18,12 @@ export function updateSkating(sim,dt,input={}){
   const backwards=!!input.back||longitudinal<-.28;
   if(s.stamina<=0){s.stamina=0;s.exhausted=true}
   if(s.exhausted&&s.stamina>=.5)s.exhausted=false;
-  s.sprint=!backwards&&!s.exhausted&&longitudinal>.66&&sp>7.5;
+  s.sprint=!backwards&&!s.exhausted&&injuryLoad(s)<.5&&longitudinal>.66&&sp>7.5;
   if(mag<.035){
     s.vel=mul(s.vel,Math.exp(-.22*dt));s.drive=0;s.skid=false;
   }else{
     s.drive=clamp((s.drive||0)+dt*4,0,1);
-    const maxSpeed=backwards?6.8:s.sprint?12.6:8.3;
+    const maxSpeed=(backwards?6.8:s.sprint?12.6:8.3)*speedFactor(s);
     const steer=add(mul(vf,longitudinal),mul(vr,lateral));
     const desired=mul(norm(steer),maxSpeed*(Math.abs(longitudinal)>.1?mag:Math.min(mag,Math.abs(lateral))));
     const delta=sub(desired,s.vel),reverse=sp>1.2&&dot(norm(move),norm(s.vel))<-.55;

@@ -2,6 +2,7 @@ import {add,sub,mul,norm,clamp,angleDelta} from './geometry.js';
 import {RINK} from './rink.js';
 
 import {resetKeeper} from './goalies.js';
+import {clearHitState,repairArena,chaos,speedFactor,benchTarget} from './hits.js';
 const flat=v=>[v[0],0,v[2]];
 const dist=(a,b)=>Math.hypot(a[0]-b[0],a[2]-b[2]);
 const positions=[
@@ -18,14 +19,17 @@ function resetFaceoff(sim){
     s.stamina=1;s.exhausted=false;s.sprint=false;
     s.checkCooldown=s.recovery=s.steer=s.turnRate=s.strideWeight=s.aiHold=s.edge=s.deke=s.dekeReturn=0;
     s.side=s.stickSide=1;s.quickRelease=null;s.drive=0;s.skid=false;
+    clearHitState(s);
   }
   const m=sim.match;
+  // Stoppages give time to replace glass, re-peg the nets and hand out new sticks.
+  m.stop=null;repairArena(sim);chaos(sim).props.length=0;
   m.draw={window:.36+sim.random()*.075,reaction:null,live:false};
   if(m.phase==='faceoff')m.timer=1.08+sim.random()*.46+m.draw.window;
   sim.viewYaw=sim.player.yaw;
   sim.pucks=[{pos:[0,1.07,0],vel:[0,0,0],owner:null,lock:.3,life:0,lastTouch:null}];
   sim.shootDown=false;sim.chargeTime=0;sim.shotCharge=0;
-  for(const g of sim.goalies){g.pos=[g.goalDir*(RINK.goal-.9),0,0];g.vel=[0,0,0];resetKeeper(g)}
+  for(const g of sim.goalies){g.pos=[g.goalDir*(RINK.goal-.9),0,0];g.vel=[0,0,0];g.ragdoll=null;g.downTimer=0;resetKeeper(g)}
 }
 export function beginMatch(sim){
   sim.mode='match';
@@ -37,6 +41,12 @@ export function beginMatch(sim){
 export function advanceMatch(sim,dt,input={}){
   const m=sim.match;if(!m)return false;
   if(m.phase==='play'){
+    // A broken pane or a dislodged net blows the whistle once the body has landed.
+    if(m.stop&&(m.stop.delay-=dt)<=0){
+      m.phase='stoppage';m.timer=m.stop.reason==='glass'?3.8:3;
+      if(m.stop.penalty)(m.penalties||(m.penalties=[])).push({...m.stop.penalty,period:m.period,clock:Math.round(m.clock)});
+      return false;
+    }
     m.clock=Math.max(0,m.clock-dt);
     if(m.clock>0)return true;
     if(m.period<3){m.phase='intermission';m.timer=5}
@@ -76,6 +86,8 @@ export function advanceMatch(sim,dt,input={}){
   if(m.timer>0)return false;
   if(m.phase==='goal'){
     if(m.period===4){m.phase='final';m.winner=m.lastScorer;return false}
+    m.phase='faceoff';m.timer=2;resetFaceoff(sim);
+  }else if(m.phase==='stoppage'){
     m.phase='faceoff';m.timer=2;resetFaceoff(sim);
   }else if(m.phase==='intermission'){
     if(m.period<4&&m.clock===0)m.period++;
@@ -147,7 +159,10 @@ export function updateMatchBots(sim,dt){
     if(bot.ragdoll||bot.stun>0)continue;
     const dir=bot.team===0?1:-1,has=p.owner===bot.id;
     let target,face=null,speed=8.2;
-    if(has){
+    if(bot.stickBroken){
+      // No stick: skate to the bench for a new one.
+      target=benchTarget(bot);speed=9.4;
+    }else if(has){
       target=[dir*(RINK.goal-3),0,clamp(bot.pos[2]*.55,-2.5,2.5)];
       face=target;speed=9.4;
       bot.aiHold=(bot.aiHold||0)+dt;
@@ -196,6 +211,7 @@ export function steerAround(all,bot,target){
   return add(bot.pos,add(mul(f,Math.min(len,best+1.5)),mul(side,way*2.4)));
 }
 function driveBot(sim,b,target,face,dt,speed){
+  speed*=speedFactor(b);
   target=steerAround(sim.skaters,b,target);
   const d=flat(sub(target,b.pos)),length=Math.hypot(d[0],d[2]);
   const desired=mul(norm(d),Math.min(speed,length*3));
