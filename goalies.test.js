@@ -72,3 +72,13 @@ test('a hard shot from the slot aimed into the corner still beats the goalie',()
   for(let i=1;i<=20;i++)if(slotShot(i,6,.4,28)==='save')saves++;
   assert.equal(saves,20);
 });
+
+test('a firm shot into the corner from the slot can score, not only a full slapshot',()=>{
+  let goals=0;
+  for(let i=1;i<=20;i++)if(slotShot(i,7,.9,30)==='goal')goals++;
+  assert.ok(goals>=15,'scored '+goals+' of 20');
+  // Shots that stay inside the posts' reach of a set goalie are still stopped.
+  let saves=0;
+  for(let i=1;i<=20;i++)if(slotShot(i,7,.7,34)==='save')saves++;
+  assert.ok(saves>=15,'saved '+saves+' of 20');
+});

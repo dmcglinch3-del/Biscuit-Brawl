@@ -41,6 +41,15 @@ export function constrainGoal(p,v,radius=.32){
 export const STRAIGHT=RINK.halfLength-RINK.corner;
 export const BENCHES=[{team:0,x0:-11,x1:-3},{team:1,x0:3,x1:11}];
 export const BENCH_SIDE=-1,BENCH_SEAT=RINK.halfWidth+1.35,STANDS=16.05;
+// Side stands: four rows of seats, 1.5 m deep, starting behind a walkway at ice level.
+// These match the seats arena.js builds: row centers at 16.3 + 1.5 row, decks at .28 + .48 row.
+export const STAND_FRONT=15.55,STAND_ROW=1.5,STAND_BACK=STAND_FRONT+3*STAND_ROW;
+// Height a body comes to rest at, a distance az from center ice: walkway, then seat tops.
+export function standFloor(az){
+  if(az<STAND_FRONT)return 0;
+  const row=Math.min(3,Math.floor((az-STAND_FRONT)/STAND_ROW));
+  return .28+row*.48+.2;
+}
 export function benchAt(x,z){
   if(Math.sign(z)!==BENCH_SIDE)return null;
   return BENCHES.find(b=>x>=b.x0&&x<=b.x1)||null;
@@ -51,4 +60,6 @@ export function escapeBound(p,v,radius,esc){
   if(az>esc.limit-radius){p[2]=side*(esc.limit-radius);if(v[2]*side>0)v[2]*=-.2}
   p[0]=Math.min(STRAIGHT-radius,Math.max(-STRAIGHT+radius,p[0]));
   if(esc.kind==='bench'&&az>RINK.halfWidth+.7&&p[1]<.47+radius)p[1]=.47+radius;
+  // Through the glass a body lands on the seats, where the camera can see it over the boards.
+  if(esc.kind==='glass'){const floor=standFloor(Math.abs(p[2]));if(p[1]<floor+radius)p[1]=floor+radius}
 }

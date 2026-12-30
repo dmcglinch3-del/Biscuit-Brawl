@@ -833,7 +833,9 @@ function render(dt){
   if(sim.eventTime<=0)lastEvent='';
 }
 function frame(now){
-  const dt=last?Math.min(.05,(now-last)/1000):1/60;last=now;
+  // Up to 0.1 s per frame keeps game time real down to 10 fps; the old .05 cap ran fan view
+  // in slow motion below 20 fps. A longer gap (a hidden tab) still doesn't jump the game.
+  const dt=last?Math.min(.1,(now-last)/1000):1/60;last=now;
   pollPad(dt);
   if(touch.visible)padMove=[padMove[0]+touch.move[0],padMove[1]+touch.move[1]];
   if(!paused&&(!shopOpen||fanView)&&!menuOpen){
@@ -843,7 +845,8 @@ function frame(now){
       acc=0;edges.clear();padEdges.clear();
     }else{
       acc+=dt;let steps=0;
-      while(acc>=DT&&steps++<8){tick(DT);recorder.record(sim);acc-=DT}
+      while(acc>=DT&&steps++<12){tick(DT);recorder.record(sim);acc-=DT}
+      if(acc>DT)acc=0;
       audio.update(sim,dt);
       watchMoments();
     }

@@ -34,7 +34,7 @@ export function updateGoalies(sim,dt){
     const y=shot?Math.max(.1,shot.p.pos[1]+shot.p.vel[1]*shot.t-4.9*shot.t*shot.t):1;
     g.reaction=Math.max(0,g.reaction-dt);
     const key=shot?sim.pucks.indexOf(shot.p):null;
-    if(shot&&g.lastShot!==key)g.reaction=.128-rank*.019+trickRead(shot.p);
+    if(shot&&g.lastShot!==key)g.reaction=.15-rank*.019+trickRead(shot.p);
     g.lastShot=key;
     const target=clamp(z,-1.07,1.07),cap=4.65+.55*rank;
     const desired=g.reaction>0?0:clamp((target-g.pos[2])*(7+rank),-cap,cap);
@@ -59,9 +59,12 @@ export function goalieSave(sim,p,prev){
     const read=g.reach||0;
     // Set pads cover the five-hole. A read buys a little extra reach. The goalie
     // squares up to the puck, so a big read bonus would leave no corner open.
-    const pad=y<.69&&lateral<.65+read*.085+rank*.045;
+    // Pad and glove reach, and the reaction time in updateGoalies, were eased after a live playtest: a firm
+    // corner shot from the slot now scores. Over 40 bot matches saves went from 93.0% to 92.2%
+    // and goals from 0.53 to 0.59 a minute. Before Phase 0 it was 88%.
+    const pad=y<.69&&lateral<.60+read*.085+rank*.045;
     const body=y<1.54&&lateral<.41+rank*.02;
-    const stretch=.64+read*.085+rank*.05;
+    const stretch=.62+read*.085+rank*.05;
     const glove=y>=.51&&y<=1.49+rank*.055&&lateral<stretch;
     const kind=pad?'pad':body?'body':glove?'glove':null;
     if(!kind)continue;

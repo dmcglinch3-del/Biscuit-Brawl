@@ -4,7 +4,7 @@ import {Simulation,DT} from './simulation.js';
 import {tryCheck,updatePucks} from './puck.js';
 import {resolveContacts,knockDown} from './ragdoll.js';
 import {advanceMatch,updateMatchBots} from './match.js';
-import {RINK,benchAt,BENCH_SIDE} from './rink.js';
+import {RINK,benchAt,BENCH_SIDE,STAND_FRONT,standFloor} from './rink.js';
 import {HIT,speedFactor,injuryLoad,glassBroken,panelAt,netOff,breakStick,loseHelmet,onKnockdown,benchTarget} from './hits.js';
 import {captureState,restoreState} from './prediction.js';
 
@@ -216,4 +216,22 @@ test('hit visuals draw finite geometry: props, loose nets, fallen goalies, broke
   assert.ok(finite(b));
   const whole=buildGlass(),broken=buildGlass([{side:1,index:3}]);
   assert.ok(broken.used<whole.used,'a broken pane leaves a gap in the glass');
+});
+
+test('through the glass in a match, the skater lands on a seat where the camera can see them',()=>{
+  const sim=new Simulation();sim.startMatch();advanceMatch(sim,2);
+  const {opp}=lineUp(sim,{x:6});
+  resolveContacts(sim,DT);
+  assert.ok(opp.ragdoll?.escape);
+  // Before, the body dropped to ice level in the walkway behind the boards and only the name tag showed.
+  assert.ok(run(sim,4,()=>!opp.ragdoll),'the skater comes to rest');
+  assert.ok(Math.abs(opp.pos[2])>STAND_FRONT,'past the walkway, in the seats');
+  assert.ok(opp.outside&&opp.pos[1]>.4,'standing on a seat, not under the stands');
+  assert.equal(opp.pos[1],standFloor(Math.abs(opp.pos[2])));
+});
+test('the stands floor steps up row by row and is flat ice in the walkway',()=>{
+  assert.equal(standFloor(RINK.halfWidth+1),0);
+  let last=0;
+  for(let row=0;row<4;row++){const h=standFloor(STAND_FRONT+row*1.5+.75);assert.ok(h>last);last=h}
+  assert.equal(standFloor(40),standFloor(STAND_FRONT+4.6));
 });

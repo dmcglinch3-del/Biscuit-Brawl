@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {sign,signWidth,fitScale} from './arena.js';
+import {sign,signWidth,fitScale,canDraw} from './arena.js';
 
 // Each name sign: text, the room left on its panel, its normal scale and the panel width.
 const panels=[
@@ -23,4 +23,11 @@ test('name signs stay inside their panels',()=>{
 test('short signs keep their full size',()=>{
   assert.equal(fitScale('HOCKEY',4.3,.075),.075);
   assert.ok(fitScale('BISCUIT BRAWL',4.3,.075)<.075);
+});
+
+test('every sign word has a glyph for each letter',()=>{
+  // Arena, concourse and stall signs, plus the team names on benches and gates.
+  for(const txt of ['BISCUIT BRAWL','HOCKEY','PLAZA','LIVE','HARBOR','EMBER','SQUID SHACK','SNACK BAR'])
+    assert.ok(canDraw(txt),`${txt} has a letter the sign font can't draw`);
+  for(const c of 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789')assert.ok(canDraw(c),`missing glyph ${c}`);
 });

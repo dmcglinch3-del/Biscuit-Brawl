@@ -1252,7 +1252,9 @@ function render(dt){
   if(sim.eventTime<=0)lastEvent='';
 }
 function frame(now){
-  const dt=last?Math.min(.05,(now-last)/1000):1/60;last=now;
+  // Up to 0.1 s per frame keeps game time real down to 10 fps; the old .05 cap ran fan view
+  // in slow motion below 20 fps. A longer gap (a hidden tab) still doesn't jump the game.
+  const dt=last?Math.min(.1,(now-last)/1000):1/60;last=now;
   pollPad(dt);
   if(touch.visible)padMove=[padMove[0]+touch.move[0],padMove[1]+touch.move[1]];
   if(!paused&&(!shopOpen||fanView)&&!menuOpen){
@@ -1262,7 +1264,8 @@ function frame(now){
       acc=0;edges.clear();padEdges.clear();
     }else{
       acc+=dt;let steps=0;
-      while(acc>=DT&&steps++<8){tick(DT);recorder.record(sim);acc-=DT}
+      while(acc>=DT&&steps++<12){tick(DT);recorder.record(sim);acc-=DT}
+      if(acc>DT)acc=0;
       audio.update(sim,dt);
       watchMoments();
     }
@@ -1313,6 +1316,19 @@ function color(hex){
   const n=parseInt(hex.replace('#',''),16),c=[(n>>16&255)/255,(n>>8&255)/255,(n&255)/255];
   colorCache.set(hex,c);return c;
 }
+// actors.js draws through Object.create(batch) views; write to the batch that owns the buffer.
+function owner(b){while(b&&!Object.hasOwn(b,'buffer'))b=Object.getPrototypeOf(b);return b}
+// Unit-sphere grid (rings+1 by segments+1 corners), shared by every ellipsoid with that detail.
+const IDENTITY=[[1,0,0],[0,1,0],[0,0,1]],sphereCache=new Map();let scratch=new Float64Array(1024);
+function unitSphere(segments,rings){
+  const key=segments*1000+rings;let g=sphereCache.get(key);if(g)return g;
+  g=new Float64Array((rings+1)*(segments+1)*3);
+  for(let j=0;j<=rings;j++)for(let i=0;i<=segments;i++){
+    const a=2*Math.PI*i/segments,b=-Math.PI/2+Math.PI*j/rings,k=(j*(segments+1)+i)*3;
+    g[k]=Math.cos(b)*Math.cos(a);g[k+1]=Math.sin(b);g[k+2]=Math.cos(b)*Math.sin(a);
+  }
+  sphereCache.set(key,g);return g;
+}
 // All geometry is batched into interleaved position, normal and color vertices.
 class Batch{
   constructor(){this.buffer=new Float32Array(16384);this.used=0}
@@ -1347,29 +1363,45 @@ class Batch{
     const q=[at(-1,-1,-1),at(1,-1,-1),at(1,1,-1),at(-1,1,-1),at(-1,-1,1),at(1,-1,1),at(1,1,1),at(-1,1,1)];
     [[0,3,2,1],[4,5,6,7],[0,4,7,3],[1,2,6,5],[3,7,6,2],[0,1,5,4]].forEach(f=>this.quad(...f.map(i=>q[i]),col));
   }
+  // Each corner of the grid is computed once and written straight into the buffer.
+  // Fan view draws about 130 of these a frame, and the old version, which built four
+  // corners per quad from small arrays, cost about as much as every skater put together.
   ellipsoid(p,s,col,segments=10,rings=7,axes=null){
-    const [u,v,w]=axes||[[1,0,0],[0,1,0],[0,0,1]];
-    const point=(a,b)=>{
-      const n=[Math.cos(b)*Math.cos(a),Math.sin(b),Math.cos(b)*Math.sin(a)];
-      return [add(p,add(mul(u,n[0]*s[0]),add(mul(v,n[1]*s[1]),mul(w,n[2]*s[2])))),
-        norm(add(mul(u,n[0]/s[0]),add(mul(v,n[1]/s[1]),mul(w,n[2]/s[2]))))];
-    };
-    for(let j=0;j<rings;j++)for(let i=0;i<segments;i++){
-      const a=2*Math.PI*i/segments,b=-Math.PI/2+Math.PI*j/rings,da=2*Math.PI/segments,db=Math.PI/rings;
-      const [p0,n0]=point(a,b),[p1,n1]=point(a+da,b),[p2,n2]=point(a+da,b+db),[p3,n3]=point(a,b+db);
-      this.tri(p0,p1,p2,col,n0,n1,n2);this.tri(p0,p2,p3,col,n0,n2,n3);
+    const [u,v,w]=axes||IDENTITY,c=color(col),g=unitSphere(segments,rings),W=segments+1,count=g.length/3;
+    if(scratch.length<count*6)scratch=new Float64Array(count*12);
+    const P=scratch;
+    for(let k=0;k<count;k++){
+      const x=g[k*3],y=g[k*3+1],z=g[k*3+2],sx=x*s[0],sy=y*s[1],sz=z*s[2],nx=x/s[0],ny=y/s[1],nz=z/s[2];
+      const o=k*6;
+      P[o]=p[0]+u[0]*sx+v[0]*sy+w[0]*sz;P[o+1]=p[1]+u[1]*sx+v[1]*sy+w[1]*sz;P[o+2]=p[2]+u[2]*sx+v[2]*sy+w[2]*sz;
+      const a=u[0]*nx+v[0]*ny+w[0]*nz,b=u[1]*nx+v[1]*ny+w[1]*nz,d=u[2]*nx+v[2]*ny+w[2]*nz,l=1/(Math.hypot(a,b,d)||1);
+      P[o+3]=a*l;P[o+4]=b*l;P[o+5]=d*l;
     }
+    const t=owner(this);let i=t.used;t.reserve(i+rings*segments*54);const buf=t.buffer;
+    const put=k=>{const o=k*6;buf[i++]=P[o];buf[i++]=P[o+1];buf[i++]=P[o+2];buf[i++]=P[o+3];buf[i++]=P[o+4];buf[i++]=P[o+5];buf[i++]=c[0];buf[i++]=c[1];buf[i++]=c[2]};
+    for(let j=0;j<rings;j++)for(let q=0;q<segments;q++){
+      const k0=j*W+q,k1=k0+1,k2=k1+W,k3=k0+W;
+      put(k0);put(k1);put(k2);put(k0);put(k2);put(k3);
+    }
+    t.used=i;
   }
+  // Same triangles as before (including the side normals' order), built without temporary arrays.
   tube(a,b,ra,rb,col,seg=8){
-    const axis=norm(sub(b,a)),u=norm(cross(axis,Math.abs(axis[1])>.9?[1,0,0]:[0,1,0])),v=cross(axis,u);
-    for(let i=0;i<seg;i++){
-      const n=t=>add(mul(u,Math.cos(t)),mul(v,Math.sin(t)));
-      const n0=n(2*Math.PI*i/seg),n1=n(2*Math.PI*(i+1)/seg);
-      const p0=add(a,mul(n0,ra)),p1=add(a,mul(n1,ra)),p2=add(b,mul(n1,rb)),p3=add(b,mul(n0,rb));
-      this.tri(p0,p1,p2,col,n0,n1,n1);this.tri(p0,p2,p3,col,n0,n1,n0);
-      this.tri(a,p1,p0,col,mul(axis,-1),mul(axis,-1),mul(axis,-1));
-      this.tri(b,p3,p2,col,axis,axis,axis);
+    const axis=norm(sub(b,a)),u=norm(cross(axis,Math.abs(axis[1])>.9?[1,0,0]:[0,1,0])),v=cross(axis,u),c=color(col);
+    const t=owner(this);let i=t.used;t.reserve(i+seg*108);const buf=t.buffer;
+    const put=(x,y,z,nx,ny,nz)=>{buf[i++]=x;buf[i++]=y;buf[i++]=z;buf[i++]=nx;buf[i++]=ny;buf[i++]=nz;buf[i++]=c[0];buf[i++]=c[1];buf[i++]=c[2]};
+    const ax=axis[0],ay=axis[1],az=axis[2];
+    for(let k=0;k<seg;k++){
+      const t0=2*Math.PI*k/seg,t1=2*Math.PI*(k+1)/seg,c0=Math.cos(t0),s0=Math.sin(t0),c1=Math.cos(t1),s1=Math.sin(t1);
+      const n0x=u[0]*c0+v[0]*s0,n0y=u[1]*c0+v[1]*s0,n0z=u[2]*c0+v[2]*s0,n1x=u[0]*c1+v[0]*s1,n1y=u[1]*c1+v[1]*s1,n1z=u[2]*c1+v[2]*s1;
+      const p0x=a[0]+n0x*ra,p0y=a[1]+n0y*ra,p0z=a[2]+n0z*ra,p1x=a[0]+n1x*ra,p1y=a[1]+n1y*ra,p1z=a[2]+n1z*ra;
+      const p2x=b[0]+n1x*rb,p2y=b[1]+n1y*rb,p2z=b[2]+n1z*rb,p3x=b[0]+n0x*rb,p3y=b[1]+n0y*rb,p3z=b[2]+n0z*rb;
+      put(p0x,p0y,p0z,n0x,n0y,n0z);put(p1x,p1y,p1z,n1x,n1y,n1z);put(p2x,p2y,p2z,n1x,n1y,n1z);
+      put(p0x,p0y,p0z,n0x,n0y,n0z);put(p2x,p2y,p2z,n1x,n1y,n1z);put(p3x,p3y,p3z,n0x,n0y,n0z);
+      put(a[0],a[1],a[2],-ax,-ay,-az);put(p1x,p1y,p1z,-ax,-ay,-az);put(p0x,p0y,p0z,-ax,-ay,-az);
+      put(b[0],b[1],b[2],ax,ay,az);put(p3x,p3y,p3z,ax,ay,az);put(p2x,p2y,p2z,ax,ay,az);
     }
+    t.used=i;
   }
   disc(x,y,z,rx,rz,col,n=32){
     for(let i=0;i<n;i++){
@@ -1432,8 +1464,13 @@ const glyph={
   Q:['01110','10001','10001','10011','01111'],F:['11111','10000','11100','10000','10000'],
   M:['10001','11011','10101','10001','10001'],W:['10001','10001','10101','11011','10001'],
   X:['10001','01010','00100','01010','10001'],
-  '8':['11111','10001','11111','10001','11111']
+  '8':['11111','10001','11111','10001','11111'],
+  Z:['11111','00010','00100','01000','11111'],J:['00111','00010','00010','10010','01100'],
+  '5':['11111','10000','11110','00001','11110'],'7':['11111','00001','00010','00100','00100'],
+  '9':['11111','10001','11111','00001','11111']
 };
+// A letter without a glyph used to draw as a blank (PLAZA read "PLA A"), so callers can check.
+const canDraw=txt=>[...txt].every(c=>c in glyph);
 const glyphs=txt=>[...txt].map(c=>glyph[c]||glyph[' ']);
 // Width of a sign in glyph cells, so callers can size text to its panel.
 const signWidth=txt=>glyphs(txt).reduce((a,g)=>a+g[0].length+1,0)-1;
@@ -1710,7 +1747,7 @@ function buildArena(){
 }
 
 
-return {signWidth,fitScale,sign,buildNet,drawLooseNet,stations,drawCrowdMotion,buildGlass,buildArena};
+return {canDraw,signWidth,fitScale,sign,buildNet,drawLooseNet,stations,drawCrowdMotion,buildGlass,buildArena};
 },
 "rink.js":function(requireModule){
 // Regulation NHL-size surface, in metres.
@@ -1756,6 +1793,15 @@ function constrainGoal(p,v,radius=.32){
 const STRAIGHT=RINK.halfLength-RINK.corner;
 const BENCHES=[{team:0,x0:-11,x1:-3},{team:1,x0:3,x1:11}];
 const BENCH_SIDE=-1,BENCH_SEAT=RINK.halfWidth+1.35,STANDS=16.05;
+// Side stands: four rows of seats, 1.5 m deep, starting behind a walkway at ice level.
+// These match the seats arena.js builds: row centers at 16.3 + 1.5 row, decks at .28 + .48 row.
+const STAND_FRONT=15.55,STAND_ROW=1.5,STAND_BACK=STAND_FRONT+3*STAND_ROW;
+// Height a body comes to rest at, a distance az from center ice: walkway, then seat tops.
+function standFloor(az){
+  if(az<STAND_FRONT)return 0;
+  const row=Math.min(3,Math.floor((az-STAND_FRONT)/STAND_ROW));
+  return .28+row*.48+.2;
+}
 function benchAt(x,z){
   if(Math.sign(z)!==BENCH_SIDE)return null;
   return BENCHES.find(b=>x>=b.x0&&x<=b.x1)||null;
@@ -1766,13 +1812,15 @@ function escapeBound(p,v,radius,esc){
   if(az>esc.limit-radius){p[2]=side*(esc.limit-radius);if(v[2]*side>0)v[2]*=-.2}
   p[0]=Math.min(STRAIGHT-radius,Math.max(-STRAIGHT+radius,p[0]));
   if(esc.kind==='bench'&&az>RINK.halfWidth+.7&&p[1]<.47+radius)p[1]=.47+radius;
+  // Through the glass a body lands on the seats, where the camera can see it over the boards.
+  if(esc.kind==='glass'){const floor=standFloor(Math.abs(p[2]));if(p[1]<floor+radius)p[1]=floor+radius}
 }
 
-return {RINK,LIMIT_X,LIMIT_Z,constrainPoint,constrainGoal,STRAIGHT,BENCHES,BENCH_SIDE,benchAt,escapeBound};
+return {RINK,LIMIT_X,LIMIT_Z,constrainPoint,constrainGoal,STRAIGHT,BENCHES,BENCH_SIDE,STAND_FRONT,standFloor,benchAt,escapeBound};
 },
 "hits.js":function(requireModule){
 const {add,sub,mul,dot,norm,clamp} = requireModule("geometry.js");
-const {RINK,constrainPoint,STRAIGHT,BENCHES,BENCH_SIDE,BENCH_SEAT,STANDS,benchAt} = requireModule("rink.js");
+const {RINK,constrainPoint,STRAIGHT,BENCHES,BENCH_SIDE,BENCH_SEAT,STAND_FRONT,STAND_ROW,standFloor,benchAt} = requireModule("rink.js");
 const {createRagdoll,stepRagdoll} = requireModule("ragdoll.js");
 // Phase 1: bigger hits. Injuries, glass, bench launches, goalie crashes and broken sticks
 // all start from a knockdown, so they share one module and plain-data state on sim.chaos.
@@ -1863,7 +1911,8 @@ function launchRagdoll(s,dv,flip=0){
 function launch(sim,s,kind,side,dir,power){
   const rag=s.ragdoll;if(!rag)return;
   const glass=kind==='glass';
-  rag.escape={kind,side,limit:glass?STANDS:BENCH_SEAT+.65};
+  // Glass sends the skater over the walkway into the first two rows of seats.
+  rag.escape={kind,side,limit:glass?STAND_FRONT+2*STAND_ROW:BENCH_SEAT+.65};
   rag.maxAge=glass?3.4:2.8;
   const out=glass?6.2+clamp(power-HIT.glass,0,6)*.25:4.4;
   launchRagdoll(s,[dir[0]*1.2,glass?4.6:3.6,side*out],glass?4.5:3.2);
@@ -1905,6 +1954,8 @@ function onRecover(sim,s,rag){
   const side=rag.escape.side;
   s.outside={kind:rag.escape.kind,side,t:0,from:[...s.pos]};
   s.pos[2]=side*Math.max(Math.abs(s.pos[2]),RINK.halfWidth+.9);
+  // Through the glass they end up standing on a seat, not under the stands.
+  s.pos[1]=rag.escape.kind==='glass'?standFloor(Math.abs(s.pos[2])):0;
   s.outside.from=[...s.pos];
   s.vel=[0,0,0];s.stun=9;
 }
@@ -1916,7 +1967,7 @@ function updateOutside(sim,s,dt){
   if(sim.mode==='match'&&o.kind==='glass')return; // play stops; the next faceoff brings everyone back
   if(o.t<wait)return;
   const k=clamp((o.t-wait)/CLIMB,0,1),to=landingSpot(s);
-  s.pos=add(o.from,mul(sub(to,o.from),k));s.pos[1]=Math.sin(k*Math.PI)*1.45;
+  s.pos=add(o.from,mul(sub(to,o.from),k));s.pos[1]=o.from[1]*(1-k)+Math.sin(k*Math.PI)*1.45;
   s.yaw=o.side>0?Math.PI:0;
   if(k>=1){s.pos=to;s.outside=null;s.stun=.25;s.recovery=1;if(s.id==='you')sim.emit('Back on the ice')}
 }
@@ -2974,7 +3025,7 @@ function updateGoalies(sim,dt){
     const y=shot?Math.max(.1,shot.p.pos[1]+shot.p.vel[1]*shot.t-4.9*shot.t*shot.t):1;
     g.reaction=Math.max(0,g.reaction-dt);
     const key=shot?sim.pucks.indexOf(shot.p):null;
-    if(shot&&g.lastShot!==key)g.reaction=.128-rank*.019+trickRead(shot.p);
+    if(shot&&g.lastShot!==key)g.reaction=.15-rank*.019+trickRead(shot.p);
     g.lastShot=key;
     const target=clamp(z,-1.07,1.07),cap=4.65+.55*rank;
     const desired=g.reaction>0?0:clamp((target-g.pos[2])*(7+rank),-cap,cap);
@@ -2999,9 +3050,12 @@ function goalieSave(sim,p,prev){
     const read=g.reach||0;
     // Set pads cover the five-hole. A read buys a little extra reach. The goalie
     // squares up to the puck, so a big read bonus would leave no corner open.
-    const pad=y<.69&&lateral<.65+read*.085+rank*.045;
+    // Pad and glove reach, and the reaction time in updateGoalies, were eased after a live playtest: a firm
+    // corner shot from the slot now scores. Over 40 bot matches saves went from 93.0% to 92.2%
+    // and goals from 0.53 to 0.59 a minute. Before Phase 0 it was 88%.
+    const pad=y<.69&&lateral<.60+read*.085+rank*.045;
     const body=y<1.54&&lateral<.41+rank*.02;
-    const stretch=.64+read*.085+rank*.05;
+    const stretch=.62+read*.085+rank*.05;
     const glove=y>=.51&&y<=1.49+rank*.055&&lateral<stretch;
     const kind=pad?'pad':body?'body':glove?'glove':null;
     if(!kind)continue;
